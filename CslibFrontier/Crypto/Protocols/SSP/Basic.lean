@@ -35,8 +35,10 @@ sequential composition is `Machine.comp`, and its linking laws (`Machine.link_co
 
 ## Main definitions
 
-* `Cslib.Crypto.Protocols.SSP.sessionSpec`: the interface of `m` tagged sessions.
-* `Cslib.Crypto.Protocols.SSP.parFin`: `m` packages run side by side.
+* `Cslib.Crypto.Protocols.SSP.sessionSpec`, `Cslib.Crypto.Protocols.SSP.depSessionSpec`: the
+  interfaces of `m` uniform and heterogeneous tagged sessions.
+* `Cslib.Crypto.Protocols.SSP.parFin`, `Cslib.Crypto.Protocols.SSP.parFinDep`: `m` uniform and
+  heterogeneous packages run side by side.
 * `Cslib.Crypto.Protocols.SSP.par`: two packages run side by side.
 * `Cslib.Crypto.Protocols.SSP.advantage`: the distinguishing advantage between closed packages.
 
