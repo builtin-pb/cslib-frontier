@@ -636,7 +636,7 @@ theorem padProtocol_realizes (P : PadScheme) (p : Polynomial ℕ)
         (eval_exec_pad_eq P C Z κ z)).trans (Game.advantage_self _))⟩
   exact h.emulatesWithin.emulates fun _ _ => negligible_zero
 
-/-- **Modular `(fke, fauth)` UC composition for `padProtocol`.** Replacing both `fke` (session `0`)
+/-- Modular `(fke, fauth)` UC composition step for `padProtocol`: replacing both `fke` (session `0`)
 and `fauth` (session `1`) by any call-bounded protocols `π 0` realizing `fke` and `π 1` realizing
 `fauth` yields a protocol realizing `fsmt`. -/
 theorem padProtocol_realizes_compose (P : PadScheme) {NQ NR : Fin 2 → Type}
