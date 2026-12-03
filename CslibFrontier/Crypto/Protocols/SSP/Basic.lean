@@ -98,6 +98,38 @@ theorem isBounded_parFin {m : ℕ} {M : Fin m → Machine I E} {t : ℕ}
   exact ((OracleComp.isCostBounded_map_iff _ _ _).mpr ((hM q.1).2 q.2 (s q.1))).mono
     (Nat.le_mul_of_pos_left t q.1.pos)
 
+/-- The interface of `m` heterogeneous sessions: a query is a session index `j : Fin m` together
+with a query of `E j`, and it is answered in `E j`. -/
+abbrev depSessionSpec {m : ℕ} {ι : Fin m → Type} (E : (j : Fin m) → ι j → Type) :
+    (j : Fin m) × ι j → Type := fun q => E q.1 q.2
+
+/-- The heterogeneous packages `M j` run side by side as `m` independent sessions: the state is
+the tuple of the session states, initialized session by session, and the query `⟨j, q⟩` runs the
+activation of the `j`-th package on its own state. -/
+@[expose] def parFinDep {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
+    (M : (j : Fin m) → Machine I (E j)) : Machine I (depSessionSpec E) where
+  State := (j : Fin m) → (M j).State
+  init := OracleComp.pi fun j => (M j).init
+  handle q s := (fun x => (x.1, Function.update s q.1 x.2)) <$> ((M q.1).handle q.2).run (s q.1)
+
+/-- On the session `j`, `parFinDep M` runs an activation of `M j` on the state of that session. -/
+theorem parFinDep_handle {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
+    (M : (j : Fin m) → Machine I (E j)) (j : Fin m) (e : ι j)
+    (s : (parFinDep M).State) :
+    ((parFinDep M).handle ⟨j, e⟩).run s =
+      (fun x => ((x.1, Function.update s j x.2) :
+        depSessionSpec E ⟨j, e⟩ × (parFinDep M).State)) <$> ((M j).handle e).run (s j) :=
+  rfl
+
+/-- Running `m` heterogeneous packages with per-activation call budget `t` side by side gives a
+package with call budget `m * t`. -/
+theorem isBounded_parFinDep {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
+    {M : (j : Fin m) → Machine I (E j)} {t : ℕ}
+    (hM : ∀ j, (M j).IsBounded t) : (parFinDep M).IsBounded (m * t) := by
+  refine ⟨OracleComp.isCostBounded_pi fun j => (hM j).1, fun q s => ?_⟩
+  exact ((OracleComp.isCostBounded_map_iff _ _ _).mpr ((hM q.1).2 q.2 (s q.1))).mono
+    (Nat.le_mul_of_pos_left t q.1.pos)
+
 /-- Two packages importing the same interface, run side by side behind the sum of their exported
 interfaces: each query is answered by the corresponding package, on its own state. -/
 @[expose] def par (M₁ : Machine I E₁) (M₂ : Machine I E₂) : Machine I (E₁ ⊕ₒ E₂) where
