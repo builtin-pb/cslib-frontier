@@ -714,11 +714,8 @@ theorem advantage_composeFamily_le_sum {m n : ℕ}
 private theorem isQueryBounded_liftMultiParty {m n : ℕ} {SubIn SubOut NQ NR α : Type}
     {program : ProbOracleComp (multiPartySpec m n SubIn SubOut) α} {t : ℕ}
     (h : OracleComp.IsQueryBounded program t) :
-    OracleComp.IsQueryBounded (liftMultiParty (NQ := NQ) (NR := NR) program) t := by
-  refine OracleComp.IsCostBounded.interpret (fun q => ?_) h
-  cases q with
-  | inl k => exact OracleComp.IsCostBounded.query (Sum.inl k)
-  | inr c => exact OracleComp.IsCostBounded.query (Sum.inr (c.session, Sum.inl (c.party, c.input)))
+    OracleComp.IsQueryBounded (liftMultiParty (NQ := NQ) (NR := NR) program) t :=
+  h.interpret fun | .inl _ => .query _ | .inr _ => .query _
 
 /-- Wrapping a `t`-bounded multi-session hybrid machine yields a `(t + 1)`-bounded machine
 (accounting for `1`-query forwarding of `.inr (.sub j q)`). -/
