@@ -341,55 +341,8 @@ section Stateful
 sessions `j ≠ j₀` itself, each on its own state, and forwards the queries to the session `j₀` to
 the package it is composed with. -/
 @[expose] def hybridReduction {m : ℕ} (j₀ : Fin m)
-    (F : {j : Fin m // j ≠ j₀} → Machine OracleSpec.empty E) : Machine E (sessionSpec m E) where
-  State := (hybridReductionDep (E := fun _ => E) j₀ F).State
-  init := (hybridReductionDep (E := fun _ => E) j₀ F).init
-  handle q r := ((hybridReductionDep (E := fun _ => E) j₀ F).handle ⟨q.1, q.2⟩).run r
-
-/-- Relabel a uniform-interface `m`-session program (`Fin m × ιE`) to the dependent-interface
-program (`(j : Fin m) × ιE`). -/
-private def sessionToDepProg {m : ℕ} {ιE : Type} {E : ιE → Type} {α : Type}
-    (program : ProbOracleComp (sessionSpec m E) α) :
-    ProbOracleComp (depSessionSpec fun _ : Fin m => E) α :=
-  OracleComp.interpret
-    (sumHandler
-      (fun k => OracleComp.query (spec := probOracleSpec (depSessionSpec fun _ : Fin m => E))
-        (Sum.inl k))
-      fun (q : Fin m × ιE) =>
-        OracleComp.query (spec := probOracleSpec (depSessionSpec fun _ : Fin m => E))
-          (Sum.inr ⟨q.1, q.2⟩))
-    program
-
-/-- Wrap a closed dependent-interface machine (`(j : Fin m) × ιE`) as a uniform-interface machine
-(`Fin m × ιE`). -/
-private def prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type}
-    (M : Machine OracleSpec.empty (depSessionSpec fun _ : Fin m => E)) :
-    Machine OracleSpec.empty (sessionSpec m E) where
-  State := M.State
-  init := M.init
-  handle q s := (M.handle ⟨q.1, q.2⟩).run s
-
-private theorem eval_run_prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type} {α : Type}
-    (M : Machine OracleSpec.empty (depSessionSpec fun _ : Fin m => E))
-    (A : ProbOracleComp (sessionSpec m E) α) :
-    ((prodOfDep M).run A).eval = (M.run (sessionToDepProg A)).eval := by
-  rw [eval_run (prodOfDep M) A, eval_run M (sessionToDepProg A)]
-  refine congrArg M.init.eval.bind (funext fun s => congrArg (PMF.map Prod.fst) ?_)
-  rw [sessionToDepProg, OracleComp.interpret_interpret]
-  refine congrArg (fun h => (OracleComp.interpret (m := StateT M.State PMF) h A).run s)
-    (funext fun q => ?_)
-  cases q with
-  | inl k =>
-    simp only [sumHandler, OracleComp.interpret_query]
-    rfl
-  | inr q =>
-    simp only [sumHandler, OracleComp.interpret_query]
-    rfl
-
-private theorem eval_run_parFin_eq_dep {m : ℕ} {ιE : Type} {E : ιE → Type} {α : Type}
-    (G : Fin m → Machine OracleSpec.empty E) (A : ProbOracleComp (sessionSpec m E) α) :
-    ((parFin G).run A).eval = ((parFinDep (E := fun _ => E) G).run (sessionToDepProg A)).eval :=
-  eval_run_prodOfDep (parFinDep (E := fun _ => E) G) A
+    (F : {j : Fin m // j ≠ j₀} → Machine OracleSpec.empty E) : Machine E (sessionSpec m E) :=
+  prodOfDep (hybridReductionDep (E := fun _ => E) j₀ F)
 
 private theorem eval_run_hybridReduction_comp_eq_dep {m : ℕ} {ιE : Type} {E : ιE → Type} {α : Type}
     (j₀ : Fin m) (F : {j : Fin m // j ≠ j₀} → Machine OracleSpec.empty E)

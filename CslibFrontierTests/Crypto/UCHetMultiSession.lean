@@ -174,8 +174,8 @@ example :
           let r₀ := pairOpt b₀ k₀
           let r₁ := pairOpt b₁ k₁
           pure (r₀ == some (true, 17) && r₁ == some (true, 17))) := by
-    dsimp only [absorbHetMultiHybrid, Machine.link, routeCorrupt, hetMultiHybridWrap, hetPairOuter,
-      liftHetMultiParty]
+    dsimp only [absorbHetMultiHybrid, pkgAbsorbHetMultiHybrid, Machine.link, routeCorrupt,
+      hetMultiHybridWrap, pkgMultiHybridWrap, hetPairOuter, liftHetMultiParty]
     rw [ProbOracleComp.sample_pure, pure_bind, Machine.runFrom_bind, Machine.runFrom_query]
     dsimp only [StateT.run]; simp only [Finset.notMem_empty, ↓reduceIte, map_bind]
     erw [OracleComp.interpret_bind, OracleComp.interpret_query]; dsimp only [OracleComp.sumHandler]
@@ -313,8 +313,8 @@ private theorem encodedLatch_realizes {α : Type} (enc dec : α → α)
   exact hD.emulatesWithin.emulates fun _ _ => negligible_zero
 
 /-- Heterogeneous real subroutine family: session `0` stores negated `Bool` values (`!b`) and
-session `1` stores shifted `ℕ` values (`k + 1`), each non-trivially distinguishable from `hetFuncs`
-under the dummy adversary (`1 / 2 ≠ 1` / backdoor leak) yet realizing `hetFuncs` via
+session `1` stores shifted `ℕ` values (`k + 1`), distinguished from `hetFuncs` under the dummy
+adversary with advantage `1` via session `1`'s backdoor yet realizing `hetFuncs` via
 `encodedLatchSim`. -/
 def encodedHetFuncs :
     (j : Fin 2) → Protocol 2 (Option (HetSubIn j)) (HetSubOut j) (HetBackQ j) (HetBackR j)
@@ -394,8 +394,8 @@ example :
       dsimp only [OracleComp.sumHandler]
       refine congrArg (_ >>= ·) (funext fun k' => ?_)
       erw [OracleComp.interpret_pure]
-    dsimp only [absorbHetMultiHybrid, Machine.link, routeCorrupt, routeNet, hetMultiHybridWrap,
-      hetPairOuter]
+    dsimp only [absorbHetMultiHybrid, pkgAbsorbHetMultiHybrid, Machine.link, routeCorrupt, routeNet,
+      hetMultiHybridWrap, pkgMultiHybridWrap, hetPairOuter]
     rw [ProbOracleComp.sample_pure, pure_bind, Machine.runFrom_bind, Machine.runFrom_query]
     simp only [StateT.run, Finset.notMem_empty, ↓reduceIte, map_bind]
     erw [hinterp]

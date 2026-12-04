@@ -75,30 +75,54 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
 * `Cslib.Crypto.Protocols.UC.HetMultiNetQ`: composed network request port tagging outer vs.
   per-session subroutine traffic (paired with the sum-sigma reply type
   `NetR ⊕ ((j : Fin m) × RoutedNetR (SubOut j) (NR j))`).
-* `Cslib.Crypto.Protocols.UC.hetSessionRouter`: `m` isolated static-corruption sessions via
-  `SSP.parFinDep`.
-* `Cslib.Crypto.Protocols.UC.hetMultiHybridWrap`,
+* `Cslib.Crypto.Protocols.UC.hetSessionSpec`,
+  `Cslib.Crypto.Protocols.UC.hetSessionRouter`,
+  `Cslib.Crypto.Protocols.UC.liftHetMultiParty`: `m` isolated static-corruption sessions via
+  `SSP.parFinDep` and lifting of subroutine party calls.
+* `Cslib.Crypto.Protocols.UC.MultiReplyPkg`, `Cslib.Crypto.Protocols.UC.pkgMultiHybridWrap`,
+  `Cslib.Crypto.Protocols.UC.pkgComposeHetFamily`, `Cslib.Crypto.Protocols.UC.pkgMultiHybridSim`,
+  `Cslib.Crypto.Protocols.UC.pkgAbsorbHetMultiHybrid`,
+  `Cslib.Crypto.Protocols.UC.pkgSessionHopEnv`: single reply-packaging engine shared between the
+  tagged heterogeneous API and the untagged homogeneous `MultiSession` compatibility layer.
+* `Cslib.Crypto.Protocols.UC.hetReplyPkg`,
+  `Cslib.Crypto.Protocols.UC.hetMultiHybridWrap`,
   `Cslib.Crypto.Protocols.UC.composeHetFamily`,
   `Cslib.Crypto.Protocols.UC.hetMultiHybridSim`,
   `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid`,
-  `Cslib.Crypto.Protocols.UC.hetSessionHopEnv`: heterogeneous composition, parallel simulator,
-  and single-hop reduction environment.
+  `Cslib.Crypto.Protocols.UC.hetSessionHopEnv`: tagged heterogeneous specialization of the
+  packaged engine.
 * `Cslib.Crypto.Protocols.UC.sessionUnitPoly`, `Cslib.Crypto.Protocols.UC.sessionHopPoly`:
   explicit polynomial budget bounds for single-hop environments.
 
 ## Main results
 
+* `Cslib.Crypto.Protocols.UC.liftHetMultiParty_map`,
+  `Cslib.Crypto.Protocols.UC.liftHetMultiParty_bind`,
+  `Cslib.Crypto.Protocols.UC.liftHetMultiParty_query_inl`,
+  `Cslib.Crypto.Protocols.UC.liftHetMultiParty_query_inr`: structural equations for
+  `liftHetMultiParty`.
 * `Cslib.Crypto.Protocols.UC.exec_composeHetFamily_dummy`: running `composeHetFamily ρ π` with
   the dummy adversary equals running `hetSessionRouter` against `absorbHetMultiHybrid`.
-* `Cslib.Crypto.Protocols.UC.eval_exec_composeHetFamily_hetMultiHybridSim`: running
-  `composeHetFamily ρ φ` with `hetMultiHybridSim S` has the same output distribution as running
-  `m` parallel ideal-world executions against `absorbHetMultiHybrid`.
+* `Cslib.Crypto.Protocols.UC.eval_exec_pkgComposeHetFamily_pkgMultiHybridSim`,
+  `Cslib.Crypto.Protocols.UC.eval_exec_composeHetFamily_hetMultiHybridSim`: running the composed
+  protocol with the parallel simulator has the same output distribution as running `m` parallel
+  ideal-world executions against the absorbed environment.
 * `Cslib.Crypto.Protocols.UC.advantage_composeHetFamily_le_sum`: telescoping hybrid bound.
-* `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.composeHetFamily`,
+* `Cslib.Crypto.Protocols.UC.isBounded_hetMultiHybridWrap`,
+  `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid_polyBounded`,
+  `Cslib.Crypto.Protocols.UC.composeHetFamily_polyBounded`,
+  `Cslib.Crypto.Protocols.UC.pkgMultiHybridSim_polyBounded`,
+  `Cslib.Crypto.Protocols.UC.hetMultiHybridSim_polyBounded`,
+  `Cslib.Crypto.Protocols.UC.hetSessionHopEnv_polyBounded`: call-budget bounds.
+* `Cslib.Crypto.Protocols.UC.exists_emulatesDummyWithin_uniform`: extraction of a uniform dummy
+  simulator call budget across `m` sessions.
+* `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.pkgComposeHetFamily`,
+  `Cslib.Crypto.Protocols.UC.Emulates.pkgComposeHetFamily`,
+  `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.composeHetFamily`,
   `Cslib.Crypto.Protocols.UC.Emulates.composeHetFamily`,
   `Cslib.Crypto.Protocols.UC.Realizes.composeHetFamily`,
-  `Cslib.Crypto.Protocols.UC.Realizes.composeHetFamily_trans`: fixed-session heterogeneous
-  composition steps for `UC.EmulatesDummyWithin`, `UC.Emulates`, and `UC.Realizes`.
+  `Cslib.Crypto.Protocols.UC.Realizes.composeHetFamily_trans`: fixed-session composition steps
+  for `UC.EmulatesDummyWithin`, `UC.Emulates`, and `UC.Realizes` (shared with `MultiSession`).
 
 ## References
 
@@ -212,6 +236,43 @@ the `m`-session interface `hetSessionSpec`. -/
         ⟨c.session, Sum.inl (c.party, c.input)⟩)
     program
 
+/-- Mapping over a heterogeneous multi-session party-interface program commutes with
+`liftHetMultiParty`. -/
+theorem liftHetMultiParty_map {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type} {α β : Type}
+    (f : α → β) (program : ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) α) :
+    liftHetMultiParty (NQ := NQ) (NR := NR) (f <$> program) = f <$> liftHetMultiParty program :=
+  OracleComp.interpret_map _ _ _
+
+/-- Binding over a heterogeneous multi-session party-interface program commutes with
+`liftHetMultiParty`. -/
+theorem liftHetMultiParty_bind {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type} {α β : Type}
+    (p : ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) α)
+    (k : α → ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) β) :
+    liftHetMultiParty (NQ := NQ) (NR := NR) (p >>= k) =
+      liftHetMultiParty p >>= fun a => liftHetMultiParty (k a) := by
+  rw [liftHetMultiParty]; erw [OracleComp.interpret_bind]; rfl
+
+/-- `liftHetMultiParty` preserves random-coin queries `.inl k`. -/
+theorem liftHetMultiParty_query_inl {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type} (k : ℕ) :
+    liftHetMultiParty (NQ := NQ) (NR := NR)
+      (OracleComp.query (spec := probOracleSpec (hetMultiPartySpec m n SubIn SubOut)) (.inl k)) =
+      OracleComp.query
+        (spec := probOracleSpec
+          (SSP.depSessionSpec fun j => protocolSpec n (SubIn j) (SubOut j) (NQ j) (NR j)))
+        (.inl k) := by
+  rw [liftHetMultiParty]; erw [OracleComp.interpret_query]
+
+/-- `liftHetMultiParty` routes a subroutine party query `c` to session `c.session`. -/
+theorem liftHetMultiParty_query_inr {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type}
+    (c : HetSubSessionCall m n SubIn) :
+    liftHetMultiParty (NQ := NQ) (NR := NR)
+      (OracleComp.query (spec := probOracleSpec (hetMultiPartySpec m n SubIn SubOut)) (.inr c)) =
+      OracleComp.query
+        (spec := probOracleSpec
+          (SSP.depSessionSpec fun j => protocolSpec n (SubIn j) (SubOut j) (NQ j) (NR j)))
+        (.inr ⟨c.session, Sum.inl (c.party, c.input)⟩) := by
+  rw [liftHetMultiParty]; erw [OracleComp.interpret_query]; dsimp only [OracleComp.sumHandler]; rfl
+
 /-- Packaging of per-session routed network replies `RoutedNetR (SubOut j) (NR j)` into an outer
 composed reply summand `OuterR`, shared between tagged heterogeneous and untagged homogeneous
 multi-session composition. -/
@@ -222,6 +283,14 @@ structure MultiReplyPkg (m : ℕ) (SubOut NR : Fin m → Type) (OuterR : Type) :
   proj : (j : Fin m) → OuterR → RoutedNetR (SubOut j) (NR j)
   /-- Projecting an injected session `j` reply recovers the original reply. -/
   proj_inj : ∀ (j : Fin m) (r : RoutedNetR (SubOut j) (NR j)), proj j (inj j r) = r
+
+/-- Tagged sigma reply packaging for heterogeneous multi-session composition. -/
+@[expose] def hetReplyPkg (m : ℕ) (SubOut NR : Fin m → Type) :
+    MultiReplyPkg m SubOut NR ((i : Fin m) × RoutedNetR (SubOut i) (NR i)) where
+  inj j r := ⟨j, r⟩
+  proj j
+    | ⟨i, r⟩ => if h : i = j then h ▸ r else .inl none
+  proj_inj _ _ := dite_eq_left rfl
 
 /-- Wrap a heterogeneous multi-session hybrid protocol machine using an arbitrary reply injection
 `inj`. -/
@@ -274,14 +343,8 @@ with tagged replies `Sum.inr ⟨j, r⟩`. -/
     {SubIn SubOut NQ NR : Fin m → Type}
     (M : Machine (hetMultiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)) :
     Machine (hetSessionSpec n SubIn SubOut NQ NR)
-      (protocolSpec n In Out (HetMultiNetQ m NetQ NQ) (NetR ⊕ ((j : Fin m) × NR j))) where
-  State := M.State
-  init := M.init
-  handle
-    | .inl p => fun s => liftHetMultiParty ((M.handle (.inl p)).run s)
-    | .inr (.outer q) => fun s => liftHetMultiParty ((Sum.inl <$> M.handle (.inr q)).run s)
-    | .inr (.sub j q) => StateT.lift ((fun r => Sum.inr ⟨j, r⟩) <$>
-        ProbOracleComp.query (spec := hetSessionSpec n SubIn SubOut NQ NR) ⟨j, Sum.inr q⟩)
+      (protocolSpec n In Out (HetMultiNetQ m NetQ NQ) (NetR ⊕ ((j : Fin m) × NR j))) :=
+  pkgMultiHybridWrap Sigma.mk M
 
 /-- Heterogeneous multi-session subroutine replacement: the hybrid protocol `ρ` with its `m`
 subroutine sessions answered by the independent heterogeneous protocol family `σ` behind
@@ -293,16 +356,9 @@ subroutine sessions answered by the independent heterogeneous protocol family `�
     Protocol n In Out
       (HetMultiNetQ m NetQ fun j => RoutedNetQ n (SubIn j) (NQ j))
       (NetR ⊕ ((j : Fin m) × RoutedNetR (SubOut j) (NR j))) :=
-  fun κ C => (hetMultiHybridWrap (ρ κ C)).comp (hetSessionRouter C fun j => σ j κ C)
+  pkgComposeHetFamily (hetReplyPkg m SubOut NR) ρ σ
 
 /-! ### Heterogeneous multi-session simulator, absorbed hybrid, and single-hop environment -/
-
-private def hetReplyPkg (m : ℕ) (SubOut NR : Fin m → Type) :
-    MultiReplyPkg m SubOut NR ((i : Fin m) × RoutedNetR (SubOut i) (NR i)) where
-  inj j r := ⟨j, r⟩
-  proj j
-    | ⟨i, r⟩ => if h : i = j then h ▸ r else .inl none
-  proj_inj _ _ := dite_eq_left rfl
 
 /-- Project an outer composed reply to session `j`'s routed network reply via `P.proj j`. -/
 private def pkgSubReply {m : ℕ} {Out NetR : Type} {SubOut NR : Fin m → Type} {OuterR : Type}
@@ -310,13 +366,6 @@ private def pkgSubReply {m : ℕ} {Out NetR : Type} {SubOut NR : Fin m → Type}
     RoutedNetR Out (NetR ⊕ OuterR) → RoutedNetR (SubOut j) (NR j)
   | .inr (.inr r) => P.proj j r
   | _ => .inl none
-
-/-- Forward an outer reply across a change of subroutine reply summand types. -/
-private def pkgOuterReply {Out NetR OuterR₁ OuterR₂ : Type} :
-    RoutedNetR Out (NetR ⊕ OuterR₂) → RoutedNetR Out (NetR ⊕ OuterR₁)
-  | .inl o => .inl o
-  | .inr (.inl r) => .inr (.inl r)
-  | .inr (.inr _) => .inl none
 
 private def liftPkgMultiSubNet {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type} {OuterR α : Type}
@@ -354,10 +403,10 @@ private def pkgMultiHybridSimMachine {m n : ℕ} {In Out NetQ NetR : Type}
   State := (j : Fin m) → (S j).State
   init := OracleComp.pi fun j => (S j).init
   handle
-    | .inl p => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
+    | .inl p => StateT.lift (outerReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p))
-    | .inr (.outer q) => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
+    | .inr (.outer q) => StateT.lift (outerReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)))
     | .inr (.sub j q) => fun s =>
@@ -409,7 +458,31 @@ heterogeneous subroutine interface. -/
         (fun i => RoutedNetQ n (SubIn i) (NQ i))
         (fun i => RoutedNetR (SubOut i) (NR i)))
       Bool :=
-  (routeCorrupt C (hetMultiHybridWrap (ρ κ C))).link (Z κ z)
+  pkgAbsorbHetMultiHybrid (hetReplyPkg m SubOut NR) C ρ Z κ z
+
+/-- Packaged single-hop reduction environment for session `j₀` over reply packaging `P`. -/
+@[expose] def pkgSessionHopEnv {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ : Type}
+    (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁)
+    (C : Finset (Fin n))
+    (ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut)
+    (π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j))
+    (φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j))
+    (S : (j : Fin m) →
+      Adversary n (RoutedNetQ n (SubIn j) (NQ₁ j)) (RoutedNetR (SubOut j) (NR₁ j))
+        (RoutedNetQ n (SubIn j) (NQ₂ j)) (RoutedNetR (SubOut j) (NR₂ j)))
+    (Z : Environment n In Out
+      (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₁ i)))
+      (RoutedNetR Out (NetR ⊕ OuterR₁)))
+    (j₀ : Fin m) :
+    Environment n (SubIn j₀) (SubOut j₀)
+      (RoutedNetQ n (SubIn j₀) (NQ₁ j₀)) (RoutedNetR (SubOut j₀) (NR₁ j₀)) :=
+  fun κ z =>
+    SSP.hybridDistinguisherDep
+      (fun j => corruptRouter C (π j κ C))
+      (fun j => execMachine (φ j) (S j) κ C)
+      (pkgAbsorbHetMultiHybrid P₁ C ρ Z κ z)
+      j₀
 
 /-- Single-hop reduction environment for heterogeneous session `j₀`: runs ideal simulated sessions
 `(φ j, S j)` for `j < j₀`, forwards session `j₀` externally, and runs real sessions `π j` for
@@ -429,33 +502,33 @@ heterogeneous subroutine interface. -/
     (j₀ : Fin m) :
     Environment n (SubIn j₀) (SubOut j₀)
       (RoutedNetQ n (SubIn j₀) (NQ₁ j₀)) (RoutedNetR (SubOut j₀) (NR₁ j₀)) :=
-  fun κ z =>
-    SSP.hybridDistinguisherDep
-      (fun j => corruptRouter C (π j κ C))
-      (fun j => execMachine (φ j) (S j) κ C)
-      (absorbHetMultiHybrid C ρ Z κ z)
-      j₀
+  pkgSessionHopEnv (hetReplyPkg m SubOut NR₁) C ρ π φ S Z j₀
 
 /-- Polynomial dominating both a real session `corruptRouter C (π j κ C)` (`pπ`) and an ideal
 simulated session `execMachine (φ j) (S j) κ C` (`(pD + 1) * (pφ + 1) + pφ`). -/
 @[expose] noncomputable def sessionUnitPoly (pπ pφ pD : Polynomial ℕ) : Polynomial ℕ :=
   pπ + ((pD + 1) * (pφ + 1) + pφ)
 
-/-- Polynomial call-budget bound for single-hop hybrid distinguishers (`hetSessionHopEnv` and
-`sessionHopEnv`). -/
+/-- Polynomial call-budget bound for single-hop hybrid distinguishers (`hetSessionHopEnv`). -/
 @[expose] noncomputable def sessionHopPoly (m : ℕ) (pZ pρ pπ pφ pD : Polynomial ℕ) :
     Polynomial ℕ :=
   absorbPoly (absorbPoly pZ pρ) (Polynomial.C m * sessionUnitPoly pπ pφ pD)
 
-/-- Pointwise monotonicity of `sessionHopPoly` in the simulator polynomial bound `pD`. -/
-theorem eval_sessionHopPoly_mono {m : ℕ} {pZ pρ pπ pφ pD pD' : Polynomial ℕ}
-    (hpD : ∀ κ, pD.eval κ ≤ pD'.eval κ) (κ : ℕ) :
-    (sessionHopPoly m pZ pρ pπ pφ pD).eval κ ≤ (sessionHopPoly m pZ pρ pπ pφ pD').eval κ := by
-  simp only [sessionHopPoly, sessionUnitPoly, absorbPoly, Polynomial.eval_add, Polynomial.eval_mul,
-    Polynomial.eval_one, Polynomial.eval_C, Polynomial.eval_ofNat]
-  gcongr <;> exact hpD κ
-
 /-! ### Execution identities -/
+
+private theorem exec_pkgComposeHetFamily_dummy {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
+    (P : MultiReplyPkg m SubOut NR OuterR)
+    (ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut)
+    (π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ j) (NR j)) (C : Finset (Fin n))
+    (Z : Environment n In Out
+      (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ i)))
+      (RoutedNetR Out (NetR ⊕ OuterR)))
+    (κ : ℕ) (z : List Bool) :
+    exec (pkgComposeHetFamily P ρ π) (dummyAdversary n _ _) C Z κ z =
+      (hetSessionRouter C fun j => π j κ C).run (pkgAbsorbHetMultiHybrid P C ρ Z κ z) := by
+  simp only [exec, execMachine, dummyAdversary, Machine.liftRight_id, Machine.run_comp,
+    Machine.link_id, pkgComposeHetFamily, corruptRouter_comp, pkgAbsorbHetMultiHybrid]
 
 /-- Running `composeHetFamily ρ π` with the dummy adversary is running `hetSessionRouter` against
 `absorbHetMultiHybrid`. -/
@@ -468,9 +541,8 @@ theorem exec_composeHetFamily_dummy {m n : ℕ} {In Out NetQ NetR : Type}
       (RoutedNetR Out (NetR ⊕ ((i : Fin m) × RoutedNetR (SubOut i) (NR i)))))
     (κ : ℕ) (z : List Bool) :
     exec (composeHetFamily ρ π) (dummyAdversary n _ _) C Z κ z =
-      (hetSessionRouter C fun j => π j κ C).run (absorbHetMultiHybrid C ρ Z κ z) := by
-  simp only [exec, execMachine, dummyAdversary, Machine.liftRight_id, Machine.run_comp,
-    Machine.link_id, composeHetFamily, corruptRouter_comp, absorbHetMultiHybrid]
+      (hetSessionRouter C fun j => π j κ C).run (absorbHetMultiHybrid C ρ Z κ z) :=
+  exec_pkgComposeHetFamily_dummy (hetReplyPkg m SubOut NR) ρ π C Z κ z
 
 section Swap
 
@@ -533,28 +605,10 @@ private theorem runFrom_parLiftHetAdversary_liftHetMultiParty {m n : ℕ}
   | inl k => exact runFrom_query_sample _ k s
   | inr c => simp only [sumHandler, parLiftHetAdversary]; rfl
 
-/-- Mapping over a heterogeneous multi-session party-interface program commutes with
-`liftHetMultiParty`. -/
-theorem liftHetMultiParty_map {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type} {α β : Type}
-    (f : α → β) (program : ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) α) :
-    liftHetMultiParty (NQ := NQ) (NR := NR) (f <$> program) = f <$> liftHetMultiParty program :=
-  OracleComp.interpret_map _ _ _
-
-private theorem liftPkgMultiSubNet_map {m n : ℕ} {In Out NetQ NetR : Type}
-    {SubIn SubOut NQ NR : Fin m → Type} {OuterR α β : Type}
-    (P : MultiReplyPkg m SubOut NR OuterR) (j : Fin m) (f : α → β)
-    (program : ProbOracleComp (netSpec (RoutedNetQ n (SubIn j) (NQ j))
-      (RoutedNetR (SubOut j) (NR j))) α) :
-    liftPkgMultiSubNet (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR) P j (f <$> program) =
-      f <$> liftPkgMultiSubNet P j program :=
-  OracleComp.interpret_map _ _ _
-
 private theorem liftHetSessionNet_map {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type} {α β : Type}
-    (j : Fin m) (f : α → β)
-    (program : ProbOracleComp (netSpec (RoutedNetQ n (SubIn j) (NQ j))
+    (j : Fin m) (f : α → β) (p : ProbOracleComp (netSpec (RoutedNetQ n (SubIn j) (NQ j))
       (RoutedNetR (SubOut j) (NR j))) α) :
-    liftHetSessionNet j (f <$> program) = f <$> liftHetSessionNet j program :=
-  OracleComp.interpret_map _ _ _
+    liftHetSessionNet j (f <$> p) = f <$> liftHetSessionNet j p := OracleComp.interpret_map _ _ _
 
 private theorem pkgMultiHybridWrap_handle_inl {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
@@ -594,7 +648,7 @@ private theorem pkgMultiHybridSimMachine_handle_inl {m n : ℕ} {In Out NetQ Net
     (p : Fin n × In) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inl p)).run s =
-      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (outerReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p) := by
   change (StateT.lift _).run s = _
@@ -609,7 +663,7 @@ private theorem pkgMultiHybridSimMachine_handle_inr_outer {m n : ℕ} {In Out Ne
     (q : NetQ) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inr (.outer q))).run s =
-      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (outerReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)) := by
   change (StateT.lift _).run s = _
@@ -626,9 +680,8 @@ private theorem pkgMultiHybridSimMachine_handle_inr_sub {m n : ℕ} {In Out NetQ
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inr (.sub j q))).run s =
       (fun x => (Sum.inr (Sum.inr (P₁.inj j x.1)), Function.update s j x.2)) <$>
-        liftPkgMultiSubNet P₂ j (((S j).handle q).run (s j)) := by
-  change liftPkgMultiSubNet P₂ j (_ <$> ((S j).handle q).run (s j)) = _
-  rw [liftPkgMultiSubNet_map]
+        liftPkgMultiSubNet P₂ j (((S j).handle q).run (s j)) :=
+  OracleComp.interpret_map _ _ _
 
 private theorem runFrom_routeCorrupt_liftNet_liftPkgMultiSubNet {m n : ℕ}
     {In Out NetQ NetR : Type} {SubIn SubOut NQ NR : Fin m → Type} {OuterR α : Type}
@@ -701,17 +754,14 @@ private theorem het_handle_swap {m n : ℕ} {In Out NetQ NetR : Type}
     · rfl
     · erw [pkgMultiHybridWrap_handle_inl, pkgMultiHybridWrap_handle_inl,
         runFrom_parLiftHetAdversary_liftHetMultiParty]
-      repeat erw [Functor.map_map]
-      rfl
+      (repeat erw [Functor.map_map]); rfl
   · erw [liftAdversary_handle_inr, pkgMultiHybridSimMachine_handle_inl,
-      Machine.liftRightProgram_map,
-      Machine.liftRightProgram_query, Machine.runFrom_map, Machine.runFrom_query,
-      routeCorrupt_handle_inr_inl, routeCorrupt_handle_inr_inl]
+      Machine.liftRightProgram_map, Machine.liftRightProgram_query, Machine.runFrom_map,
+      Machine.runFrom_query, routeCorrupt_handle_inr_inl, routeCorrupt_handle_inr_inl]
     by_cases hi : i ∈ C <;> simp only [hi, ↓reduceIte]
     · erw [pkgMultiHybridWrap_handle_inl, pkgMultiHybridWrap_handle_inl, Machine.runFrom_map,
         runFrom_parLiftHetAdversary_liftHetMultiParty]
-      repeat erw [Functor.map_map]
-      rfl
+      (repeat erw [Functor.map_map]); rfl
     · rfl
   · erw [liftAdversary_handle_inr, pkgMultiHybridSimMachine_handle_inr_outer,
       Machine.liftRightProgram_map, Machine.liftRightProgram_query, Machine.runFrom_map,
@@ -719,8 +769,7 @@ private theorem het_handle_swap {m n : ℕ} {In Out NetQ NetR : Type}
       pkgMultiHybridWrap_handle_inr_outer, pkgMultiHybridWrap_handle_inr_outer]
     repeat erw [Functor.map_map]
     erw [Machine.runFrom_map, runFrom_parLiftHetAdversary_liftHetMultiParty]
-    repeat erw [Functor.map_map]
-    rfl
+    (repeat erw [Functor.map_map]); rfl
   · erw [liftAdversary_handle_inr, pkgMultiHybridSimMachine_handle_inr_sub,
       Machine.liftRightProgram_map, Machine.runFrom_map,
       runFrom_routeCorrupt_liftNet_liftPkgMultiSubNet, routeCorrupt_handle_inr_inr,
@@ -728,17 +777,7 @@ private theorem het_handle_swap {m n : ℕ} {In Out NetQ NetR : Type}
     repeat erw [Functor.map_map]
     erw [Machine.runFrom_map, Machine.runFrom_query, parLiftHetAdversary_handle_inr,
       liftHetSessionNet_map]
-    repeat erw [Functor.map_map]
-    rfl
-
-private theorem liftHetSessionNet_sample {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type}
-    (j : Fin m) (k : ℕ) :
-    liftHetSessionNet (NQ := NQ) (NR := NR) j
-        (OracleComp.query (spec := probOracleSpec (netSpec (RoutedNetQ n (SubIn j) (NQ j))
-          (RoutedNetR (SubOut j) (NR j)))) (Sum.inl k)) =
-      ProbOracleComp.sample (ProbComp.unifFin k) := by
-  simp only [liftHetSessionNet, OracleComp.interpret_query, sumHandler, ProbOracleComp.sample,
-    ProbComp.unifFin, OracleComp.substitute_query]
+    (repeat erw [Functor.map_map]); rfl
 
 private theorem runFrom_hetSessionRouter_liftHetSessionNet {m n : ℕ}
     {SubIn SubOut NQ NR : Fin m → Type} {α : Type}
@@ -751,41 +790,17 @@ private theorem runFrom_hetSessionRouter_liftHetSessionNet {m n : ℕ}
     (hetSessionRouter C φ).runFrom (liftHetSessionNet j program) s =
       (fun x => (x.1, Function.update s j x.2)) <$>
         (corruptRouter C (φ j)).runFrom (liftNet program) (s j) := by
-  induction program using OracleComp.induction generalizing s with
-  | pure a =>
-    simp only [liftHetSessionNet, Machine.liftRightProgram_pure, OracleComp.interpret_pure,
-      Machine.runFrom_pure, map_pure]
-    erw [Function.update_eq_self]
-    rfl
-  | query_bind q cont ih =>
-    cases q with
-    | inl k =>
-      have h₂ : liftNet (n := n) (In := SubIn j) (Out := SubOut j)
-          (OracleComp.query (spec := probOracleSpec (netSpec (RoutedNetQ n (SubIn j) (NQ j))
-            (RoutedNetR (SubOut j) (NR j)))) (Sum.inl k)) =
-          ProbOracleComp.sample (ProbComp.unifFin k) := by
-        rw [liftNet, ← Machine.liftRightProgram_sample (partySpec n (SubIn j) (SubOut j))]; rfl
-      simp only [liftHetSessionNet, liftNet]
-      change (hetSessionRouter C φ).runFrom
-          (liftHetSessionNet j (OracleComp.query (.inl k)) >>= fun a =>
-            liftHetSessionNet j (cont a)) s =
-        (fun x => (x.1, Function.update s j x.2)) <$> (corruptRouter C (φ j)).runFrom
-          (liftNet (OracleComp.query (.inl k)) >>= fun a => liftNet (cont a)) (s j)
-      rw [liftHetSessionNet_sample, h₂, Machine.runFrom_bind, Machine.runFrom_bind,
-        Machine.runFrom_sample, Machine.runFrom_sample, bind_map_left, bind_map_left, map_bind]
-      exact bind_congr fun a => ih a s
-    | inr e =>
-      simp only [liftHetSessionNet, liftNet]
-      change (hetSessionRouter C φ).runFrom
-          (ProbOracleComp.query ⟨j, Sum.inr e⟩ >>= fun a => liftHetSessionNet j (cont a)) s =
-        (fun x => (x.1, Function.update s j x.2)) <$> (corruptRouter C (φ j)).runFrom
-          (ProbOracleComp.query (Sum.inr e) >>= fun a => liftNet (cont a)) (s j)
-      rw [Machine.runFrom_bind, Machine.runFrom_bind, Machine.runFrom_query, Machine.runFrom_query]
-      erw [SSP.parFinDep_handle, bind_map_left, map_bind]
-      refine bind_congr fun x => ?_
-      rw [ih x.1 (Function.update s j x.2)]
-      erw [Function.update_self]
-      exact congrArg (· <$> _) (funext fun y => by erw [Function.update_idem])
+  refine (bind_pure _).symm.trans ((Machine.runFrom_interpret_intertwine (hetSessionRouter C φ)
+    (corruptRouter C (φ j)) (fun q => ProbOracleComp.query ⟨j, Sum.inr q⟩)
+    (fun q => ProbOracleComp.query (Sum.inr q)) (fun _ => True)
+    (fun s₁ s₂ => s₁ = Function.update s j s₂) program
+    (.of_forall (fun q => by cases q <;> trivial) _) s (s j) (Function.update_eq_self j s).symm
+    pure (fun (a, t) => pure (a, Function.update s j t)) (fun a _ _ h => by rw [h])
+    fun q s₁ s₂ k₁ k₂ _ hR hk => ?_).trans (bind_pure_comp _ _))
+  subst hR
+  erw [Machine.runFrom_query, Machine.runFrom_query, SSP.parFinDep_handle, bind_map_left,
+    Function.update_self]
+  exact bind_congr fun (r, t) => hk r _ t (Function.update_idem ..)
 
 private theorem eval_run_parLiftHetAdversary_comp_hetSessionRouter {m n : ℕ}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {α : Type}
@@ -903,9 +918,35 @@ theorem eval_exec_composeHetFamily_hetMultiHybridSim {m n : ℕ} {In Out NetQ Ne
 
 /-! ### Hybrid telescoping advantage bound and polynomial call budgets -/
 
-/-- Hybrid telescoping bound for `m` fixed heterogeneous sessions: the dummy-adversary
-distinguishing advantage between `composeHetFamily ρ π` and `composeHetFamily ρ φ` (under
-`hetMultiHybridSim S`) is at most the sum over `j : Fin m` of the single-session advantages. -/
+private theorem advantage_pkgComposeHetFamily_le_sum {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ OuterR₂ : Type}
+    (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (P₂ : MultiReplyPkg m SubOut NR₂ OuterR₂)
+    (ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut)
+    (π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j))
+    (φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j))
+    (S : (j : Fin m) →
+      Adversary n (RoutedNetQ n (SubIn j) (NQ₁ j)) (RoutedNetR (SubOut j) (NR₁ j))
+        (RoutedNetQ n (SubIn j) (NQ₂ j)) (RoutedNetR (SubOut j) (NR₂ j)))
+    (C : Finset (Fin n))
+    (Z : Environment n In Out
+      (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₁ i)))
+      (RoutedNetR Out (NetR ⊕ OuterR₁)))
+    (κ : ℕ) (z : List Bool) :
+    advantage (pkgComposeHetFamily P₁ ρ π) (pkgComposeHetFamily P₂ ρ φ)
+        (dummyAdversary n _ _) (pkgMultiHybridSim P₁ P₂ S) C Z κ z ≤
+      ∑ j : Fin m,
+        advantage (π j) (φ j) (dummyAdversary n _ _) (S j) C
+          (pkgSessionHopEnv P₁ C ρ π φ S Z j) κ z := by
+  rw [advantage, exec_pkgComposeHetFamily_dummy, eval_exec_pkgComposeHetFamily_pkgMultiHybridSim]
+  refine (SSP.advantage_parFinDep_le_sum
+    (fun j => corruptRouter C (π j κ C))
+    (fun j => execMachine (φ j) (S j) κ C)
+    (pkgAbsorbHetMultiHybrid P₁ C ρ Z κ z)).trans_eq ?_
+  refine Finset.sum_congr rfl fun j _ => ?_
+  simp only [advantage, SSP.advantage, pkgSessionHopEnv, exec, execMachine, dummyAdversary,
+    Machine.liftRight_id, Machine.run_comp, Machine.link_id]
+
+/-- Hybrid telescoping bound for `m` fixed heterogeneous sessions under `hetMultiHybridSim S`. -/
 theorem advantage_composeHetFamily_le_sum {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
     (ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut)
@@ -923,52 +964,55 @@ theorem advantage_composeHetFamily_le_sum {m n : ℕ} {In Out NetQ NetR : Type}
         (dummyAdversary n _ _) (hetMultiHybridSim S) C Z κ z ≤
       ∑ j : Fin m,
         advantage (π j) (φ j) (dummyAdversary n _ _) (S j) C
-          (hetSessionHopEnv C ρ π φ S Z j) κ z := by
-  rw [advantage, exec_composeHetFamily_dummy, eval_exec_composeHetFamily_hetMultiHybridSim]
-  refine (SSP.advantage_parFinDep_le_sum
-    (fun j => corruptRouter C (π j κ C))
-    (fun j => execMachine (φ j) (S j) κ C)
-    (absorbHetMultiHybrid C ρ Z κ z)).trans_eq ?_
-  refine Finset.sum_congr rfl fun j _ => ?_
-  simp only [advantage, SSP.advantage, hetSessionHopEnv, exec, execMachine, dummyAdversary,
-    Machine.liftRight_id, Machine.run_comp, Machine.link_id]
+          (hetSessionHopEnv C ρ π φ S Z j) κ z :=
+  advantage_pkgComposeHetFamily_le_sum
+    (hetReplyPkg m SubOut NR₁) (hetReplyPkg m SubOut NR₂) ρ π φ S C Z κ z
 
-private theorem isQueryBounded_liftHetMultiParty {m n : ℕ} {SubIn SubOut NQ NR : Fin m → Type}
-    {α : Type} {program : ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) α} {t : ℕ}
-    (h : OracleComp.IsQueryBounded program t) :
-    OracleComp.IsQueryBounded (liftHetMultiParty (NQ := NQ) (NR := NR) program) t := by
-  refine OracleComp.IsCostBounded.interpret (fun q => ?_) h
-  cases q with
-  | inl k => exact OracleComp.IsCostBounded.query (Sum.inl k)
-  | inr c =>
-    exact OracleComp.IsCostBounded.query _
+private theorem isBounded_pkgMultiHybridWrap {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
+    (inj : (j : Fin m) → NR j → OuterR)
+    {M : Machine (hetMultiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)}
+    {t : ℕ} (h : M.IsBounded t) :
+    (pkgMultiHybridWrap (NQ := NQ) (NR := NR) inj M).IsBounded (t + 1) := by
+  have hl {α : Type} {prog : ProbOracleComp (hetMultiPartySpec m n SubIn SubOut) α}
+      (hp : OracleComp.IsQueryBounded prog t) :
+      OracleComp.IsQueryBounded (liftHetMultiParty (NQ := NQ) (NR := NR) prog) t :=
+    hp.interpret fun | .inl _ => .query _ | .inr _ => .query _
+  refine ⟨h.1.mono (Nat.le_succ t), fun q s => ?_⟩
+  rcases q with p | outer | ⟨j, q⟩
+  · exact (hl (h.2 (.inl p) s)).mono (Nat.le_succ t)
+  · erw [pkgMultiHybridWrap_handle_inr_outer, ← bind_pure_comp]
+    exact ((hl (h.2 (.inr outer) s)).bind fun _ => .pure _ 0).mono (Nat.le_succ t)
+  · erw [pkgMultiHybridWrap_handle_inr_sub, ← bind_pure_comp]
+    exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (Nat.le_add_left 1 t)
 
-/-- Wrapping a `t`-bounded heterogeneous multi-session hybrid machine yields a `(t + 1)`-bounded
-machine. -/
+/-- Wrapping a `t`-bounded heterogeneous hybrid machine yields a `(t + 1)`-bounded machine. -/
 theorem isBounded_hetMultiHybridWrap {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type}
     {M : Machine (hetMultiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)}
     {t : ℕ} (h : M.IsBounded t) :
-    (hetMultiHybridWrap (NQ := NQ) (NR := NR) M).IsBounded (t + 1) := by
-  refine ⟨h.1.mono (Nat.le_succ t), fun q s => ?_⟩
-  rcases q with p | outer | ⟨j, q⟩
-  · exact (isQueryBounded_liftHetMultiParty (h.2 (.inl p) s)).mono (Nat.le_succ t)
-  · dsimp only [hetMultiHybridWrap] at s ⊢
-    change OracleComp.IsQueryBounded
-      (liftHetMultiParty ((Sum.inl <$> M.handle (.inr outer)).run s)) (t + 1)
-    rw [StateT.run_map, liftHetMultiParty_map, ← bind_pure_comp]
-    refine ((isQueryBounded_liftHetMultiParty (h.2 (.inr outer) s)).bind fun _ =>
-      OracleComp.IsCostBounded.pure _ 0).mono (Nat.le_succ t)
-  · change OracleComp.IsQueryBounded
-      ((StateT.lift ((fun r => (Sum.inr ⟨j, r⟩ : NetR ⊕ ((i : Fin m) × NR i))) <$>
-        ProbOracleComp.query (spec := hetSessionSpec n SubIn SubOut NQ NR)
-          ⟨j, Sum.inr q⟩)).run s) (t + 1)
-    rw [StateT.run_lift, bind_pure_comp, Functor.map_map, ← bind_pure_comp]
-    exact ((OracleComp.IsCostBounded.query _).bind fun _ =>
-      OracleComp.IsCostBounded.pure _ 0).mono (Nat.le_add_left 1 t)
+    (hetMultiHybridWrap (NQ := NQ) (NR := NR) M).IsBounded (t + 1) :=
+  isBounded_pkgMultiHybridWrap Sigma.mk h
 
-/-- Absorbing a `pρ`-bounded heterogeneous multi-session hybrid protocol into a `pZ`-bounded
-environment gives query bound `(absorbPoly pZ pρ).eval κ`. -/
+private theorem pkgAbsorbHetMultiHybrid_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
+    (P : MultiReplyPkg m SubOut NR OuterR) (C : Finset (Fin n))
+    {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {Z : Environment n In Out
+      (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ i)))
+      (RoutedNetR Out (NetR ⊕ OuterR))}
+    {pρ pZ : Polynomial ℕ} (hρ : ρ.PolyBounded pρ) (hZ : Z.PolyBounded pZ) :
+    ∀ κ z,
+      OracleComp.IsQueryBounded (pkgAbsorbHetMultiHybrid P C ρ Z κ z)
+        ((absorbPoly pZ pρ).eval κ) := by
+  intro κ z
+  dsimp only [pkgAbsorbHetMultiHybrid]
+  refine (Machine.isQueryBounded_link
+    (isBounded_routeCorrupt C (isBounded_pkgMultiHybridWrap P.inj (hρ κ C)))
+    (hZ κ z)).mono (le_of_eq ?_)
+  simp [absorbPoly, Polynomial.eval_ofNat]
+
+/-- Absorbing `ρ` into `Z` has query bound `(absorbPoly pZ pρ).eval κ`. -/
 theorem absorbHetMultiHybrid_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type} (C : Finset (Fin n))
     {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
@@ -976,25 +1020,45 @@ theorem absorbHetMultiHybrid_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
       (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ i)))
       (RoutedNetR Out (NetR ⊕ ((i : Fin m) × RoutedNetR (SubOut i) (NR i))))}
     {pρ pZ : Polynomial ℕ} (hρ : ρ.PolyBounded pρ) (hZ : Z.PolyBounded pZ) :
-    ∀ κ z, (absorbHetMultiHybrid C ρ Z κ z).IsQueryBounded ((absorbPoly pZ pρ).eval κ) := by
-  intro κ z
-  refine (Machine.isQueryBounded_link
-    (isBounded_routeCorrupt C (isBounded_hetMultiHybridWrap (hρ κ C))) (hZ κ z)).mono (le_of_eq ?_)
-  simp [absorbPoly, Polynomial.eval_ofNat]
+    ∀ κ z, (absorbHetMultiHybrid C ρ Z κ z).IsQueryBounded ((absorbPoly pZ pρ).eval κ) :=
+  pkgAbsorbHetMultiHybrid_polyBounded (hetReplyPkg m SubOut NR) C hρ hZ
 
-/-- Composing a `pρ`-bounded heterogeneous multi-session hybrid protocol with a family of
-`pσ`-bounded protocols yields a `((pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ)`-
-bounded composed protocol. -/
+private theorem pkgComposeHetFamily_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
+    (P : MultiReplyPkg m SubOut NR OuterR)
+    {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {σ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ j) (NR j)} {pρ pσ : Polynomial ℕ}
+    (hρ : ρ.PolyBounded pρ) (hσ : ∀ j, (σ j).PolyBounded pσ) :
+    (pkgComposeHetFamily P ρ σ).PolyBounded
+      ((pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ) := fun κ C =>
+  ((isBounded_pkgMultiHybridWrap P.inj (hρ κ C)).comp
+    (SSP.isBounded_parFinDep fun j => isBounded_routeCorrupt C (hσ j κ C))).mono
+    (le_of_eq (by simp))
+
+/-- Composing a `pρ`-bounded hybrid with `pσ`-bounded sessions is polynomially bounded. -/
 theorem composeHetFamily_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type}
     {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
     {σ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ j) (NR j)} {pρ pσ : Polynomial ℕ}
     (hρ : ρ.PolyBounded pρ) (hσ : ∀ j, (σ j).PolyBounded pσ) :
     (composeHetFamily ρ σ).PolyBounded
-      ((pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ) := fun κ C =>
-  ((isBounded_hetMultiHybridWrap (hρ κ C)).comp
-    (SSP.isBounded_parFinDep fun j => isBounded_routeCorrupt C (hσ j κ C))).mono
-    (le_of_eq (by simp))
+      ((pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ) :=
+  pkgComposeHetFamily_polyBounded (hetReplyPkg m SubOut NR) hρ hσ
+
+private theorem isQueryBounded_liftPkgMultiSubNet {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ NR : Fin m → Type} {OuterR α : Type}
+    (P : MultiReplyPkg m SubOut NR OuterR) (j : Fin m)
+    {program : ProbOracleComp (netSpec (RoutedNetQ n (SubIn j) (NQ j))
+      (RoutedNetR (SubOut j) (NR j))) α} {t : ℕ}
+    (h : OracleComp.IsQueryBounded program t) :
+    OracleComp.IsQueryBounded
+      (liftPkgMultiSubNet (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR) P j program)
+      t :=
+  OracleComp.IsCostBounded.interpret (fun
+    | Sum.inl k => OracleComp.IsCostBounded.query (Sum.inl k)
+    | Sum.inr _ => by
+      dsimp only [sumHandler]; rw [← bind_pure_comp]
+      exact (OracleComp.IsCostBounded.query _).bind fun _ => OracleComp.IsCostBounded.pure _ 0) h
 
 /-- Parallel composition `pkgMultiHybridSim P₁ P₂ S` of `pS`-bounded simulators has polynomial
 call budget `Polynomial.C m * pS + 1`. -/
@@ -1011,29 +1075,18 @@ theorem pkgMultiHybridSim_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
   refine ⟨?_, fun q s => ?_⟩
   · simpa [pkgMultiHybridSim, pkgMultiHybridSimMachine] using
       (OracleComp.isCostBounded_pi fun j => (hS j κ C).1).mono (Nat.le_succ (m * pS.eval κ))
-  · rcases q with p | outer | ⟨j, q⟩
-    iterate 2
-      dsimp only [pkgMultiHybridSim, pkgMultiHybridSimMachine] at s ⊢
-      rw [StateT.run_lift, bind_pure_comp, Functor.map_map, ← bind_pure_comp]
-      exact ((OracleComp.IsCostBounded.query _).bind fun _ =>
-        OracleComp.IsCostBounded.pure _ 0).mono (by simp)
-    dsimp only [pkgMultiHybridSim, pkgMultiHybridSimMachine, StateT.run] at s ⊢
-    rw [liftPkgMultiSubNet_map, ← bind_pure_comp]
-    have hsub : OracleComp.IsQueryBounded
-        (liftPkgMultiSubNet (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR) P₂ j
-          (((S j κ C).handle q).run (s j))) (pS.eval κ) := by
-      refine OracleComp.IsCostBounded.interpret (fun r => ?_) ((hS j κ C).2 q (s j))
-      cases r with
-      | inl k => exact OracleComp.IsCostBounded.query (Sum.inl k)
-      | inr q' =>
-        dsimp only [sumHandler]
-        rw [← bind_pure_comp]
-        exact (OracleComp.IsCostBounded.query _).bind fun _ => OracleComp.IsCostBounded.pure _ 0
-    refine (hsub.bind fun _ => OracleComp.IsCostBounded.pure _ 0).mono ?_
-    simpa using (Nat.le_mul_of_pos_left (pS.eval κ) j.pos).trans (Nat.le_succ _)
+  · dsimp only [pkgMultiHybridSim] at s ⊢
+    rcases q with p | outer | ⟨j, q⟩
+    · erw [pkgMultiHybridSimMachine_handle_inl, ← bind_pure_comp]
+      exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (by simp)
+    · erw [pkgMultiHybridSimMachine_handle_inr_outer, ← bind_pure_comp]
+      exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (by simp)
+    · erw [pkgMultiHybridSimMachine_handle_inr_sub, ← bind_pure_comp]
+      refine ((isQueryBounded_liftPkgMultiSubNet P₂ j ((hS j κ C).2 q (s j))).bind fun _ =>
+        .pure _ 0).mono ?_
+      simpa using (Nat.le_mul_of_pos_left (pS.eval κ) j.pos).trans (Nat.le_succ _)
 
-/-- Parallel composition `hetMultiHybridSim S` of `pS`-bounded simulators has polynomial call
-budget `Polynomial.C m * pS + 1`. -/
+/-- Parallel composition `hetMultiHybridSim S` has call budget `Polynomial.C m * pS + 1`. -/
 theorem hetMultiHybridSim_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
     {S : (j : Fin m) →
@@ -1044,8 +1097,39 @@ theorem hetMultiHybridSim_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
       (Polynomial.C m * pS + 1) :=
   pkgMultiHybridSim_polyBounded (hetReplyPkg m SubOut NR₁) (hetReplyPkg m SubOut NR₂) hS
 
-/-- Each single-hop hybrid distinguisher `hetSessionHopEnv C ρ π φ S Z j₀` has polynomial call
-budget `sessionHopPoly m pZ pρ pπ pφ pD`. -/
+private theorem pkgSessionHopEnv_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ : Type}
+    (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (C : Finset (Fin n))
+    {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j)}
+    {φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j)}
+    {S : (j : Fin m) →
+      Adversary n (RoutedNetQ n (SubIn j) (NQ₁ j)) (RoutedNetR (SubOut j) (NR₁ j))
+        (RoutedNetQ n (SubIn j) (NQ₂ j)) (RoutedNetR (SubOut j) (NR₂ j))}
+    {Z : Environment n In Out
+      (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₁ i)))
+      (RoutedNetR Out (NetR ⊕ OuterR₁))}
+    {pρ pπ pφ pD pZ : Polynomial ℕ}
+    (hρ : ρ.PolyBounded pρ) (hπ : ∀ j, (π j).PolyBounded pπ)
+    (hφ : ∀ j, (φ j).PolyBounded pφ) (hS : ∀ j, (S j).PolyBounded pD)
+    (hZ : Z.PolyBounded pZ) (j₀ : Fin m) :
+    (pkgSessionHopEnv P₁ C ρ π φ S Z j₀).PolyBounded (sessionHopPoly m pZ pρ pπ pφ pD) := by
+  intro κ z
+  have hreal : ∀ j : Fin m,
+      (corruptRouter C (π j κ C)).IsBounded ((sessionUnitPoly pπ pφ pD).eval κ) := fun j =>
+    (isBounded_routeCorrupt C (hπ j κ C)).mono (by simp [sessionUnitPoly])
+  have hideal : ∀ j : Fin m,
+      (execMachine (φ j) (S j) κ C).IsBounded ((sessionUnitPoly pπ pφ pD).eval κ) := fun j =>
+    ((Machine.isBounded_liftRight (partySpec n (SubIn j) (SubOut j)) (hS j κ C)).comp
+      (isBounded_routeCorrupt C (hφ j κ C))).mono (by simp [sessionUnitPoly])
+  dsimp only [pkgSessionHopEnv]
+  refine (SSP.isQueryBounded_hybridDistinguisherDep
+    (fun j => corruptRouter C (π j κ C)) (fun j => execMachine (φ j) (S j) κ C)
+    j₀ hreal hideal (pkgAbsorbHetMultiHybrid_polyBounded P₁ C hρ hZ κ z)).mono (le_of_eq ?_)
+  simp only [sessionHopPoly, sessionUnitPoly, absorbPoly, Polynomial.eval_add, Polynomial.eval_mul,
+    Polynomial.eval_one, Polynomial.eval_C, Polynomial.eval_ofNat]
+
+/-- Single-hop distinguisher `hetSessionHopEnv` has budget `sessionHopPoly`. -/
 theorem hetSessionHopEnv_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
     (C : Finset (Fin n))
@@ -1062,20 +1146,8 @@ theorem hetSessionHopEnv_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     (hρ : ρ.PolyBounded pρ) (hπ : ∀ j, (π j).PolyBounded pπ)
     (hφ : ∀ j, (φ j).PolyBounded pφ) (hS : ∀ j, (S j).PolyBounded pD)
     (hZ : Z.PolyBounded pZ) (j₀ : Fin m) :
-    (hetSessionHopEnv C ρ π φ S Z j₀).PolyBounded (sessionHopPoly m pZ pρ pπ pφ pD) := by
-  intro κ z
-  have hreal : ∀ j : Fin m,
-      (corruptRouter C (π j κ C)).IsBounded ((sessionUnitPoly pπ pφ pD).eval κ) := fun j =>
-    (isBounded_routeCorrupt C (hπ j κ C)).mono (by simp [sessionUnitPoly])
-  have hideal : ∀ j : Fin m,
-      (execMachine (φ j) (S j) κ C).IsBounded ((sessionUnitPoly pπ pφ pD).eval κ) := fun j =>
-    ((Machine.isBounded_liftRight (partySpec n (SubIn j) (SubOut j)) (hS j κ C)).comp
-      (isBounded_routeCorrupt C (hφ j κ C))).mono (by simp [sessionUnitPoly])
-  refine (SSP.isQueryBounded_hybridDistinguisherDep
-    (fun j => corruptRouter C (π j κ C)) (fun j => execMachine (φ j) (S j) κ C)
-    j₀ hreal hideal (absorbHetMultiHybrid_polyBounded C hρ hZ κ z)).mono (le_of_eq ?_)
-  simp only [sessionHopPoly, sessionUnitPoly, absorbPoly, Polynomial.eval_add, Polynomial.eval_mul,
-    Polynomial.eval_one, Polynomial.eval_C, Polynomial.eval_ofNat]
+    (hetSessionHopEnv C ρ π φ S Z j₀).PolyBounded (sessionHopPoly m pZ pρ pπ pφ pD) :=
+  pkgSessionHopEnv_polyBounded (hetReplyPkg m SubOut NR₁) C hρ hπ hφ hS hZ j₀
 
 /-! ### Heterogeneous multi-session UC composition theorems -/
 
@@ -1104,6 +1176,27 @@ theorem exists_emulatesDummyWithin_uniform {m n : ℕ}
   choose ε hε hD using hdummy
   exact ⟨pD_max, ε, hε, hD⟩
 
+/-- Packaged `EmulatesDummyWithin` composition step shared between `composeHetFamily` and
+`MultiSession.composeFamily`. -/
+theorem EmulatesDummyWithin.pkgComposeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ OuterR₂ : Type}
+    (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (P₂ : MultiReplyPkg m SubOut NR₂ OuterR₂)
+    {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j)}
+    {φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j)}
+    {pρ pπ pφ pD : Polynomial ℕ} {ε : Fin m → Polynomial ℕ → ℕ → ℝ≥0}
+    (hρ : ρ.PolyBounded pρ) (hπ : ∀ j, (π j).PolyBounded pπ) (hφ : ∀ j, (φ j).PolyBounded pφ)
+    (h : ∀ j, EmulatesDummyWithin (π j) (φ j) pD (ε j)) :
+    EmulatesDummyWithin (pkgComposeHetFamily P₁ ρ π) (pkgComposeHetFamily P₂ ρ φ)
+      (Polynomial.C m * pD + 1)
+      (fun pZ κ => ∑ j : Fin m, ε j (sessionHopPoly m pZ pρ pπ pφ pD) κ) := by
+  choose S_D hSD hadv using h
+  refine ⟨pkgMultiHybridSim P₁ P₂ S_D, pkgMultiHybridSim_polyBounded P₁ P₂ hSD,
+    fun C Z pZ hZ κ z => ?_⟩
+  refine (advantage_pkgComposeHetFamily_le_sum P₁ P₂ ρ π φ S_D C Z κ z).trans
+    (Finset.sum_le_sum fun j _ => ?_)
+  exact hadv j C _ _ (pkgSessionHopEnv_polyBounded P₁ C hρ hπ hφ hSD hZ j) κ z
+
 /-- Fixed-session heterogeneous composition step for `EmulatesDummyWithin`, this library's own
 call-bounded dummy-adversary emulation relation, with parallel simulator `hetMultiHybridSim` over
 `m` fixed sessions carrying per-session party and network interfaces.
@@ -1121,12 +1214,34 @@ theorem EmulatesDummyWithin.composeHetFamily {m n : ℕ} {In Out NetQ NetR : Typ
     (h : ∀ j, EmulatesDummyWithin (π j) (φ j) pD (ε j)) :
     EmulatesDummyWithin (composeHetFamily ρ π) (composeHetFamily ρ φ)
       (Polynomial.C m * pD + 1)
-      (fun pZ κ => ∑ j : Fin m, ε j (sessionHopPoly m pZ pρ pπ pφ pD) κ) := by
-  choose S_D hSD hadv using h
-  refine ⟨hetMultiHybridSim S_D, hetMultiHybridSim_polyBounded hSD, fun C Z pZ hZ κ z => ?_⟩
-  refine (advantage_composeHetFamily_le_sum ρ π φ S_D C Z κ z).trans
-    (Finset.sum_le_sum fun j _ => ?_)
-  exact hadv j C _ _ (hetSessionHopEnv_polyBounded C hρ hπ hφ hSD hZ j) κ z
+      (fun pZ κ => ∑ j : Fin m, ε j (sessionHopPoly m pZ pρ pπ pφ pD) κ) :=
+  EmulatesDummyWithin.pkgComposeHetFamily
+    (hetReplyPkg m SubOut NR₁) (hetReplyPkg m SubOut NR₂) hρ hπ hφ h
+
+/-- Packaged `Emulates` composition step shared between `composeHetFamily` and
+`MultiSession.composeFamily`. -/
+theorem Emulates.pkgComposeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
+    {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ OuterR₂ : Type}
+    (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (P₂ : MultiReplyPkg m SubOut NR₂ OuterR₂)
+    {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j)}
+    {φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j)}
+    {pρ : Polynomial ℕ} {pπ pφ : Fin m → Polynomial ℕ}
+    (hρ : ρ.PolyBounded pρ) (hπ : ∀ j, (π j).PolyBounded (pπ j))
+    (hφ : ∀ j, (φ j).PolyBounded (pφ j)) (h : ∀ j, Emulates (π j) (φ j)) :
+    Emulates (pkgComposeHetFamily P₁ ρ π) (pkgComposeHetFamily P₂ ρ φ) := by
+  obtain ⟨pD_max, ε, hε, hD⟩ := exists_emulatesDummyWithin_uniform h
+  let pπ_max : Polynomial ℕ := ∑ j : Fin m, pπ j
+  let pφ_max : Polynomial ℕ := ∑ j : Fin m, pφ j
+  have hπ_max : ∀ j, (π j).PolyBounded pπ_max :=
+    fun j κ C => (hπ j κ C).mono (eval_le_sum_eval pπ j κ)
+  have hφ_max : ∀ j, (φ j).PolyBounded pφ_max :=
+    fun j κ C => (hφ j κ C).mono (eval_le_sum_eval pφ j κ)
+  refine (EmulatesDummyWithin.pkgComposeHetFamily P₁ P₂ hρ hπ_max hφ_max hD).emulatesWithin.emulates
+    fun pA pZ => ?_
+  rw [← Finset.sum_fn]
+  exact Negligible.sum Finset.univ fun j _ =>
+    hε j (sessionHopPoly m (absorbPoly pZ pA) pρ pπ_max pφ_max pD_max)
 
 /-- Fixed-session heterogeneous composition step for `Emulates`, this library's own call-bounded
 emulation relation, allowing per-session party input/output types, real/ideal network message types,
@@ -1143,19 +1258,9 @@ theorem Emulates.composeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
     {pρ : Polynomial ℕ} {pπ pφ : Fin m → Polynomial ℕ}
     (hρ : ρ.PolyBounded pρ) (hπ : ∀ j, (π j).PolyBounded (pπ j))
     (hφ : ∀ j, (φ j).PolyBounded (pφ j)) (h : ∀ j, Emulates (π j) (φ j)) :
-    Emulates (composeHetFamily ρ π) (composeHetFamily ρ φ) := by
-  obtain ⟨pD_max, ε, hε, hD⟩ := exists_emulatesDummyWithin_uniform h
-  let pπ_max : Polynomial ℕ := ∑ j : Fin m, pπ j
-  let pφ_max : Polynomial ℕ := ∑ j : Fin m, pφ j
-  have hπ_max : ∀ j, (π j).PolyBounded pπ_max :=
-    fun j κ C => (hπ j κ C).mono (eval_le_sum_eval pπ j κ)
-  have hφ_max : ∀ j, (φ j).PolyBounded pφ_max :=
-    fun j κ C => (hφ j κ C).mono (eval_le_sum_eval pφ j κ)
-  refine (EmulatesDummyWithin.composeHetFamily hρ hπ_max hφ_max hD).emulatesWithin.emulates
-    fun pA pZ => ?_
-  rw [← Finset.sum_fn]
-  exact Negligible.sum Finset.univ fun j _ =>
-    hε j (sessionHopPoly m (absorbPoly pZ pA) pρ pπ_max pφ_max pD_max)
+    Emulates (composeHetFamily ρ π) (composeHetFamily ρ φ) :=
+  Emulates.pkgComposeHetFamily
+    (hetReplyPkg m SubOut NR₁) (hetReplyPkg m SubOut NR₂) hρ hπ hφ h
 
 /-- Fixed-session heterogeneous composition step for `Realizes`, this library's own call-bounded
 emulation relation against an ideal functionality, replacing each ideal functionality `F j` in
