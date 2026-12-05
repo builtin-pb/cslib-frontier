@@ -336,9 +336,7 @@ theorem EmulatesWithin.emulatesDummyWithin_comp {g : Polynomial ℕ}
     {ε : Polynomial ℕ → Polynomial ℕ → ℕ → ℝ≥0} (h : EmulatesWithin π φ g ε) :
     EmulatesDummyWithin π φ (g.comp (Polynomial.X + 1)) (fun pZ => ε 1 pZ) := by
   rcases h.emulatesDummyWithin with ⟨pD, hpD, S_D, hSD, hadv⟩
-  exact ⟨S_D, hSD.mono fun κ => by
-    simpa [Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_one]
-      using hpD κ, hadv⟩
+  exact ⟨S_D, hSD.mono hpD.le_eval_comp, hadv⟩
 
 /-- Black-box emulation gives emulation of the dummy adversary with the same core simulator. -/
 theorem EmulatesBlackBoxWithin.emulatesDummyWithin {pD : Polynomial ℕ}

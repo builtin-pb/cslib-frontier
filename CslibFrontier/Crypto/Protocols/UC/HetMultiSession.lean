@@ -26,14 +26,18 @@ and the dependent multi-session state-separating hybrid bound `SSP.advantage_par
 
 These results adapt Theorem 22, Corollaries 23–24, and Section 6.3 of [Canetti2020] to a **fixed
 number `m` of sessions chosen in advance; not dynamic session creation; this is not the full
-Theorem 22** (tracking issues #6043 and #5293). Specifically:
+Theorem 22** (remaining dynamic-spawning and PPT runtime gaps tracked under #5293). Specifically:
 
-1. **Fixed `Fin m` session family vs. dynamic `SID` spawning.** In Theorem 22 of [Canetti2020]
-   (JACM p. 28:58; ePrint 2000/067, rev. February 11, 2020, p. 61), a calling protocol dynamically
-   spawns `poly(κ)` subroutine sessions indexed by bitstring session identifiers across a recursive
-   ITI call tree. Here `m : ℕ` is a fixed finite arity (`Fin m`) of depth-1 subroutine sessions,
-   universally quantified over `{m : ℕ}`. Lazy first-touch spawning and dynamic session identifiers
-   are not formalised here and are left to a follow-up (#6043).
+1. **Fixed `Fin m` session family vs. dynamic `SID` spawning and `#8665`.** In Theorem 22 of
+   [Canetti2020] (JACM p. 28:58; ePrint 2000/067, rev. February 11, 2020, p. 61), a calling
+   protocol dynamically spawns `poly(κ)` subroutine sessions indexed by bitstring session
+   identifiers across a recursive ITI call tree. The existing homogeneous construction in
+   `CslibFrontier.Crypto.Protocols.UC.DynamicMultiSession` (#8665) handles lazy first-touch
+   creation over arbitrary `[DecidableEq SID]` identifiers for depth-1 instances of one shared
+   subroutine protocol. Here `m : ℕ` is a fixed finite arity (`Fin m`) of depth-1 heterogeneous
+   subroutine sessions (universally quantified over `{m : ℕ}` in every theorem); combining
+   heterogeneous interfaces with lazy `SID` allocation or recursive ITI spawning is outside scope
+   here (#5293).
 2. **Heterogeneous §6.3 families with tagged sigma network replies.** In Section 6.3 of
    [Canetti2020] (JACM p. 28:67; ePrint 2000/067, rev. February 11, 2020, p. 70), distinct session
    identifiers may invoke distinct protocols and functionalities. Here the party count `n` is
@@ -41,22 +45,24 @@ Theorem 22** (tracking issues #6043 and #5293). Specifically:
    with composed network replies `NetR ⊕ ((j : Fin m) × RoutedNetR (SubOut j) (NR j))`
    carrying the session tag `j` (whereas `CslibFrontier.Crypto.Protocols.UC.MultiSession` uses an
    untagged reply type for constant interfaces).
-3. **Library call-bounded statistical notions vs. PPT ITMs and §4.4.** Per-activation counting of
-   oracle calls and private samples (`HetMultiHybridProtocol.PolyBounded`, `Protocol.PolyBounded`,
-   `Adversary.PolyBounded`, `Environment.PolyBounded`) is this library's own convention (see the
-   `Cslib.Crypto.Protocols.UC.Emulates` docstring); pure computation, state size, and message
-   length are unbounded (#5293 section 3, #6043). By contrast, Section 4.4 of [Canetti2020] (JACM
-   p. 28:48; ePrint p. 50) defines statistical emulation with computationally unbounded
-   participants and quantitative running-time simulation overhead, and Theorem 22 is proved for
-   PPT ITMs; no implication to or from Canetti's PPT or Section 4.4 notions is established here.
+3. **Per-activation machine budgets and total environment budget vs. PPT ITMs and §4.4.**
+   `HetMultiHybridProtocol.PolyBounded`, `Protocol.PolyBounded`, and `Adversary.PolyBounded` bound
+   oracle calls and private samples per activation (and during initial state sampling), whereas
+   `Environment.PolyBounded` bounds the total number of oracle calls and private samples made by the
+   environment over the whole interaction `Z κ z` (see `Cslib.Crypto.Protocols.UC.Emulates`). Pure
+   computation, state size, and message length remain unbounded (#5293). By contrast, Section 4.4
+   of [Canetti2020] (JACM p. 28:48; ePrint p. 50) defines statistical emulation with unbounded
+   computation and quantitative running-time simulation overhead, and Theorem 22 is proved for PPT
+   ITMs; no implication to or from Canetti's PPT or Section 4.4 notions is established here.
 4. **Static same-party corruptions `C : Finset (Fin n)` vs. adaptive per-identity corruptions.**
    The calling protocol `ρ κ C` and all `m` subroutine sessions `corruptRouter C (σ j κ C)` share
    the same static corruption set `C`, fixed prior to execution.
-5. **Structural type-level isolation and compliance vs. runtime predicates.** Subroutine-respecting
-   isolation (each session `j : Fin m` is a closed `Machine OracleSpec.empty` package inside
-   `SSP.parFinDep`), subroutine-exposing network addressing (`HetMultiNetQ.sub j q`), and
-   `(π, φ, ξ)`-compliance (unrestricted `HetSubSessionCall m n SubIn`, corresponding to `ξ = univ`)
-   are enforced statically by types rather than runtime directory queries.
+5. **Typed ports as structural analogue of Canetti's runtime checks.** Canetti enforces subroutine
+   isolation, subroutine-extended session addressing, and `(π, φ, ξ)`-compliance dynamically at
+   runtime via ITI identity/PID/SID checks and the control function. In this model, those runtime
+   checks have a static type-level analogue: closed `Machine OracleSpec.empty` encapsulation inside
+   `SSP.parFinDep`, indexed network ports (`HetMultiNetQ.sub j q`), and typed subroutine party
+   ports (`HetSubSessionCall m n SubIn`, unrestricted corresponding to `ξ = univ`).
 
 Unlike the single-session theorem (`m = 1` in `UC.Emulates.compose`), where only `hρ` needs a
 polynomial call budget, for `m ≥ 2` the single-hop hybrid distinguisher `hetSessionHopEnv`
@@ -84,7 +90,6 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
   `Cslib.Crypto.Protocols.UC.pkgAbsorbHetMultiHybrid`: single reply-packaging engine shared between
   the tagged heterogeneous API and the untagged homogeneous `MultiSession` compatibility layer.
 * `Cslib.Crypto.Protocols.UC.hetReplyPkg`,
-  `Cslib.Crypto.Protocols.UC.hetMultiHybridWrap`,
   `Cslib.Crypto.Protocols.UC.composeHetFamily`,
   `Cslib.Crypto.Protocols.UC.hetMultiHybridSim`,
   `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid`,
@@ -98,8 +103,8 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
 * `Cslib.Crypto.Protocols.UC.liftHetMultiParty_map`,
   `Cslib.Crypto.Protocols.UC.liftHetMultiParty_bind`,
   `Cslib.Crypto.Protocols.UC.liftHetMultiParty_query_inl`,
-  `Cslib.Crypto.Protocols.UC.liftHetMultiParty_query_inr`: structural equations for
-  `liftHetMultiParty`.
+  `Cslib.Crypto.Protocols.UC.liftHetMultiParty_query_inr`: interface laws for lifting
+  subroutine party-port programs (`liftHetMultiParty`) over maps, binds, private coins, and calls.
 * `Cslib.Crypto.Protocols.UC.exec_composeHetFamily_dummy`: running `composeHetFamily ρ π` with
   the dummy adversary equals running `hetSessionRouter` against `absorbHetMultiHybrid`.
 * `Cslib.Crypto.Protocols.UC.eval_exec_pkgComposeHetFamily_pkgMultiHybridSim`,
@@ -107,8 +112,7 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
   protocol with the parallel simulator has the same output distribution as running `m` parallel
   ideal-world executions against the absorbed environment.
 * `Cslib.Crypto.Protocols.UC.advantage_composeHetFamily_le_sum`: telescoping hybrid bound.
-* `Cslib.Crypto.Protocols.UC.isBounded_hetMultiHybridWrap`,
-  `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid_polyBounded`,
+* `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid_polyBounded`,
   `Cslib.Crypto.Protocols.UC.pkgComposeHetFamily_polyBounded`,
   `Cslib.Crypto.Protocols.UC.composeHetFamily_polyBounded`,
   `Cslib.Crypto.Protocols.UC.pkgMultiHybridSim_polyBounded`,
@@ -334,16 +338,6 @@ structure MultiReplyPkg (m : ℕ) (SubOut NR : Fin m → Type) (OuterR : Type) :
       Bool :=
   (routeCorrupt C (pkgMultiHybridWrap P.inj (ρ κ C))).link (Z κ z)
 
-/-- Wrap a heterogeneous multi-session hybrid protocol machine so its subroutine party calls target
-`hetSessionSpec` and each subroutine session's network port is exposed under `HetMultiNetQ.sub j`
-with tagged replies `Sum.inr ⟨j, r⟩`. -/
-@[expose] def hetMultiHybridWrap {m n : ℕ} {In Out NetQ NetR : Type}
-    {SubIn SubOut NQ NR : Fin m → Type}
-    (M : Machine (hetMultiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)) :
-    Machine (hetSessionSpec n SubIn SubOut NQ NR)
-      (protocolSpec n In Out (HetMultiNetQ m NetQ NQ) (NetR ⊕ ((j : Fin m) × NR j))) :=
-  pkgMultiHybridWrap Sigma.mk M
-
 /-- Heterogeneous multi-session subroutine replacement: the hybrid protocol `ρ` with its `m`
 subroutine sessions answered by the independent heterogeneous protocol family `σ` behind
 `hetSessionRouter C`, sharing the same parties and static corruption set `C`. -/
@@ -387,12 +381,6 @@ private def liftPkgMultiSubNet {m n : ℕ} {In Out NetQ NetR : Type}
         (.inr (.sub j q)))
     program
 
-private def pkgOuterReply {Out NetR OuterR₁ OuterR₂ : Type} :
-    RoutedNetR Out (NetR ⊕ OuterR₂) → RoutedNetR Out (NetR ⊕ OuterR₁)
-  | .inl o => .inl o
-  | .inr (.inl r) => .inr (.inl r)
-  | .inr (.inr _) => .inl none
-
 private def pkgMultiHybridSimMachine {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ OuterR₂ : Type}
     (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (P₂ : MultiReplyPkg m SubOut NR₂ OuterR₂)
@@ -407,10 +395,10 @@ private def pkgMultiHybridSimMachine {m n : ℕ} {In Out NetQ NetR : Type}
   State := (j : Fin m) → (S j).State
   init := OracleComp.pi fun j => (S j).init
   handle
-    | .inl p => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
+    | .inl p => StateT.lift (routedNetOuterReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p))
-    | .inr (.outer q) => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
+    | .inr (.outer q) => StateT.lift (routedNetOuterReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)))
     | .inr (.sub j q) => fun s =>
@@ -652,7 +640,7 @@ private theorem pkgMultiHybridSimMachine_handle_inl {m n : ℕ} {In Out NetQ Net
     (p : Fin n × In) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inl p)).run s =
-      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (routedNetOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p) := by
   change (StateT.lift _).run s = _
@@ -667,7 +655,7 @@ private theorem pkgMultiHybridSimMachine_handle_inr_outer {m n : ℕ} {In Out Ne
     (q : NetQ) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inr (.outer q))).run s =
-      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (routedNetOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)) := by
   change (StateT.lift _).run s = _
@@ -985,18 +973,11 @@ private theorem isBounded_pkgMultiHybridWrap {m n : ℕ} {In Out NetQ NetR : Typ
   refine ⟨h.1.mono (Nat.le_succ t), fun q s => ?_⟩
   rcases q with p | outer | ⟨j, q⟩
   · exact (hl (h.2 (.inl p) s)).mono (Nat.le_succ t)
-  · erw [pkgMultiHybridWrap_handle_inr_outer, ← bind_pure_comp]
-    exact ((hl (h.2 (.inr outer) s)).bind fun _ => .pure _ 0).mono (Nat.le_succ t)
-  · erw [pkgMultiHybridWrap_handle_inr_sub, ← bind_pure_comp]
-    exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (Nat.le_add_left 1 t)
-
-/-- Wrapping a `t`-bounded heterogeneous hybrid machine yields a `(t + 1)`-bounded machine. -/
-theorem isBounded_hetMultiHybridWrap {m n : ℕ} {In Out NetQ NetR : Type}
-    {SubIn SubOut NQ NR : Fin m → Type}
-    {M : Machine (hetMultiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)}
-    {t : ℕ} (h : M.IsBounded t) :
-    (hetMultiHybridWrap (NQ := NQ) (NR := NR) M).IsBounded (t + 1) :=
-  isBounded_pkgMultiHybridWrap Sigma.mk h
+  · erw [pkgMultiHybridWrap_handle_inr_outer]
+    exact ((OracleComp.isCostBounded_map_iff _ _ _).mpr (hl (h.2 (.inr outer) s))).mono
+      (Nat.le_succ t)
+  · exact (isQueryBounded_lift_map_query (E := hetSessionSpec n SubIn SubOut NQ NR)
+      ⟨j, Sum.inr q⟩ (fun r => Sum.inr (inj j r)) s).mono (Nat.le_add_left 1 t)
 
 private theorem pkgAbsorbHetMultiHybrid_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
@@ -1062,9 +1043,7 @@ private theorem isQueryBounded_liftPkgMultiSubNet {m n : ℕ} {In Out NetQ NetR 
       t :=
   OracleComp.IsCostBounded.interpret (fun
     | Sum.inl k => OracleComp.IsCostBounded.query (Sum.inl k)
-    | Sum.inr _ => by
-      dsimp only [sumHandler]; rw [← bind_pure_comp]
-      exact (OracleComp.IsCostBounded.query _).bind fun _ => OracleComp.IsCostBounded.pure _ 0) h
+    | Sum.inr _ => (OracleComp.isCostBounded_map_iff _ _ _).mpr (.query _)) h
 
 /-- Parallel composition `pkgMultiHybridSim P₁ P₂ S` of `pS`-bounded simulators has polynomial
 call budget `Polynomial.C m * pS + 1`. -/
@@ -1083,13 +1062,16 @@ theorem pkgMultiHybridSim_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
       (OracleComp.isCostBounded_pi fun j => (hS j κ C).1).mono (Nat.le_succ (m * pS.eval κ))
   · dsimp only [pkgMultiHybridSim] at s ⊢
     rcases q with p | outer | ⟨j, q⟩
-    · erw [pkgMultiHybridSimMachine_handle_inl, ← bind_pure_comp]
-      exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (by simp)
-    · erw [pkgMultiHybridSimMachine_handle_inr_outer, ← bind_pure_comp]
-      exact ((OracleComp.IsCostBounded.query _).bind fun _ => .pure _ 0).mono (by simp)
-    · erw [pkgMultiHybridSimMachine_handle_inr_sub, ← bind_pure_comp]
-      refine ((isQueryBounded_liftPkgMultiSubNet P₂ j ((hS j κ C).2 q (s j))).bind fun _ =>
-        .pure _ 0).mono ?_
+    · exact (isQueryBounded_lift_map_query (E := netSpec
+          (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
+          (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p) routedNetOuterReply s).mono (by simp)
+    · exact (isQueryBounded_lift_map_query (E := netSpec
+          (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
+          (RoutedNetR Out (NetR ⊕ OuterR₂)))
+        (.inr (.outer outer)) routedNetOuterReply s).mono (by simp)
+    · erw [pkgMultiHybridSimMachine_handle_inr_sub]
+      refine ((OracleComp.isCostBounded_map_iff _ _ _).mpr
+        (isQueryBounded_liftPkgMultiSubNet P₂ j ((hS j κ C).2 q (s j)))).mono ?_
       simpa using (Nat.le_mul_of_pos_left (pS.eval κ) j.pos).trans (Nat.le_succ _)
 
 /-- Parallel composition `hetMultiHybridSim S` has call budget `Polynomial.C m * pS + 1`. -/
@@ -1207,7 +1189,7 @@ call-bounded dummy-adversary emulation relation, with parallel simulator `hetMul
 `m` fixed sessions carrying per-session party and network interfaces.
 Adapts Theorem 22 and Section 6.3 of [Canetti2020] (JACM p. 28:58, p. 28:67; ePrint 2000/067,
 rev. February 11, 2020, pp. 61, 70) to static corruptions and a fixed `Fin m` heterogeneous session
-family — not the full PPT / dynamic-session Theorem 22 (#6043, #5293); see the module docstring for
+family — not the full PPT / dynamic-session Theorem 22 (#5293); see the module docstring for
 the relation to Canetti's PPT theorem. -/
 theorem EmulatesDummyWithin.composeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
@@ -1253,7 +1235,7 @@ emulation relation, allowing per-session party input/output types, real/ideal ne
 and per-session call-budget polynomials `pπ j` and `pφ j`.
 Adapts Theorem 22 and Section 6.3 of [Canetti2020] (JACM p. 28:58, p. 28:67; ePrint 2000/067,
 rev. February 11, 2020, pp. 61, 70) to static corruptions and a fixed `Fin m` heterogeneous session
-family — not the full PPT / dynamic-session Theorem 22 (#6043, #5293); see the module docstring for
+family — not the full PPT / dynamic-session Theorem 22 (#5293); see the module docstring for
 the relation to Canetti's PPT theorem. -/
 theorem Emulates.composeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
@@ -1272,7 +1254,7 @@ emulation relation against an ideal functionality, replacing each ideal function
 `composeHetFamily ρ` with a call-bounded protocol `π j` realizing `F j`.
 Adapts Corollary 23 and Section 6.3 of [Canetti2020] (JACM p. 28:59, p. 28:67; ePrint 2000/067,
 rev. February 11, 2020, pp. 62, 70) to static corruptions and a fixed `Fin m` heterogeneous session
-family — not the full PPT / dynamic-session theorem (#6043, #5293); see the module docstring for the
+family — not the full PPT / dynamic-session theorem (#5293); see the module docstring for the
 relation to Canetti's PPT theorem. -/
 theorem Realizes.composeHetFamily {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR BackQ BackR : Fin m → Type}
@@ -1292,7 +1274,7 @@ and `composeHetFamily ρ (fun j => (F j).toProtocol)` realizes `G`, then `compos
 realizes `G`.
 Adapts Corollary 24 and Section 6.3 of [Canetti2020] (JACM p. 28:59, p. 28:67; ePrint 2000/067,
 rev. February 11, 2020, pp. 62, 70) to static corruptions and a fixed `Fin m` heterogeneous session
-family — not the full PPT / dynamic-session theorem (#6043, #5293); see the module docstring for the
+family — not the full PPT / dynamic-session theorem (#5293); see the module docstring for the
 relation to Canetti's PPT theorem. -/
 theorem Realizes.composeHetFamily_trans {m n : ℕ} {In Out NetQ NetR GQ GR : Type}
     {SubIn SubOut NQ NR BackQ BackR : Fin m → Type}

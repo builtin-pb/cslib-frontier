@@ -14,45 +14,55 @@ public import CslibFrontier.Crypto.Protocols.UC.HetMultiSession
 
 This module proves fixed-arity multi-session composition steps for this library's own call-bounded,
 static-corruption port-model emulation notions (`UC.EmulatesDummyWithin`, `UC.EmulatesWithin`,
-`UC.Emulates`, `UC.Realizes`), via explicit parallel simulation and the multi-session
-state-separating hybrid bound `SSP.advantage_parFin_le_sum` [BrzuskaDFKK2018].
+`UC.Emulates`, `UC.Realizes`), transferring the packaged dependent engine (`pkgComposeHetFamily`,
+`EmulatesDummyWithin.pkgComposeHetFamily`, `Emulates.pkgComposeHetFamily`,
+`pkgComposeHetFamily_polyBounded`, `pkgMultiHybridSim_polyBounded`) in
+`CslibFrontier.Crypto.Protocols.UC.HetMultiSession` and its dependent SSP hybrid bound
+`SSP.advantage_parFinDep_le_sum` [BrzuskaDFKK2018] across the `Prod`-to-`Sigma` bridge
+(`SSP.sessionToDepProg`, `exec_composeFamily_eq_pkgCompose`, `composeFamily_handle_eq_pkgCompose`).
 
 ## Scope and relation to [Canetti2020]
 
 These results adapt Theorem 22, Corollaries 23–24, and the heterogeneous-family extension of
 Section 6.3 of [Canetti2020] to a **fixed number `m` of sessions chosen in advance; not dynamic
-session creation; this is not the full Theorem 22**. Specifically:
+session creation; this is not the full Theorem 22** (remaining dynamic-spawning and PPT runtime
+gaps tracked under #5293). Specifically:
 
-1. **Fixed `Fin m` session family vs. dynamic `SID` spawning.** In Theorem 22 of [Canetti2020]
-   (JACM p. 28:58; ePrint 2000/067, rev. February 11, 2020, p. 61), a calling protocol dynamically
-   spawns `poly(κ)` subroutine sessions indexed by bitstring session identifiers across a recursive
-   ITI call tree. Here `m : ℕ` is a fixed finite arity (`Fin m`) of depth-1 subroutine sessions,
+1. **Fixed `Fin m` session family vs. dynamic `SID` spawning and `#8665`.** In Theorem 22 of
+   [Canetti2020] (JACM p. 28:58; ePrint 2000/067, rev. February 11, 2020, p. 61), a calling
+   protocol dynamically spawns `poly(κ)` subroutine sessions indexed by bitstring session
+   identifiers across a recursive ITI call tree. The existing homogeneous construction in
+   `CslibFrontier.Crypto.Protocols.UC.DynamicMultiSession` (#8665) handles lazy first-touch
+   creation over arbitrary `[DecidableEq SID]` identifiers for depth-1 instances of one shared
+   protocol. Here `m : ℕ` is a fixed finite arity (`Fin m`) of depth-1 subroutine sessions,
    universally quantified over `{m : ℕ}` in every theorem (so concrete `EmulatesWithin` bounds
-   instantiate `m := q.eval κ` at any fixed security parameter `κ`). Lazy first-touch spawning
-   and dynamic session identifiers are not formalised here and are left to a follow-up.
+   instantiate `m := q.eval κ` at any fixed security parameter `κ`); heterogeneous interfaces with
+   lazy `SID` allocation or recursive ITI spawning are outside scope here (#5293).
 2. **Heterogeneous §6.3 families with one fixed interface per side.** In Section 6.3 of
    [Canetti2020] (JACM p. 28:67; ePrint p. 70), distinct session identifiers may invoke distinct
    protocols. In `EmulatesDummyWithin.composeFamily` and `Emulates.composeFamily`, the protocol
    implementations and their private state types (`(π j κ C).State`, `(φ j κ C).State`) may vary
    with the session `j : Fin m`, while the party count `n`, party input/output types `SubIn` and
    `SubOut`, and each side's network message types (`NQ₁`, `NR₁` and `NQ₂`, `NR₂`) are shared
-   across all `m` sessions.
-3. **Library call-bounded statistical notions vs. PPT ITMs and §4.4.** Per-activation counting of
-   oracle calls and private samples (`MultiHybridProtocol.PolyBounded`, `Protocol.PolyBounded`,
-   `Adversary.PolyBounded`, `Environment.PolyBounded`) is this library's own convention (see the
-   `Cslib.Crypto.Protocols.UC.Emulates` docstring); pure computation, state size, and message
-   length are unbounded. By contrast, Section 4.4 of [Canetti2020] (JACM p. 28:48; ePrint p. 50)
-   defines statistical emulation with computationally unbounded participants and quantitative
-   running-time simulation overhead, and Theorem 22 is proved for PPT ITMs; no implication to or
-   from Canetti's PPT or Section 4.4 notions is established here.
+   across all `m` sessions (fully varying interfaces are in `HetMultiSession`).
+3. **Per-activation machine budgets and total environment budget vs. PPT ITMs and §4.4.**
+   `MultiHybridProtocol.PolyBounded`, `Protocol.PolyBounded`, and `Adversary.PolyBounded` bound
+   oracle calls and private samples per activation (and initial state sampling), whereas
+   `Environment.PolyBounded` bounds the total number of oracle calls and private samples made by the
+   environment across the whole interaction `Z κ z` (see `Cslib.Crypto.Protocols.UC.Emulates`).
+   Pure computation, state size, and message length are unbounded (#5293). By contrast, Section 4.4
+   of [Canetti2020] (JACM p. 28:48; ePrint p. 50) defines statistical emulation with unbounded
+   computation and quantitative running-time simulation overhead, and Theorem 22 is proved for PPT
+   ITMs; no implication to or from Canetti's PPT or Section 4.4 notions is established here.
 4. **Static same-party corruptions `C : Finset (Fin n)` vs. adaptive per-identity corruptions.**
    The calling protocol `ρ κ C` and all `m` subroutine sessions `corruptRouter C (σ j κ C)` share
    the same static corruption set `C`, fixed prior to execution.
-5. **Structural type-level isolation and compliance vs. runtime predicates.** Subroutine-respecting
-   isolation (each session `j : Fin m` is a closed `Machine OracleSpec.empty` package inside
-   `SSP.parFin`), subroutine-exposing network addressing (`HetMultiNetQ.sub j q`), and `(π, φ, ξ)`-
-   compliance (unrestricted `SubSessionCall m n SubIn`, corresponding to `ξ = univ`) are enforced
-   statically by types rather than runtime directory queries.
+5. **Typed ports as structural analogue of Canetti's runtime checks.** Canetti enforces subroutine
+   isolation, extended-session addressing, and `(π, φ, ξ)`-compliance dynamically at runtime via
+   ITI identity/PID/SID checks and the control function. Here closed `Machine OracleSpec.empty`
+   encapsulation inside `SSP.parFin`, indexed network ports (`HetMultiNetQ.sub j q`), and typed
+   `SubSessionCall m n SubIn` party ports (corresponding to `ξ = univ`) enforce those conditions
+   statically by types.
 
 Unlike the single-session theorem (`m = 1` in `UC.Emulates.compose`), where only `hρ` needs a
 polynomial call budget, for `m ≥ 2` the single-hop hybrid distinguisher internally simulates both
@@ -289,61 +299,45 @@ private theorem runFrom_multiHybridWrap_eq_pkg {m n : ℕ}
     SSP.sessionToDepProg ((routeCorrupt C (multiHybridWrap (ρ κ C))).runFrom prog s) =
       (routeCorrupt C
         (pkgMultiHybridWrap (multiReplyPkg m SubOut NR).inj (ρ κ C))).runFrom prog s := by
-  induction prog using OracleComp.induction generalizing s with
-  | pure a => rfl
-  | query_bind q cont ih =>
-    rw [PFunctor.FreeM.bind_eq_bind]
-    cases q with
-    | inl k =>
-      erw [Machine.runFrom_bind, Machine.runFrom_bind,
-        runFrom_query_sample (routeCorrupt C (multiHybridWrap (ρ κ C))),
-        runFrom_query_sample
-          (routeCorrupt C (pkgMultiHybridWrap (multiReplyPkg m SubOut NR).inj (ρ κ C)))]
-      rw [SSP.sessionToDepProg_bind, SSP.sessionToDepProg_map, SSP.sessionToDepProg_query_inl,
-        bind_map_left, bind_map_left]
-      exact bind_congr fun a => ih a s
-    | inr e =>
-      erw [Machine.runFrom_bind, Machine.runFrom_bind, Machine.runFrom_query,
-        Machine.runFrom_query, SSP.sessionToDepProg_bind]
-      rcases e with p | (⟨i, x⟩ | q)
-      · by_cases hp : p.1 ∈ C
-        · simp only [routeCorrupt, hp, ↓reduceIte]
-          erw [StateT.run_pure, StateT.run_pure, SSP.sessionToDepProg_pure, pure_bind, pure_bind]
-          exact ih none s
-        · simp only [routeCorrupt, hp, ↓reduceIte, multiHybridWrap, pkgMultiHybridWrap,
-            StateT.run]
-          erw [sessionToDepProg_liftMultiParty]
-          exact bind_congr fun x => ih x.1 x.2
-      · by_cases hi : i ∈ C
-        · simp only [routeCorrupt, routeNet, hi, ↓reduceIte]
-          erw [StateT.run_map, StateT.run_map, SSP.sessionToDepProg_map]
-          dsimp only [multiHybridWrap, pkgMultiHybridWrap, StateT.run]
-          erw [sessionToDepProg_liftMultiParty, bind_map_left, bind_map_left]
-          exact bind_congr fun p => ih (Sum.inl p.1) p.2
-        · simp only [routeCorrupt, routeNet, hi, ↓reduceIte]
-          erw [StateT.run_pure, StateT.run_pure, SSP.sessionToDepProg_pure, pure_bind, pure_bind]
-          exact ih (.inl none) s
-      · cases q with
-        | outer q =>
-          simp only [routeCorrupt, routeNet]
-          erw [StateT.run_map, StateT.run_map, SSP.sessionToDepProg_map]
-          change ((fun p => (Sum.inr p.1, p.2)) <$>
-              SSP.sessionToDepProg
-                (liftMultiParty ((Sum.inl <$> (ρ κ C).handle (.inr q)).run s))) >>= _ =
-            ((fun p => (Sum.inr p.1, p.2)) <$>
-              liftHetMultiParty ((Sum.inl <$> (ρ κ C).handle (.inr q)).run s)) >>= _
-          conv_lhs =>
-            erw [StateT.run_map, liftMultiParty_map, SSP.sessionToDepProg_map, Functor.map_map,
-              bind_map_left]
-          conv_rhs => erw [StateT.run_map, liftHetMultiParty_map, Functor.map_map, bind_map_left]
-          erw [sessionToDepProg_liftMultiParty]
-          exact bind_congr fun p => ih (Sum.inr (Sum.inl p.1)) p.2
-        | sub j q =>
-          simp only [routeCorrupt, routeNet, multiHybridWrap, pkgMultiHybridWrap, multiReplyPkg,
-            StateT.run_map, StateT.run_lift, bind_pure_comp, Functor.map_map,
-            SSP.sessionToDepProg_map]
-          erw [SSP.sessionToDepProg_query_inr, bind_map_left, bind_map_left]
-          exact bind_congr fun r => ih (Sum.inr (Sum.inr r)) s
+  have hhom : IsMonadHom
+      (ProbOracleComp (SSP.sessionSpec m
+        (protocolSpec n SubIn SubOut (RoutedNetQ n SubIn NQ) (RoutedNetR SubOut NR))))
+      (ProbOracleComp (hetSessionSpec n (fun _ => SubIn) (fun _ => SubOut)
+        (fun _ => RoutedNetQ n SubIn NQ) (fun _ => RoutedNetR SubOut NR)))
+      SSP.sessionToDepProg :=
+    PFunctor.FreeM.isMonadHom_liftM _
+  dsimp only [Machine.runFrom]
+  erw [OracleComp.map_run_interpret hhom]
+  suffices h : ∀ q (s' : (ρ κ C).State),
+      SSP.sessionToDepProg (((routeCorrupt C (multiHybridWrap (ρ κ C))).handler q).run s') =
+        ((routeCorrupt C
+          (pkgMultiHybridWrap (multiReplyPkg m SubOut NR).inj (ρ κ C))).handler q).run s' from
+    congrArg (fun fn => (OracleComp.interpret (m := StateT (ρ κ C).State _) fn prog).run s)
+      (funext₂ h)
+  intro q s'
+  rcases q with k | p | ⟨i, x⟩ | outer | ⟨j, q⟩
+  · simp only [Machine.handler, sumHandler]
+    erw [StateT.run_lift, StateT.run_lift]
+    simp only [bind_pure_comp, SSP.sessionToDepProg_map, SSP.sessionToDepProg_sample]
+    rfl
+  · by_cases hp : p.1 ∈ C <;>
+      simp only [Machine.handler, sumHandler, routeCorrupt, hp, ↓reduceIte, multiHybridWrap,
+        pkgMultiHybridWrap]
+    · simp only [StateT.run_pure, SSP.sessionToDepProg_pure]
+    · exact sessionToDepProg_liftMultiParty _
+  · by_cases hi : i ∈ C <;>
+      simp only [Machine.handler, sumHandler, routeCorrupt, routeNet, hi, ↓reduceIte,
+        multiHybridWrap, pkgMultiHybridWrap]
+    · simp only [StateT.run_map, SSP.sessionToDepProg_map]
+      exact congrArg _ (sessionToDepProg_liftMultiParty _)
+    · simp only [StateT.run_pure, SSP.sessionToDepProg_pure]
+  · simp only [Machine.handler, sumHandler, routeCorrupt, routeNet, multiHybridWrap,
+      pkgMultiHybridWrap, StateT.run_map, SSP.sessionToDepProg_map]
+    exact congrArg _ (sessionToDepProg_liftMultiParty _)
+  · simp only [Machine.handler, sumHandler, routeCorrupt, routeNet, multiHybridWrap,
+      pkgMultiHybridWrap, multiReplyPkg, StateT.run_map, StateT.run_lift, bind_pure_comp,
+      Functor.map_map, SSP.sessionToDepProg_map]
+    rfl
 
 private theorem sessionToDepProg_absorbMultiHybrid {m n : ℕ}
     {In Out NetQ NetR SubIn SubOut NQ NR : Type}
@@ -423,23 +417,15 @@ private theorem exec_composeFamily_eq_pkgCompose {m n : ℕ}
     fun s => s
   have hcorrupt : ∀ q (s : (corruptRouter C (composeFamily ρ φ κ C)).State),
       ((corruptRouter C (pkgComposeHetFamily (multiReplyPkg m SubOut NR) ρ φ κ C)).handle q).run
-          s =
-        Prod.map _root_.id _root_.id <$>
-          ((corruptRouter C (composeFamily ρ φ κ C)).handle q).run s := by
-    intro q s
-    rcases q with ⟨i, x⟩ | ⟨i, x⟩ | q
-    · by_cases hi : i ∈ C <;> simp only [corruptRouter, hi, ↓reduceIte]
-      · erw [StateT.run_pure, map_pure]; rfl
-      · erw [Prod.map_id, id_map, composeFamily_handle_eq_pkgCompose]
-    · by_cases hi : i ∈ C <;> simp only [corruptRouter, routeNet, hi, ↓reduceIte]
-      · erw [StateT.run_map, StateT.run_map, Prod.map_id, id_map,
-          composeFamily_handle_eq_pkgCompose]
-        rfl
-      · erw [StateT.run_pure, map_pure]; rfl
-    · simp only [corruptRouter, routeNet]
-      erw [StateT.run_map, StateT.run_map, Prod.map_id, id_map,
-        composeFamily_handle_eq_pkgCompose]
-      rfl
+          ((fun s => s) s) =
+        Prod.map _root_.id (fun s => s) <$>
+          ((corruptRouter C (composeFamily ρ φ κ C)).handle q).run s :=
+    handle_corruptRouter_map_state C
+      (pkgComposeHetFamily (multiReplyPkg m SubOut NR) ρ φ κ C) (composeFamily ρ φ κ C)
+      (fun s => s) fun q s => by
+        change ((pkgComposeHetFamily (multiReplyPkg m SubOut NR) ρ φ κ C).handle q).run s =
+          Prod.map _root_.id (fun s => s) <$> ((composeFamily ρ φ κ C).handle q).run s
+        erw [composeFamily_handle_eq_pkgCompose, Prod.map_id, id_map]
   refine SSP.eval_run_eq_of_represent
     (execMachine (composeFamily ρ φ) A κ C)
     (execMachine (pkgComposeHetFamily (multiReplyPkg m SubOut NR) ρ φ) A κ C)

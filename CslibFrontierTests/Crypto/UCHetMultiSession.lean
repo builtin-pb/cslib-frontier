@@ -174,8 +174,8 @@ example :
           let r₀ := pairOpt b₀ k₀
           let r₁ := pairOpt b₁ k₁
           pure (r₀ == some (true, 17) && r₁ == some (true, 17))) := by
-    dsimp only [absorbHetMultiHybrid, pkgAbsorbHetMultiHybrid, Machine.link, routeCorrupt,
-      hetMultiHybridWrap, pkgMultiHybridWrap, hetPairOuter, liftHetMultiParty]
+    dsimp only [absorbHetMultiHybrid, pkgAbsorbHetMultiHybrid, Machine.link, routeCorrupt, routeNet,
+      pkgMultiHybridWrap, hetPairOuter, liftHetMultiParty]
     rw [ProbOracleComp.sample_pure, pure_bind, Machine.runFrom_bind, Machine.runFrom_query]
     dsimp only [StateT.run]; simp only [Finset.notMem_empty, ↓reduceIte, map_bind]
     erw [OracleComp.interpret_bind, OracleComp.interpret_query]; dsimp only [OracleComp.sumHandler]
@@ -240,15 +240,6 @@ private theorem encodedLatchSim_polyBounded {α : Type} (enc : α → α) :
         | .inr _ => (IsCostBounded.pure _ 0).bind fun _ => IsCostBounded.pure _ 0).mono
         (by simp)⟩
 
-private theorem stateT_map_apply {σ : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
-    {α β : Type} (g : α → β) (x : StateT σ m α) (s : σ) :
-    ((g <$> x) : StateT σ m β) s = (fun (a, s') => (g a, s')) <$> x s :=
-  StateT.run_map g x s
-
-private theorem stateT_pure_apply {σ : Type} {m : Type → Type} [Monad m] {α : Type}
-    (a : α) (s : σ) : ((pure a : StateT σ m α) s) = pure (a, s) :=
-  StateT.run_pure a s
-
 private theorem encodedLatch_realizes {α : Type} (enc dec : α → α)
     (hdec : ∀ x, dec (enc x) = x) :
     Realizes (encodedLatch enc dec) (latchFunc (α := α)) := by
@@ -293,20 +284,25 @@ private theorem encodedLatch_realizes {α : Type} (enc dec : α → α)
             · simp [Machine.comp, Machine.id, execMachine, liftAdversary, Machine.liftRight,
                 execSpec, protocolSpec, corruptRouter, routeNet, hi, encodedLatchSim,
                 encodedLatch, latchFunc, IdealFunctionality.toProtocol, StateT.run_lift,
-                StateT.run_map, Machine.runFrom_map, Machine.runFrom_query]
-              simp [StateT.run, stateT_map_apply, hi, hdec]
+                Machine.runFrom_map, Machine.runFrom_query]
+              simp only [StateT.run]
+              simp [Machine.runFrom_map, Machine.runFrom_query, hi]
+              simp [StateT.run, hdec]
               rfl
         · simp [Machine.comp, Machine.id, execMachine, liftAdversary, Machine.liftRight, execSpec,
             protocolSpec, corruptRouter, routeNet, hi, encodedLatchSim,
             encodedLatch, latchFunc, IdealFunctionality.toProtocol, StateT.run_lift,
             Machine.runFrom_map, Machine.runFrom_query]
-          simp [StateT.run, stateT_pure_apply, hi]
+          simp only [StateT.run]
+          simp [Machine.runFrom_map, Machine.runFrom_query, hi]
           rfl
       · simp [Machine.comp, Machine.id, execMachine, liftAdversary, Machine.liftRight, execSpec,
           protocolSpec, corruptRouter, routeNet, encodedLatchSim, encodedLatch,
-          latchFunc, IdealFunctionality.toProtocol, StateT.run_lift, StateT.run_map,
-          Machine.runFrom_map, Machine.runFrom_query]
-        simp [StateT.run, stateT_map_apply, hv_rt]
+          latchFunc, IdealFunctionality.toProtocol, StateT.run_lift, Machine.runFrom_map,
+          Machine.runFrom_query]
+        simp only [StateT.run]
+        simp [Machine.runFrom_map, Machine.runFrom_query]
+        simp [StateT.run, hv_rt]
         rfl
     simp only [advantage, exec, execMachine, dummyAdversary, liftAdversary, Machine.liftRight_id,
       h, Game.advantage_self, le_refl]
@@ -395,7 +391,7 @@ example :
       refine congrArg (_ >>= ·) (funext fun k' => ?_)
       erw [OracleComp.interpret_pure]
     dsimp only [absorbHetMultiHybrid, pkgAbsorbHetMultiHybrid, Machine.link, routeCorrupt, routeNet,
-      hetMultiHybridWrap, pkgMultiHybridWrap, hetPairOuter]
+      pkgMultiHybridWrap, hetPairOuter]
     rw [ProbOracleComp.sample_pure, pure_bind, Machine.runFrom_bind, Machine.runFrom_query]
     simp only [StateT.run, Finset.notMem_empty, ↓reduceIte, map_bind]
     erw [hinterp]

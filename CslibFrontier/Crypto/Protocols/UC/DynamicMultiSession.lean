@@ -327,13 +327,6 @@ private theorem isQueryBounded_liftDynParty {SID : Type} {n : ℕ} {SubIn SubOut
     OracleComp.IsQueryBounded (liftDynParty (NQ := NQ) (NR := NR) program) t :=
   h.interpret fun | .inl _ => .query _ | .inr _ => .query _
 
-private theorem isQueryBounded_lift_map_query {ιE : Type} {E : ιE → Type} {σ α : Type}
-    (q : ιE) (f : E q → α) (s : σ) :
-    OracleComp.IsQueryBounded
-      ((StateT.lift (f <$> ProbOracleComp.query (spec := E) q)).run s) 1 := by
-  rw [StateT.run_lift, bind_pure_comp, Functor.map_map]
-  exact (OracleComp.isCostBounded_map_iff _ _ _).mpr (OracleComp.IsCostBounded.query _)
-
 private theorem isQueryBounded_liftDynSubNet {SID : Type} {n : ℕ}
     {In Out NetQ NetR SubIn SubOut NQ NR α : Type} (sid : SID)
     {program : ProbOracleComp (netSpec (RoutedNetQ n SubIn NQ) (RoutedNetR SubOut NR)) α}
