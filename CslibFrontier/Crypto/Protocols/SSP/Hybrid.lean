@@ -182,7 +182,8 @@ take the ideal component and the others take the real one. -/
     hybridFamily real ideal m = ideal :=
   funext fun j => ite_eq_left j.isLt
 
-private theorem update_hybridFamily_real {m : ℕ} {β : Fin m → Type*}
+/-- Updating slot `j₀` of the `j₀`-th hybrid back to `real j₀` leaves it unchanged. -/
+theorem update_hybridFamily_real {m : ℕ} {β : Fin m → Type*}
     (real ideal : (j : Fin m) → β j) (j₀ : Fin m) :
     Function.update (hybridFamily real ideal j₀.val) j₀ (real j₀) =
       hybridFamily real ideal j₀.val := by
@@ -191,7 +192,9 @@ private theorem update_hybridFamily_real {m : ℕ} {β : Fin m → Type*}
   · simp [hybridFamily]
   · rw [Function.update_of_ne h]
 
-private theorem update_hybridFamily_ideal {m : ℕ} {β : Fin m → Type*}
+/-- Updating slot `j₀` of the `j₀`-th hybrid to `ideal j₀` advances it to the `(j₀ + 1)`-th
+hybrid. -/
+theorem update_hybridFamily_ideal {m : ℕ} {β : Fin m → Type*}
     (real ideal : (j : Fin m) → β j) (j₀ : Fin m) :
     Function.update (hybridFamily real ideal j₀.val) j₀ (ideal j₀) =
       hybridFamily real ideal (j₀.val + 1) := by
@@ -202,6 +205,14 @@ private theorem update_hybridFamily_ideal {m : ℕ} {β : Fin m → Type*}
     rw [Function.update_of_ne h]
     simp only [hybridFamily]
     split_ifs <;> first | rfl | omega
+
+private theorem isBounded_hybridFamily {m : ℕ} {ιI : Type} {I : ιI → Type}
+    {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
+    {real ideal : (j : Fin m) → Machine I (E j)} {k t : ℕ}
+    (hreal : ∀ j, (real j).IsBounded t) (hideal : ∀ j, (ideal j).IsBounded t) (j : Fin m) :
+    (hybridFamily real ideal k j).IsBounded t := by
+  dsimp only [hybridFamily]
+  split_ifs <;> [exact hideal j; exact hreal j]
 
 variable {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
 
@@ -327,9 +338,8 @@ theorem isQueryBounded_hybridDistinguisherDep
     (hreal : ∀ j, (real j).IsBounded t) (hideal : ∀ j, (ideal j).IsBounded t)
     (hA : A.IsQueryBounded qA) :
     (hybridDistinguisherDep real ideal A j₀).IsQueryBounded (m * t + 1 + qA * (m * t + 2)) :=
-  Machine.isQueryBounded_link (isBounded_hybridReductionDep j₀ _ fun j => by
-    dsimp only [hybridFamily]
-    split_ifs <;> [exact hideal j.val; exact hreal j.val]) hA
+  Machine.isQueryBounded_link
+    (isBounded_hybridReductionDep j₀ _ fun j => isBounded_hybridFamily hreal hideal j.val) hA
 
 end DepStateful
 
@@ -403,8 +413,7 @@ budget `m * t + 1`. -/
 theorem isBounded_hybridReduction {m : ℕ} (j₀ : Fin m)
     (F : {j : Fin m // j ≠ j₀} → Machine OracleSpec.empty E) {t : ℕ}
     (hF : ∀ j, (F j).IsBounded t) : (hybridReduction j₀ F).IsBounded (m * t + 1) :=
-  ⟨(isBounded_hybridReductionDep (E := fun _ => E) j₀ F hF).1,
-    fun q r => (isBounded_hybridReductionDep (E := fun _ => E) j₀ F hF).2 ⟨q.1, q.2⟩ r⟩
+  isBounded_prodOfDep (isBounded_hybridReductionDep (E := fun _ => E) j₀ F hF)
 
 /-- The single-session distinguisher of hop `j₀`, linking an adversary with query budget `qA`
 against `m` real/ideal packages of call budget `t`, has query budget
@@ -415,9 +424,8 @@ theorem isQueryBounded_hybridDistinguisher {m : ℕ}
     (hreal : ∀ j, (real j).IsBounded t) (hideal : ∀ j, (ideal j).IsBounded t)
     (hA : A.IsQueryBounded qA) :
     (hybridDistinguisher real ideal A j₀).IsQueryBounded (m * t + 1 + qA * (m * t + 2)) :=
-  Machine.isQueryBounded_link (isBounded_hybridReduction j₀ _ fun j => by
-    dsimp only [hybridFamily]
-    split_ifs <;> [exact hideal j.val; exact hreal j.val]) hA
+  Machine.isQueryBounded_link (isBounded_hybridReduction j₀ _ fun j =>
+    isBounded_hybridFamily (E := fun _ => E) hreal hideal j.val) hA
 
 end Stateful
 
