@@ -274,8 +274,8 @@ Replies of `ρ`'s own ports do not occur where it is used. -/
 
 /-- A reply of `ρ^φ`'s network port to a query for `ρ`, read as a reply of `ρ^π`'s network port.
 Replies of the subroutine part do not occur where it is used. -/
-@[expose] def outerReply {OuterR₁ OuterR₂ : Type} :
-    RoutedNetR Out (NetR ⊕ OuterR₂) → RoutedNetR Out (NetR ⊕ OuterR₁)
+@[expose] def outerReply :
+    RoutedNetR Out (NetR ⊕ RoutedNetR SubOut NR₂) → RoutedNetR Out (NetR ⊕ RoutedNetR SubOut NR₁)
   | .inl o => .inl o
   | .inr (.inl r) => .inr (.inl r)
   | .inr (.inr _) => .inl none

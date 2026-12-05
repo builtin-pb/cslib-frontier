@@ -389,6 +389,12 @@ private def liftPkgMultiSubNet {m n : ℕ} {In Out NetQ NetR : Type}
         (.inr (.sub j q)))
     program
 
+private def pkgOuterReply {Out NetR OuterR₁ OuterR₂ : Type} :
+    RoutedNetR Out (NetR ⊕ OuterR₂) → RoutedNetR Out (NetR ⊕ OuterR₁)
+  | .inl o => .inl o
+  | .inr (.inl r) => .inr (.inl r)
+  | .inr (.inr _) => .inl none
+
 private def pkgMultiHybridSimMachine {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ OuterR₂ : Type}
     (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁) (P₂ : MultiReplyPkg m SubOut NR₂ OuterR₂)
@@ -403,10 +409,10 @@ private def pkgMultiHybridSimMachine {m n : ℕ} {In Out NetQ NetR : Type}
   State := (j : Fin m) → (S j).State
   init := OracleComp.pi fun j => (S j).init
   handle
-    | .inl p => StateT.lift (outerReply <$> ProbOracleComp.query (spec := netSpec
+    | .inl p => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p))
-    | .inr (.outer q) => StateT.lift (outerReply <$> ProbOracleComp.query (spec := netSpec
+    | .inr (.outer q) => StateT.lift (pkgOuterReply <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)))
     | .inr (.sub j q) => fun s =>
@@ -648,7 +654,7 @@ private theorem pkgMultiHybridSimMachine_handle_inl {m n : ℕ} {In Out NetQ Net
     (p : Fin n × In) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inl p)).run s =
-      (fun a => (outerReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inl p) := by
   change (StateT.lift _).run s = _
@@ -663,7 +669,7 @@ private theorem pkgMultiHybridSimMachine_handle_inr_outer {m n : ℕ} {In Out Ne
     (q : NetQ) (s : (pkgMultiHybridSimMachine P₁ P₂ S).State) :
     ((pkgMultiHybridSimMachine (In := In) (Out := Out) (NetQ := NetQ) (NetR := NetR)
         P₁ P₂ S).handle (.inr (.outer q))).run s =
-      (fun a => (outerReply a, s)) <$> ProbOracleComp.query (spec := netSpec
+      (fun a => (pkgOuterReply a, s)) <$> ProbOracleComp.query (spec := netSpec
         (RoutedNetQ n In (HetMultiNetQ m NetQ fun i => RoutedNetQ n (SubIn i) (NQ₂ i)))
         (RoutedNetR Out (NetR ⊕ OuterR₂))) (.inr (.outer q)) := by
   change (StateT.lift _).run s = _
