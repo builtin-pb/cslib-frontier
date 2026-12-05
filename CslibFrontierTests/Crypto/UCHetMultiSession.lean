@@ -242,12 +242,12 @@ private theorem encodedLatchSim_polyBounded {α : Type} (enc : α → α) :
 
 private theorem stateT_map_apply {σ : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
     {α β : Type} (g : α → β) (x : StateT σ m α) (s : σ) :
-    ((g <$> x) : StateT σ m β) s = (fun (a, s') => (g a, s')) <$> x s := by
-  change (x s >>= fun (a, s') => pure (g a, s')) = _
-  rw [bind_pure_comp]
+    ((g <$> x) : StateT σ m β) s = (fun (a, s') => (g a, s')) <$> x s :=
+  StateT.run_map g x s
 
 private theorem stateT_pure_apply {σ : Type} {m : Type → Type} [Monad m] {α : Type}
-    (a : α) (s : σ) : ((pure a : StateT σ m α) s) = pure (a, s) := rfl
+    (a : α) (s : σ) : ((pure a : StateT σ m α) s) = pure (a, s) :=
+  StateT.run_pure a s
 
 private theorem encodedLatch_realizes {α : Type} (enc dec : α → α)
     (hdec : ∀ x, dec (enc x) = x) :

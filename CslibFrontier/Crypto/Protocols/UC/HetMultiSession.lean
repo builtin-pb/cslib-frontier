@@ -81,9 +81,8 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
   `SSP.parFinDep` and lifting of subroutine party calls.
 * `Cslib.Crypto.Protocols.UC.MultiReplyPkg`, `Cslib.Crypto.Protocols.UC.pkgMultiHybridWrap`,
   `Cslib.Crypto.Protocols.UC.pkgComposeHetFamily`, `Cslib.Crypto.Protocols.UC.pkgMultiHybridSim`,
-  `Cslib.Crypto.Protocols.UC.pkgAbsorbHetMultiHybrid`,
-  `Cslib.Crypto.Protocols.UC.pkgSessionHopEnv`: single reply-packaging engine shared between the
-  tagged heterogeneous API and the untagged homogeneous `MultiSession` compatibility layer.
+  `Cslib.Crypto.Protocols.UC.pkgAbsorbHetMultiHybrid`: single reply-packaging engine shared between
+  the tagged heterogeneous API and the untagged homogeneous `MultiSession` compatibility layer.
 * `Cslib.Crypto.Protocols.UC.hetReplyPkg`,
   `Cslib.Crypto.Protocols.UC.hetMultiHybridWrap`,
   `Cslib.Crypto.Protocols.UC.composeHetFamily`,
@@ -110,12 +109,11 @@ Canetti's hypothesis that `ρ`, `π`, and `φ` are all bounded protocols.
 * `Cslib.Crypto.Protocols.UC.advantage_composeHetFamily_le_sum`: telescoping hybrid bound.
 * `Cslib.Crypto.Protocols.UC.isBounded_hetMultiHybridWrap`,
   `Cslib.Crypto.Protocols.UC.absorbHetMultiHybrid_polyBounded`,
+  `Cslib.Crypto.Protocols.UC.pkgComposeHetFamily_polyBounded`,
   `Cslib.Crypto.Protocols.UC.composeHetFamily_polyBounded`,
   `Cslib.Crypto.Protocols.UC.pkgMultiHybridSim_polyBounded`,
   `Cslib.Crypto.Protocols.UC.hetMultiHybridSim_polyBounded`,
   `Cslib.Crypto.Protocols.UC.hetSessionHopEnv_polyBounded`: call-budget bounds.
-* `Cslib.Crypto.Protocols.UC.exists_emulatesDummyWithin_uniform`: extraction of a uniform dummy
-  simulator call budget across `m` sessions.
 * `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.pkgComposeHetFamily`,
   `Cslib.Crypto.Protocols.UC.Emulates.pkgComposeHetFamily`,
   `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.composeHetFamily`,
@@ -467,7 +465,7 @@ heterogeneous subroutine interface. -/
   pkgAbsorbHetMultiHybrid (hetReplyPkg m SubOut NR) C ρ Z κ z
 
 /-- Packaged single-hop reduction environment for session `j₀` over reply packaging `P`. -/
-@[expose] def pkgSessionHopEnv {m n : ℕ} {In Out NetQ NetR : Type}
+private def pkgSessionHopEnv {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type} {OuterR₁ : Type}
     (P₁ : MultiReplyPkg m SubOut NR₁ OuterR₁)
     (C : Finset (Fin n))
@@ -493,7 +491,7 @@ heterogeneous subroutine interface. -/
 /-- Single-hop reduction environment for heterogeneous session `j₀`: runs ideal simulated sessions
 `(φ j, S j)` for `j < j₀`, forwards session `j₀` externally, and runs real sessions `π j` for
 `j > j₀`. -/
-@[expose] def hetSessionHopEnv {m n : ℕ} {In Out NetQ NetR : Type}
+def hetSessionHopEnv {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
     (C : Finset (Fin n))
     (ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut)
@@ -1029,7 +1027,9 @@ theorem absorbHetMultiHybrid_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     ∀ κ z, (absorbHetMultiHybrid C ρ Z κ z).IsQueryBounded ((absorbPoly pZ pρ).eval κ) :=
   pkgAbsorbHetMultiHybrid_polyBounded (hetReplyPkg m SubOut NR) C hρ hZ
 
-private theorem pkgComposeHetFamily_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
+/-- Composing a `pρ`-bounded hybrid with `pσ`-bounded sessions over reply packaging `P` has call
+budget `(pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ`. -/
+theorem pkgComposeHetFamily_polyBounded {m n : ℕ} {In Out NetQ NetR : Type}
     {SubIn SubOut NQ NR : Fin m → Type} {OuterR : Type}
     (P : MultiReplyPkg m SubOut NR OuterR)
     {ρ : HetMultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
@@ -1164,15 +1164,14 @@ private theorem eval_le_sum_eval {m : ℕ} (p : Fin m → Polynomial ℕ) (j : F
 
 /-- Composition helper extracting a uniform dummy-adversary polynomial bound `pD` across all
 `m` heterogeneous subroutine sessions from pointwise `Emulates` hypotheses. -/
-theorem exists_emulatesDummyWithin_uniform {m n : ℕ}
+private theorem exists_emulatesDummyWithin_uniform {m n : ℕ}
     {SubIn SubOut NQ₁ NR₁ NQ₂ NR₂ : Fin m → Type}
     {π : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₁ j) (NR₁ j)}
     {φ : (j : Fin m) → Protocol n (SubIn j) (SubOut j) (NQ₂ j) (NR₂ j)}
     (h : ∀ j, Emulates (π j) (φ j)) :
     ∃ (pD : Polynomial ℕ) (ε : Fin m → Polynomial ℕ → ℕ → ℝ≥0),
       (∀ j pZ, Negligible (ε j pZ)) ∧ ∀ j, EmulatesDummyWithin (π j) (φ j) pD (ε j) := by
-  choose S_D pD hSD hadv using
-    fun j => h j _ _ (dummyAdversary n _ _) 1 (dummyAdversary_polyBounded n _ _)
+  choose S_D pD hSD hadv using fun j => (emulates_iff_emulatesDummy (π j) (φ j)).mp (h j)
   let pD_max : Polynomial ℕ := ∑ j : Fin m, pD j
   have hdummy (j : Fin m) : ∃ ε : Polynomial ℕ → ℕ → ℝ≥0,
       (∀ pZ, Negligible (ε pZ)) ∧ EmulatesDummyWithin (π j) (φ j) pD_max ε := by

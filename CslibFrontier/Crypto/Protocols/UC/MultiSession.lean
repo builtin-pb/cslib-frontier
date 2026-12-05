@@ -8,7 +8,6 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Protocols.UC.HetMultiSession
-import CslibFrontier.Languages.Probabilistic.Oracle.Vector
 
 /-!
 # Multi-session universal composition for a fixed session family
@@ -51,7 +50,7 @@ session creation; this is not the full Theorem 22**. Specifically:
    the same static corruption set `C`, fixed prior to execution.
 5. **Structural type-level isolation and compliance vs. runtime predicates.** Subroutine-respecting
    isolation (each session `j : Fin m` is a closed `Machine OracleSpec.empty` package inside
-   `SSP.parFin`), subroutine-exposing network addressing (`MultiNetQ.sub j q`), and `(π, φ, ξ)`-
+   `SSP.parFin`), subroutine-exposing network addressing (`HetMultiNetQ.sub j q`), and `(π, φ, ξ)`-
    compliance (unrestricted `SubSessionCall m n SubIn`, corresponding to `ξ = univ`) are enforced
    statically by types rather than runtime directory queries.
 
@@ -83,9 +82,11 @@ call budgets on both `π` and `φ` (`hπ`, `hφ`) are essential—matching Canet
   `Cslib.Crypto.Protocols.UC.liftMultiParty_map`: running `composeFamily ρ π` with the dummy
   adversary equals running `sessionRouter` against `absorbMultiHybrid`, and functorial lifting.
 * `Cslib.Crypto.Protocols.UC.eval_exec_composeFamily_multiHybridSim`,
+  `Cslib.Crypto.Protocols.UC.composeFamily_polyBounded`,
   `Cslib.Crypto.Protocols.UC.multiHybridSim_polyBounded`: running `composeFamily ρ φ` with
   `multiHybridSim S` has the same output distribution as running `m` parallel ideal-world
-  executions against `absorbMultiHybrid`, and its polynomial call budget.
+  executions against `absorbMultiHybrid`, and the polynomial call budgets for `composeFamily` and
+  `multiHybridSim`.
 * `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.composeFamily`,
   `Cslib.Crypto.Protocols.UC.EmulatesDummyWithin.composeMulti`: fixed-session composition steps for
   dummy-adversary emulation (transferred from `EmulatesDummyWithin.pkgComposeHetFamily`).
@@ -172,7 +173,7 @@ interface `SSP.sessionSpec m (protocolSpec n SubIn SubOut NQ NR)`. -/
 
 /-- Wrap a multi-session hybrid protocol machine so its subroutine party calls target
 `SSP.sessionSpec m (protocolSpec n SubIn SubOut NQ NR)` and each subroutine session's network port
-is exposed under `MultiNetQ.sub j` / `Sum.inr`. -/
+is exposed under `HetMultiNetQ.sub j` / `Sum.inr`. -/
 @[expose] def multiHybridWrap {m n : ℕ} {In Out NetQ NetR SubIn SubOut NQ NR : Type}
     (M : Machine (multiPartySpec m n SubIn SubOut) (protocolSpec n In Out NetQ NetR)) :
     Machine (SSP.sessionSpec m (protocolSpec n SubIn SubOut NQ NR))
@@ -271,20 +272,11 @@ private theorem sessionToDepProg_liftMultiParty {m n : ℕ} {SubIn SubOut NQ NR 
     (prog : ProbOracleComp (multiPartySpec m n SubIn SubOut) α) :
     SSP.sessionToDepProg (liftMultiParty (NQ := NQ) (NR := NR) prog) =
       liftHetMultiParty (NQ := fun _ => NQ) (NR := fun _ => NR) prog := by
-  induction prog using OracleComp.induction with
-  | pure a => rfl
-  | query_bind q cont ih =>
-    rw [PFunctor.FreeM.bind_eq_bind]
-    simp only [liftMultiParty] at ih ⊢
-    cases q with
-    | inl k =>
-      erw [OracleComp.interpret_bind, OracleComp.interpret_query, SSP.sessionToDepProg_bind,
-        SSP.sessionToDepProg_query_inl, liftHetMultiParty_bind, liftHetMultiParty_query_inl]
-      exact bind_congr fun a => ih a
-    | inr c =>
-      erw [OracleComp.interpret_bind, OracleComp.interpret_query, SSP.sessionToDepProg_bind,
-        SSP.sessionToDepProg_query_inr, liftHetMultiParty_bind, liftHetMultiParty_query_inr]
-      exact bind_congr fun a => ih a
+  dsimp only [SSP.sessionToDepProg, liftMultiParty, liftHetMultiParty]
+  erw [OracleComp.interpret_interpret]
+  congr 1 with (k | c) : 1
+  · exact OracleComp.interpret_query _ _
+  · exact OracleComp.interpret_query _ _
 
 private theorem runFrom_multiHybridWrap_eq_pkg {m n : ℕ}
     {In Out NetQ NetR SubIn SubOut NQ NR α : Type}
@@ -510,6 +502,17 @@ theorem eval_exec_composeFamily_multiHybridSim {m n : ℕ}
 
 /-! ### Multi-session UC composition theorems -/
 
+/-- Composing a `pρ`-bounded multi-session hybrid protocol with `pσ`-bounded session protocols
+has polynomial call budget `(pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ`. -/
+theorem composeFamily_polyBounded {m n : ℕ} {In Out NetQ NetR SubIn SubOut NQ NR : Type}
+    {ρ : MultiHybridProtocol m n In Out NetQ NetR SubIn SubOut}
+    {σ : Fin m → Protocol n SubIn SubOut NQ NR} {pρ pσ : Polynomial ℕ}
+    (hρ : ρ.PolyBounded pρ) (hσ : ∀ j, (σ j).PolyBounded pσ) :
+    (composeFamily ρ σ).PolyBounded
+      ((pρ + 1) * (Polynomial.C m * pσ + 1) + Polynomial.C m * pσ) := fun κ C =>
+  let hpkg := pkgComposeHetFamily_polyBounded (multiReplyPkg m SubOut NR) hρ hσ κ C
+  ⟨hpkg.1, fun q s => by rw [composeFamily_handle_eq_pkgCompose]; exact hpkg.2 q s⟩
+
 /-- Parallel composition `multiHybridSim S` of `pS`-bounded simulators has polynomial call budget
 `Polynomial.C m * pS + 1`. -/
 theorem multiHybridSim_polyBounded {m n : ℕ}
@@ -582,13 +585,8 @@ theorem EmulatesWithin.composeMulti {m n : ℕ}
       (compSimPoly (Polynomial.C m * g.comp (Polynomial.X + 1) + 1))
       (fun pA pZ κ =>
         m • ε 1 (sessionHopPoly m (absorbPoly pZ pA) pρ pπ pφ
-          (g.comp (Polynomial.X + 1))) κ) := by
-  rcases h.emulatesDummyWithin with ⟨pD, hpD, S_D, hSD, hadv⟩
-  have hD' : EmulatesDummyWithin π φ (g.comp (Polynomial.X + 1)) (fun pZ => ε 1 pZ) :=
-    ⟨S_D, hSD.mono fun κ => by
-      simpa [Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_one]
-        using hpD κ, hadv⟩
-  exact (EmulatesDummyWithin.composeMulti hρ hπ hφ hD').emulatesWithin
+          (g.comp (Polynomial.X + 1))) κ) :=
+  (EmulatesDummyWithin.composeMulti hρ hπ hφ h.emulatesDummyWithin_comp).emulatesWithin
 
 /-- Fixed-session composition step for `Emulates`, this library's own call-bounded emulation
 relation, with an explicit parallel simulator and one fixed interface per side: protocol

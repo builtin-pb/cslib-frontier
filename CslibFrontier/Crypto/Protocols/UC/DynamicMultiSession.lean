@@ -1094,13 +1094,8 @@ theorem EmulatesWithin.composeDyn {SID : Type} [DecidableEq SID] {n : ℕ}
         (2 * g.comp (Polynomial.X + 1) + 1))
       (fun pA pZ κ =>
         ((absorbPoly (absorbPoly pZ pA) pρ).eval κ + 1) •
-          ε 1 (dynSessionHopPoly (absorbPoly pZ pA) pρ pπ pφ (g.comp (Polynomial.X + 1))) κ) := by
-  rcases h.emulatesDummyWithin with ⟨pD, hpD, S_D, hSD, hadv⟩
-  have hD' : EmulatesDummyWithin π φ (g.comp (Polynomial.X + 1)) (fun pZ => ε 1 pZ) :=
-    ⟨S_D, hSD.mono fun κ => by
-      simpa [Polynomial.eval_comp, Polynomial.eval_add, Polynomial.eval_X, Polynomial.eval_one]
-        using hpD κ, hadv⟩
-  exact (EmulatesDummyWithin.composeDyn hρ hπ hφ hD').emulatesWithin
+          ε 1 (dynSessionHopPoly (absorbPoly pZ pA) pρ pπ pφ (g.comp (Polynomial.X + 1))) κ) :=
+  (EmulatesDummyWithin.composeDyn hρ hπ hφ h.emulatesDummyWithin_comp).emulatesWithin
 
 /-- Dynamic-SID composition step for `Emulates` with lazy first-touch session creation over an
 arbitrary `[DecidableEq SID]`: if `π` emulates `φ` and `ρ`, `π`, `φ` are polynomially call-bounded,
