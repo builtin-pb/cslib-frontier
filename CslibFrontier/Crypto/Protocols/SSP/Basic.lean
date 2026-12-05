@@ -41,15 +41,14 @@ sequential composition is `Machine.comp`, and its linking laws (`Machine.link_co
   heterogeneous packages run side by side.
 * `Cslib.Crypto.Protocols.SSP.sessionToDepProg`, `Cslib.Crypto.Protocols.SSP.prodOfDep`:
   relabeling between the uniform (`Fin m × ιE`) and dependent (`(j : Fin m) × ιE`) session
-  interfaces.
+  interfaces (with caller specialization `eval_run_parFin_eq_dep`).
 * `Cslib.Crypto.Protocols.SSP.par`: two packages run side by side.
 * `Cslib.Crypto.Protocols.SSP.advantage`: the distinguishing advantage between closed packages.
 
 ## Main results
 
-* `Cslib.Crypto.Protocols.SSP.eval_run_prodOfDep`,
-  `Cslib.Crypto.Protocols.SSP.eval_run_parFin_eq_dep`: running `prodOfDep M` / `parFin G` agrees in
-  output distribution with running `M` / `parFinDep G` on `sessionToDepProg`.
+* `Cslib.Crypto.Protocols.SSP.eval_run_prodOfDep`: running `prodOfDep M` agrees in output
+  distribution with running `M` on `sessionToDepProg`.
 * `Cslib.Crypto.Protocols.SSP.advantage_comp`: a reduction package moves into the adversary.
 * `Cslib.Crypto.Protocols.SSP.advantage_le_sum_range`: the hybrid bound along a sequence of
   closed packages.
@@ -82,22 +81,6 @@ variable {ιI ιJ ιE ιE₁ ιE₂ : Type} {I : ιI → Type} {J : ιJ → Type
 query of `E`, and it is answered as in `E`. -/
 abbrev sessionSpec (m : ℕ) (E : ιE → Type) : Fin m × ιE → Type := fun q => E q.2
 
-/-- The packages `M j` run side by side as `m` independent sessions: the state is the tuple of the
-session states, initialized session by session, and the query `(j, q)` runs the activation of the
-`j`-th package on its own state, leaving the other sessions untouched. -/
-@[expose] def parFin {m : ℕ} (M : Fin m → Machine I E) : Machine I (sessionSpec m E) where
-  State := (j : Fin m) → (M j).State
-  init := OracleComp.pi fun j => (M j).init
-  handle q s := (fun x => (x.1, Function.update s q.1 x.2)) <$> ((M q.1).handle q.2).run (s q.1)
-
-/-- On the session `j`, `parFin M` runs an activation of `M j` on the state of that session. -/
-theorem parFin_handle {m : ℕ} (M : Fin m → Machine I E) (j : Fin m) (e : ιE)
-    (s : (parFin M).State) :
-    ((parFin M).handle (j, e)).run s =
-      (fun x => ((x.1, Function.update s j x.2) : sessionSpec m E (j, e) × (parFin M).State)) <$>
-        ((M j).handle e).run (s j) :=
-  rfl
-
 /-- The interface of `m` heterogeneous sessions: a query is a session index `j : Fin m` together
 with a query of `E j`, and it is answered in `E j`. -/
 abbrev depSessionSpec {m : ℕ} {ι : Fin m → Type} (E : (j : Fin m) → ι j → Type) :
@@ -121,14 +104,50 @@ theorem parFinDep_handle {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι
         depSessionSpec E ⟨j, e⟩ × (parFinDep M).State)) <$> ((M j).handle e).run (s j) :=
   rfl
 
-/-- Running `m` heterogeneous packages with per-activation call budget `t` side by side gives a
-package with call budget `m * t`. -/
+/-- Running `m` heterogeneous packages side by side, each with initialization call budget `t` and
+per-activation call budget `t`, gives a package with initialization and per-activation call budget
+`m * t`. -/
 theorem isBounded_parFinDep {m : ℕ} {ι : Fin m → Type} {E : (j : Fin m) → ι j → Type}
     {M : (j : Fin m) → Machine I (E j)} {t : ℕ}
     (hM : ∀ j, (M j).IsBounded t) : (parFinDep M).IsBounded (m * t) := by
   refine ⟨OracleComp.isCostBounded_pi fun j => (hM j).1, fun q s => ?_⟩
   exact ((OracleComp.isCostBounded_map_iff _ _ _).mpr ((hM q.1).2 q.2 (s q.1))).mono
     (Nat.le_mul_of_pos_left t q.1.pos)
+
+/-- Wrap a dependent-interface machine (`(j : Fin m) × ιE`) as a uniform-interface
+machine (`Fin m × ιE`). -/
+@[expose] def prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type}
+    (M : Machine I (depSessionSpec fun _ : Fin m => E)) :
+    Machine I (sessionSpec m E) where
+  State := M.State
+  init := M.init
+  handle q := M.handle ⟨q.1, q.2⟩
+
+/-- Wrapping a dependent-interface machine with call budget `t` preserves its call budget `t`. -/
+theorem isBounded_prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type}
+    {M : Machine I (depSessionSpec fun _ : Fin m => E)} {t : ℕ}
+    (hM : M.IsBounded t) : (prodOfDep M).IsBounded t :=
+  ⟨hM.1, fun q s => hM.2 ⟨q.1, q.2⟩ s⟩
+
+/-- The packages `M j` run side by side as `m` independent sessions: the state is the tuple of the
+session states, initialized session by session, and the query `(j, q)` runs the activation of the
+`j`-th package on its own state, leaving the other sessions untouched. -/
+@[expose] def parFin {m : ℕ} (M : Fin m → Machine I E) : Machine I (sessionSpec m E) :=
+  prodOfDep (parFinDep (E := fun _ => E) M)
+
+/-- On the session `j`, `parFin M` runs an activation of `M j` on the state of that session. -/
+theorem parFin_handle {m : ℕ} (M : Fin m → Machine I E) (j : Fin m) (e : ιE)
+    (s : (parFin M).State) :
+    ((parFin M).handle (j, e)).run s =
+      (fun x => ((x.1, Function.update s j x.2) : sessionSpec m E (j, e) × (parFin M).State)) <$>
+        ((M j).handle e).run (s j) :=
+  rfl
+
+/-- Running `m` packages with per-activation call budget `t` side by side gives a package with
+call budget `m * t`. -/
+theorem isBounded_parFin {m : ℕ} {M : Fin m → Machine I E} {t : ℕ}
+    (hM : ∀ j, (M j).IsBounded t) : (parFin M).IsBounded (m * t) :=
+  isBounded_prodOfDep (isBounded_parFinDep hM)
 
 /-- Relabel a uniform-interface `m`-session program (`Fin m × ιE`) to the dependent-interface
 program (`(j : Fin m) × ιE`). -/
@@ -180,26 +199,6 @@ theorem sessionToDepProg_query_inr {m : ℕ} {ιE : Type} {E : ιE → Type} (q 
       OracleComp.query (spec := probOracleSpec (depSessionSpec fun _ : Fin m => E))
         (.inr ⟨q.1, q.2⟩) := by
   rw [sessionToDepProg]; erw [OracleComp.interpret_query]
-
-/-- Wrap a dependent-interface machine (`(j : Fin m) × ιE`) as a uniform-interface
-machine (`Fin m × ιE`). -/
-@[expose] def prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type}
-    (M : Machine I (depSessionSpec fun _ : Fin m => E)) :
-    Machine I (sessionSpec m E) where
-  State := M.State
-  init := M.init
-  handle q s := (M.handle ⟨q.1, q.2⟩).run s
-
-private theorem isBounded_prodOfDep {m : ℕ} {ιE : Type} {E : ιE → Type}
-    {M : Machine I (depSessionSpec fun _ : Fin m => E)} {t : ℕ}
-    (hM : M.IsBounded t) : (prodOfDep M).IsBounded t :=
-  ⟨hM.1, fun q s => hM.2 ⟨q.1, q.2⟩ s⟩
-
-/-- Running `m` packages with per-activation call budget `t` side by side gives a package with
-call budget `m * t`. -/
-theorem isBounded_parFin {m : ℕ} {M : Fin m → Machine I E} {t : ℕ}
-    (hM : ∀ j, (M j).IsBounded t) : (parFin M).IsBounded (m * t) :=
-  isBounded_prodOfDep (isBounded_parFinDep hM)
 
 /-- Two packages importing the same interface, run side by side behind the sum of their exported
 interfaces: each query is answered by the corresponding package, on its own state. -/
