@@ -144,8 +144,10 @@ Section 5.4.1, Example 5.2 and Theorem 5.2, printed pp. 183–187) are formalize
   chosen-ciphertext adversaries.
 * `Cslib.Crypto.SymmetricCipher`: uniform symmetric cipher on `n`-bit messages, with a ciphertext
   space outside which decryption rejects.
-* `Cslib.Crypto.SymmetricCipher.decryptChecked`: length-checked decryption accepting only
-  `κ`-bit plaintexts.
+* `Cslib.Crypto.SymmetricCipher.decryptChecked`,
+  `Cslib.Crypto.SymmetricCipher.decryptChecked_filter_length`,
+  `Cslib.Crypto.SymmetricCipher.decryptChecked_length_eq`: length-checked decryption accepting
+  only `κ`-bit plaintexts, together with its filter idempotence and output-length invariant.
 * `Cslib.Crypto.SymmetricCipher.CiphertextLength`, `CiphertextLengthLE`: exact and bounded
   ciphertext length on `n`-bit messages under keys supported by `keyGen n`.
 * `Cslib.Crypto.SymmetricCipher.cpaGame`, `INDCPA`, `cpaOneTimeGame`, `OneTimeINDCPA`,
@@ -169,10 +171,8 @@ Section 5.4.1, Example 5.2 and Theorem 5.2, printed pp. 183–187) are formalize
 
 ## Main results
 
-* `Cslib.Crypto.SymmetricCipher.decryptChecked_filter_length`,
-  `Cslib.Crypto.SymmetricCipher.decryptChecked_length_eq`,
-  `Cslib.Crypto.SymmetricCipher.computable_decryptChecked`: idempotence, output-length invariant,
-  and polynomial-time computability of length-checked decryption.
+* `Cslib.Crypto.SymmetricCipher.computable_decryptChecked`: polynomial-time computability of
+  length-checked decryption `SymmetricCipher.decryptChecked`.
 * `Cslib.Crypto.SymmetricCipher.exists_ciphertext_length_bound`,
   `Cslib.Crypto.SymmetricCipher.exists_ciphertext_length_bound_of_length_eq`: a native cap indexed
   by the security parameter and actual message length (including messages outside the security
@@ -325,16 +325,8 @@ theorem decryptChecked_filter_length (E : SymmetricCipher) (κ : ℕ) (k c : Lis
 
 /-- Any plaintext accepted by `E.decryptChecked κ k c` has exact bit length `κ`. -/
 theorem decryptChecked_length_eq (E : SymmetricCipher) (κ : ℕ) (k c m : List Bool)
-    (hm : E.decryptChecked κ k c = some m) : m.length = κ := by
-  unfold decryptChecked at hm
-  cases hd : E.decrypt κ k c with
-  | none => simp only [hd, Option.filter_none, reduceCtorEq] at hm
-  | some m' =>
-    simp only [hd, Option.filter_some, beq_iff_eq] at hm
-    by_cases hlen : m'.length = κ
-    · simp only [hlen, ↓reduceIte, Option.some.injEq] at hm
-      exact hm ▸ hlen
-    · simp only [hlen, ↓reduceIte, reduceCtorEq] at hm
+    (hm : E.decryptChecked κ k c = some m) : m.length = κ :=
+  beq_iff_eq.mp (Option.filter_eq_some_iff.mp hm).2
 
 /-- Length-checked decryption `E.decryptChecked` is computable in polynomial time. -/
 theorem computable_decryptChecked (E : SymmetricCipher) :
