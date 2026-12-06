@@ -322,7 +322,7 @@ private theorem gridWalk_oracleStep {n L : ℕ} (F : BooleanFunction L)
             rw [Function.iterate_succ_apply', oracleStep, hfalse]
       | true =>
         have htrue : F (A ((oracleStep F A U)^[t] x)) = true := ha.symm.trans hb
-        simp only [gridWalkCount, hb, if_pos (rfl : true = true), Nat.add_sub_add_right]
+        simp only [gridWalkCount, hb, ite_true, Nat.add_sub_add_right]
         calc
           _ = (U false)^[t - gridWalkCount Y t]
               (U true ((U true)^[gridWalkCount Y t] x)) := by
