@@ -32,7 +32,8 @@ private def andTable (x : BitString 2) : Bool :=
 
 -- The premise holds globally, including states that a particular trajectory never visits.
 example : Function.Commute (toggle false) (toggle true) := by
-  decide
+  intro x
+  rfl
 
 -- The same nonlinear table gives zero true answers on one input and one on the others.
 -- That true answer can occur before or after the first false answer.
@@ -63,6 +64,9 @@ example :
     (oracleStep (fun x : BitString 1 => x 0) id setOpposite)^[2] ![false] = ![false] ∧
     setOpposite false (setOpposite true ![false]) = ![true] ∧
     ¬ Function.Commute (setOpposite false) (setOpposite true) := by
-  decide
+  refine ⟨by decide, by decide, ?_⟩
+  intro hCommute
+  have h := congrFun (hCommute ![false]) 0
+  simpa [setOpposite] using h
 
 end CslibFrontierTests.MassProduction.Commuting

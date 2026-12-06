@@ -35,7 +35,7 @@ with a fixed table and free constants; it does not bound uniform running time or
 
 ## Main results
 
-* `Cslib.Circuits.Boolean.MassProduction.eventually_mul_ecomplexityFrom_oracleStep_iterate_le_of_commute`:
+* `eventually_mul_ecomplexityFrom_oracleStep_iterate_le_of_commute`:
   the exact scaled fine bound for exponentially many commuting oracle steps.
 -/
 
