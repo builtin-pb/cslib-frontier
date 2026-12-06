@@ -228,6 +228,7 @@ public import CslibFrontier.Computability.Circuit.Boolean.Tournament
 public import CslibFrontier.Algorithms.WordRAM.DPLL.Scan
 public import CslibFrontier.Computability.PCP.Preprocess
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.BlockComputation.ImplicitNode
+public import CslibFrontier.Languages.Probabilistic.Oracle.Simulation.GhostKernel
 public import CslibFrontier.Algorithms.WordRAM.MatrixMultiplication.Schonhage.BoxProduct.Admission
 public import CslibFrontier.Logics.Propositional.CSP.PrimitivePositive.ExpansionSymbols
 public import CslibFrontier.Computability.Complexity.Classes.Toda.Isolation
@@ -4871,6 +4872,7 @@ public import CslibFrontier.Crypto.Primitives.BlockCipher.ECB
 public import CslibFrontier.Algorithms.LinearAlgebra.BoxGainCertificate
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.ReductionLift
 public import CslibFrontier.Logics.Propositional.Resolution.LRUPLowerBound
+public import CslibFrontier.Crypto.Protocols.UC.Constructions.UCOPRF.RealUnified
 public import CslibFrontier.Logics.Propositional.CNF.TruthTable
 public import CslibFrontier.Computability.Complexity.Problems.ThreeSATThree
 public import CslibFrontier.DataStructure.BPlusTree.Rank
