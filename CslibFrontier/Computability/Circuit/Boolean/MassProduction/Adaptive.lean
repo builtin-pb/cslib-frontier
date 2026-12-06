@@ -9,7 +9,6 @@ module
 
 public import CslibFrontier.Computability.Circuit.Boolean.MassProduction.Basic
 public import CslibFrontier.Computability.DecisionTree.Circuit
-import CslibFrontier.Computability.Circuit.Simulation
 
 /-!
 # Mass production for adaptive table queries
@@ -42,7 +41,7 @@ public section
 
 namespace Cslib.Circuits.Boolean.MassProduction
 
-variable {n L p k : ℕ} {ι β : Type*}
+variable {n L p : ℕ} {ι β : Type*}
 
 /-- Compile a decision tree whose answers come from a fixed Boolean table. All distinct
 query labels are evaluated in one batch; repeated labels share the table answer. The address

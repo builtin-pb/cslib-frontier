@@ -9,7 +9,6 @@ module
 
 public import CslibFrontier.Computability.Circuit.Boolean.MassProduction.OracleIteration
 import CslibFrontier.Computability.Circuit.Boolean.Iteration.Selection
-import CslibFrontier.Computability.Circuit.Iteration
 import Mathlib.Tactic.Ring
 
 /-!
@@ -144,9 +143,8 @@ private theorem gridFlags_eq (Y : ℕ → ℕ → Bool) (t j : ℕ) :
   | zero => rfl
   | succ t ih =>
     simp only [gridFlags, ih, gridWalkCount]
-    cases ha : Y (t - gridWalkCount Y t) (gridWalkCount Y t) with
-    | false =>
-      by_cases hj : j = gridWalkCount Y t
+    by_cases ha : Y (t - gridWalkCount Y t) (gridWalkCount Y t) = false
+    · by_cases hj : j = gridWalkCount Y t
       · subst j
         by_cases hz : gridWalkCount Y t = 0
         · simp_all
@@ -157,7 +155,8 @@ private theorem gridFlags_eq (Y : ℕ → ℕ → Bool) (t j : ℕ) :
         · by_cases hp : j - 1 = gridWalkCount Y t
           · simp_all
           · simp_all
-    | true =>
+    · have hb : Y (t - gridWalkCount Y t) (gridWalkCount Y t) = true :=
+        Bool.eq_true_of_not_eq_false ha
       by_cases hj : j = gridWalkCount Y t
       · subst j
         have hn : gridWalkCount Y t ≠ gridWalkCount Y t + 1 := by omega
@@ -258,7 +257,8 @@ private theorem synthesis_gridFlags {m : ℕ} (q : ℕ)
         (fun _ => 4) hbit
   have h := (Synthesis.steps stages ((q + 1) * 4) q hzero hstep).mono
     Set.Subset.rfl (Synthesis.subset_stages stages le_rfl) le_rfl
-  convert h using 1 <;> ring
+  convert h using 1
+  ring
 
 private theorem complexity_gridRoute_le (q n : ℕ) :
     complexity interpretation (gridRoute q n) ≤
@@ -268,7 +268,7 @@ private theorem complexity_gridRoute_le (q n : ℕ) :
   let src := inputs N ∪ constants
   have hconst : Synthesis interpretation (inputs N) constants 2 := by
     simpa [constants] using
-      (Synthesis.const (s := inputs N) false).union (Synthesis.const true)
+      (Synthesis.const (s := inputs N) true).union (Synthesis.const false)
   have hc (b : Bool) : (fun _ : BitString N => b) ∈ src := by
     cases b <;> simp [src, constants]
   have hY (i : ℕ) (hi : i ≤ q) (j : ℕ) (hj : j ≤ q) :
@@ -322,7 +322,7 @@ private theorem gridWalk_oracleStep {n L : ℕ} (F : BooleanFunction L)
             rw [Function.iterate_succ_apply', oracleStep, hfalse]
       | true =>
         have htrue : F (A ((oracleStep F A U)^[t] x)) = true := ha.symm.trans hb
-        simp only [gridWalkCount, hb, Bool.true_eq_true, ite_true, Nat.add_sub_add_right]
+        simp only [gridWalkCount, hb, if_pos (rfl : true = true), Nat.add_sub_add_right]
         calc
           _ = (U false)^[t - gridWalkCount Y t]
               (U true ((U true)^[gridWalkCount Y t] x)) := by

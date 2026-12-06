@@ -72,7 +72,10 @@ theorem eventually_mul_ecomplexityFrom_oracleStep_iterate_le_of_commute
     calc
       _ ≤ 2 ^ (num * L / (2 * den)) * 2 ^ (num * L / (2 * den)) :=
         Nat.mul_le_mul (Nat.succ_le_of_lt hq) (Nat.succ_le_of_lt hq)
-      _ = 2 ^ (2 * (num * L / (2 * den))) := by rw [two_mul, pow_add]
+      _ = 2 ^ (2 * (num * L / (2 * den))) := by
+        rw [← pow_add]
+        congr 1
+        omega
       _ ≤ _ := Nat.pow_le_pow_right (by decide) (by omega)
   calc
     _ ≤ ((P * (den - num) * L : ℕ) : ℕ∞) *
