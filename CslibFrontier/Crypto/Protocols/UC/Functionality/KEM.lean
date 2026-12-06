@@ -135,13 +135,21 @@ conventions:
   `Cslib.Crypto.Protocols.UC.fkemUniform_polyBounded`: call budgets compatible with
   `UC.compose_polyBounded`.
 * `Cslib.Crypto.Protocols.UC.KEMState.inv_init`,
+  `Cslib.Crypto.Protocols.UC.KEMState.Inv.onInput`,
+  `Cslib.Crypto.Protocols.UC.KEMState.Inv.onBackdoor`,
   `Cslib.Crypto.Protocols.UC.fkem_inv_of_mem_support_runFrom`,
   `Cslib.Crypto.Protocols.UC.fkem_pk_preserved`,
   `Cslib.Crypto.Protocols.UC.fkem_table_preserved`,
   `Cslib.Crypto.Protocols.UC.KEMState.Inv.poll_decapTable_isSome`,
-  `Cslib.Crypto.Protocols.UC.fkemUniform_table_key_length`: reachable-state invariant preservation,
-  write-once public-key and table immutability, guaranteed deferred-slot resolution, and exact
-  uniform key lengths.
+  `Cslib.Crypto.Protocols.UC.fkemUniform_table_key_length`: initial and single-step/multi-step
+  invariant preservation, write-once public-key and table immutability, guaranteed deferred-slot
+  resolution, and exact uniform key lengths.
+* `Cslib.Crypto.Protocols.UC.KEMState.onInput_zero_preserves`,
+  `Cslib.Crypto.Protocols.UC.KEMState.onInput_ne_zero_preserves`,
+  `Cslib.Crypto.Protocols.UC.KEMState.onBackdoor_ne_deliverEncap_preserves`,
+  `Cslib.Crypto.Protocols.UC.KEMState.onBackdoor_deliverEncap_preserves`,
+  `Cslib.Crypto.Protocols.UC.KEMState.onBackdoor_pk_preserves`: receiver, sender, `table`, and
+  public-key frame equations across `onInput` and `onBackdoor`.
 * `Cslib.Crypto.Protocols.UC.fkem_deliverEncap_honest_eval`: exact marginal distribution of
   honest-receiver matching-key `deliverEncap` on a fresh handle.
 * `Cslib.Crypto.Protocols.UC.fkem_honest_encap_decap_agreement`: multi-step honest
@@ -457,6 +465,138 @@ theorem KEMState.Inv.poll_decapTable_isSome {sampleKey : ℕ → ProbComp (List 
     refine ⟨k, hinv.table_support c k hl, ?_⟩
     simp only [KEMState.onInput, ↓reduceIte, hr, KEMReady0.resolve, hl]
 
+/-- Receiver (`i = 0`) party-port inputs preserve `secParam`, `receiverCorrupt`, `pk`,
+`pending1`, `ready1`, and `table`. -/
+theorem KEMState.onInput_zero_preserves (x : KEMInput) (s : KEMState) :
+    let s' := (s.onInput 0 x).2
+    s'.secParam = s.secParam ∧ s'.receiverCorrupt = s.receiverCorrupt ∧
+      s'.pk = s.pk ∧ s'.pending1 = s.pending1 ∧ s'.ready1 = s.ready1 ∧ s'.table = s.table := by
+  simp only [KEMState.onInput, ↓reduceIte]
+  cases x with
+  | keyGen => dsimp only; split_ifs <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | encap _ => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | decap _ => dsimp only; split_ifs <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | poll => dsimp only; cases s.ready0 <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Sender (`i ≠ 0`) party-port inputs preserve `secParam`, `receiverCorrupt`, `pk`, `pending0`,
+`ready0`, and `table`. -/
+theorem KEMState.onInput_ne_zero_preserves {i : Fin 2} (hi : i ≠ 0) (x : KEMInput) (s : KEMState) :
+    let s' := (s.onInput i x).2
+    s'.secParam = s.secParam ∧ s'.receiverCorrupt = s.receiverCorrupt ∧
+      s'.pk = s.pk ∧ s'.pending0 = s.pending0 ∧ s'.ready0 = s.ready0 ∧ s'.table = s.table := by
+  simp only [KEMState.onInput, hi, ↓reduceIte]
+  cases x with
+  | keyGen => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | encap _ => dsimp only; split_ifs <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | decap _ => exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | poll => dsimp only; cases s.ready1 <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private theorem KEMState.onBackdoor_ne_deliverEncap_cases {sampleKey : ℕ → ProbComp (List Bool)}
+    {q : KEMBackQ} (hne : ∀ c k, q ≠ .deliverEncap c k) {s : KEMState}
+    {r : KEMBackR × KEMState} (hr : r ∈ (s.onBackdoor sampleKey q).eval.support) :
+    r.2 = s ∨
+      (∃ pk, q = .deliverKeyGen pk ∧ s.pk = none ∧ s.pending0 = some .keyGen ∧
+        r.2 = { s with pk := some pk, pending0 := none, ready0 := some (.publicKey pk) }) ∨
+      (∃ c k?, q = .deliverDecap k? ∧ s.pending0 = some (.decap c) ∧
+        r.2 = { s with
+          pending0 := none
+          ready0 := some (if !s.receiverCorrupt && (s.table.lookup c).isSome then .decapTable c
+            else .key k?) }) := by
+  cases q with
+  | deliverEncap c k => exact absurd rfl (hne c k)
+  | readPending0 =>
+    dsimp only [KEMState.onBackdoor] at hr
+    rcases hpend : s.pending0 with _ | (_ | c) <;> simp only [hpend] at hr
+    all_goals
+      try split_ifs at hr
+      all_goals
+        simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+        rcases hr with rfl
+        exact Or.inl rfl
+  | readPending1 =>
+    simp only [KEMState.onBackdoor, ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+    rcases hr with rfl
+    exact Or.inl rfl
+  | deliverKeyGen pk =>
+    dsimp only [KEMState.onBackdoor] at hr
+    split_ifs at hr with h
+    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+      rcases hr with rfl
+      simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, beq_iff_eq] at h
+      exact Or.inr (Or.inl ⟨pk, rfl, h.1, h.2, rfl⟩)
+    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+      rcases hr with rfl
+      exact Or.inl rfl
+  | deliverDecap k? =>
+    dsimp only [KEMState.onBackdoor] at hr
+    rcases hpend : s.pending0 with _ | (_ | c) <;> simp only [hpend] at hr
+    all_goals
+      simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+      rcases hr with rfl
+    · exact Or.inl rfl
+    · exact Or.inl rfl
+    · exact Or.inr (Or.inr ⟨c, k?, rfl, rfl, rfl⟩)
+
+/-- Non-`deliverEncap` backdoor calls preserve `secParam`, `receiverCorrupt`, `pending1`,
+`ready1`, and `table`. -/
+theorem KEMState.onBackdoor_ne_deliverEncap_preserves {sampleKey : ℕ → ProbComp (List Bool)}
+    {q : KEMBackQ} (hne : ∀ c k, q ≠ .deliverEncap c k) {s : KEMState}
+    {r : KEMBackR × KEMState} (hr : r ∈ (s.onBackdoor sampleKey q).eval.support) :
+    r.2.secParam = s.secParam ∧ r.2.receiverCorrupt = s.receiverCorrupt ∧
+      r.2.pending1 = s.pending1 ∧ r.2.ready1 = s.ready1 ∧ r.2.table = s.table := by
+  rcases KEMState.onBackdoor_ne_deliverEncap_cases hne hr with
+    h | ⟨_, _, _, _, h⟩ | ⟨_, _, _, _, h⟩ <;> rw [h] <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- `deliverEncap` preserves `secParam`, `receiverCorrupt`, `pk`, `pending0`, and `ready0`, and
+preserves `table` when receiver `0` is corrupted (`s.receiverCorrupt = true`). -/
+theorem KEMState.onBackdoor_deliverEncap_preserves {sampleKey : ℕ → ProbComp (List Bool)}
+    (c kAdv : List Bool) {s : KEMState} {r : KEMBackR × KEMState}
+    (hr : r ∈ (s.onBackdoor sampleKey (.deliverEncap c kAdv)).eval.support) :
+    r.2.secParam = s.secParam ∧ r.2.receiverCorrupt = s.receiverCorrupt ∧
+      r.2.pk = s.pk ∧ r.2.pending0 = s.pending0 ∧ r.2.ready0 = s.ready0 ∧
+      (s.receiverCorrupt = true → r.2.table = s.table) := by
+  dsimp only [KEMState.onBackdoor] at hr
+  cases hpend : s.pending1 with
+  | none =>
+    rw [hpend] at hr
+    simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+    rcases hr with rfl
+    exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ => rfl⟩
+  | some pk' =>
+    rw [hpend] at hr
+    dsimp only at hr
+    split_ifs at hr with hH hFresh
+    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+      rcases hr with rfl
+      exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ => rfl⟩
+    · simp only [ProbComp.eval_bind, ProbComp.eval_pure, PMF.mem_support_bind_iff,
+        PMF.mem_support_pure_iff] at hr
+      obtain ⟨k, _, rfl⟩ := hr
+      refine ⟨rfl, rfl, rfl, rfl, rfl, fun hcor => ?_⟩
+      simp only [hcor, Bool.not_true, Bool.false_and, Bool.false_eq_true] at hH
+    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
+      rcases hr with rfl
+      exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ => rfl⟩
+
+/-- Every backdoor transition `s.onBackdoor sampleKey q` preserves `pk` unless
+`q = .deliverKeyGen _` while `s.pk = none` and `s.pending0 = some .keyGen`. -/
+theorem KEMState.onBackdoor_pk_preserves {sampleKey : ℕ → ProbComp (List Bool)}
+    {q : KEMBackQ} {s : KEMState} {r : KEMBackR × KEMState}
+    (hr : r ∈ (s.onBackdoor sampleKey q).eval.support)
+    (hne : ∀ pk, q = .deliverKeyGen pk → s.pk.isSome ∨ s.pending0 ≠ some .keyGen) :
+    r.2.pk = s.pk := by
+  by_cases hE : ∃ c kAdv, q = .deliverEncap c kAdv
+  · obtain ⟨c, kAdv, rfl⟩ := hE
+    exact (KEMState.onBackdoor_deliverEncap_preserves c kAdv hr).2.2.1
+  · have hne' : ∀ c kAdv, q ≠ .deliverEncap c kAdv := fun c kAdv h => hE ⟨c, kAdv, h⟩
+    rcases KEMState.onBackdoor_ne_deliverEncap_cases hne' hr with
+      h | ⟨pk, rfl, hpk, hpend, _⟩ | ⟨_, _, _, _, h⟩
+    · rw [h]
+    · rcases hne pk rfl with hsome | hneq
+      · rw [hpk] at hsome; cases hsome
+      · exact absurd hpend hneq
+    · rw [h]
+
 private structure KEMStepRel (sampleKey : ℕ → ProbComp (List Bool)) (s₁ s₂ : KEMState) : Prop where
   secParam_eq : s₂.secParam = s₁.secParam
   corrupt_eq : s₂.receiverCorrupt = s₁.receiverCorrupt
@@ -478,37 +618,36 @@ private theorem kemStepRel_trans {sampleKey : ℕ → ProbComp (List Bool)} {a b
 
 private theorem kemStepRel_onInput (sampleKey : ℕ → ProbComp (List Bool)) (i : Fin 2)
     (x : KEMInput) (s : KEMState) : KEMStepRel sampleKey s (s.onInput i x).2 := by
-  dsimp only [KEMState.onInput]
   by_cases hi : i = 0
-  · simp only [hi, ↓reduceIte]
+  · subst hi
+    obtain ⟨hsec, hcor, hpk, _, _, htbl⟩ := KEMState.onInput_zero_preserves x s
+    refine ⟨hsec, hcor, fun pk hp => hpk ▸ hp, fun c k hl => htbl ▸ hl, fun κ C hinv =>
+      { secParam_eq := hsec.trans hinv.secParam_eq
+        corrupt_eq := hcor.trans hinv.corrupt_eq
+        table_support := fun c k hl => hinv.table_support c k (htbl ▸ hl)
+        table_empty_of_corrupt := fun h0 => htbl.trans (hinv.table_empty_of_corrupt h0)
+        ready0_decapTable_recorded := fun c hr => ?_ }⟩
+    simp only [KEMState.onInput, ↓reduceIte] at hr
     cases x with
     | keyGen =>
-      dsimp only; split_ifs with h
-      · exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv => { hinv with }⟩
-      · exact kemStepRel_refl sampleKey s
-    | decap c =>
-      dsimp only; split_ifs with h
-      · exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv => { hinv with }⟩
-      · exact kemStepRel_refl sampleKey s
+      dsimp only at hr
+      split_ifs at hr <;> exact htbl ▸ hinv.ready0_decapTable_recorded c hr
+    | encap _ => exact hinv.ready0_decapTable_recorded c hr
+    | decap _ =>
+      dsimp only at hr
+      split_ifs at hr <;> exact htbl ▸ hinv.ready0_decapTable_recorded c hr
     | poll =>
-      dsimp only; cases s.ready0 with
-      | none => exact kemStepRel_refl sampleKey s
-      | some r =>
-        exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv =>
-          { hinv with ready0_decapTable_recorded := fun _ h => by cases h }⟩
-    | encap _ => exact kemStepRel_refl sampleKey s
-  · simp only [hi, ↓reduceIte]
-    cases x with
-    | encap pk' =>
-      dsimp only; split_ifs
-      · exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv => { hinv with }⟩
-      · exact kemStepRel_refl sampleKey s
-    | poll =>
-      dsimp only; cases s.ready1 with
-      | none => exact kemStepRel_refl sampleKey s
-      | some _ => exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv => { hinv with }⟩
-    | keyGen => exact kemStepRel_refl sampleKey s
-    | decap _ => exact kemStepRel_refl sampleKey s
+      dsimp only at hr
+      cases h0 : s.ready0 <;> simp only [h0] at hr
+      all_goals cases hr
+  · obtain ⟨hsec, hcor, hpk, _, hr0, htbl⟩ := KEMState.onInput_ne_zero_preserves hi x s
+    exact ⟨hsec, hcor, fun pk hp => hpk ▸ hp, fun c k hl => htbl ▸ hl, fun κ C hinv =>
+      { secParam_eq := hsec.trans hinv.secParam_eq
+        corrupt_eq := hcor.trans hinv.corrupt_eq
+        table_support := fun c k hl => hinv.table_support c k (htbl ▸ hl)
+        table_empty_of_corrupt := fun h0 => htbl.trans (hinv.table_empty_of_corrupt h0)
+        ready0_decapTable_recorded := fun c hr =>
+          htbl ▸ hinv.ready0_decapTable_recorded c (hr0 ▸ hr) }⟩
 
 private theorem kemStepRel_deliverEncap_honest (sampleKey : ℕ → ProbComp (List Bool))
     (s : KEMState) (c pk' : List Bool)
@@ -562,58 +701,48 @@ private theorem kemStepRel_onBackdoor_deliverEncap (sampleKey : ℕ → ProbComp
       rcases hr with rfl
       exact ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv => { hinv with }⟩
 
+private theorem kemStepRel_onBackdoor_nonEncap (sampleKey : ℕ → ProbComp (List Bool))
+    {q : KEMBackQ} (hne : ∀ c k, q ≠ .deliverEncap c k) (s : KEMState)
+    {r : KEMBackR × KEMState} (hr : r ∈ (s.onBackdoor sampleKey q).eval.support) :
+    KEMStepRel sampleKey s r.2 := by
+  obtain ⟨hsec, hcor, _, _, htbl⟩ := KEMState.onBackdoor_ne_deliverEncap_preserves hne hr
+  have hpk : ∀ pk, s.pk = some pk → r.2.pk = some pk := fun pk hp =>
+    (KEMState.onBackdoor_pk_preserves hr fun _ _ => Or.inl (by simp [hp])).trans hp
+  refine ⟨hsec, hcor, hpk, fun c k hl => htbl ▸ hl, fun κ C hinv =>
+    { secParam_eq := hsec.trans hinv.secParam_eq
+      corrupt_eq := hcor.trans hinv.corrupt_eq
+      table_support := fun c k hl => hinv.table_support c k (htbl ▸ hl)
+      table_empty_of_corrupt := fun h0 => htbl.trans (hinv.table_empty_of_corrupt h0)
+      ready0_decapTable_recorded := fun c' hr0 => ?_ }⟩
+  rcases KEMState.onBackdoor_ne_deliverEncap_cases hne hr with
+    h | ⟨_, _, _, _, h⟩ | ⟨c, k?, _, _, h⟩
+  · rw [h] at hr0; rw [htbl]; exact hinv.ready0_decapTable_recorded c' hr0
+  · rw [h] at hr0; cases hr0
+  · rw [h] at hr0
+    dsimp only at hr0
+    split_ifs at hr0 with hcond
+    · cases hr0; rw [htbl]; exact (Bool.and_eq_true _ _ |>.mp hcond).2
+    · cases hr0
+
 private theorem kemStepRel_onBackdoor (sampleKey : ℕ → ProbComp (List Bool)) (q : KEMBackQ)
     (s : KEMState) {r : KEMBackR × KEMState} (hr : r ∈ (s.onBackdoor sampleKey q).eval.support) :
     KEMStepRel sampleKey s r.2 := by
   cases q with
-  | readPending0 =>
-    dsimp only [KEMState.onBackdoor] at hr
-    rcases hpend : s.pending0 with _ | (_ | c) <;> (rw [hpend] at hr; dsimp only at hr)
-    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-      rcases hr with rfl; exact kemStepRel_refl sampleKey s
-    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-      rcases hr with rfl; exact kemStepRel_refl sampleKey s
-    · split_ifs at hr <;>
-        (simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-         rcases hr with rfl; exact kemStepRel_refl sampleKey s)
-  | readPending1 =>
-    simp only [KEMState.onBackdoor, ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-    rcases hr with rfl; exact kemStepRel_refl sampleKey s
-  | deliverKeyGen pk =>
-    dsimp only [KEMState.onBackdoor] at hr
-    split_ifs at hr with h
-    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-      rcases hr with rfl
-      simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, beq_iff_eq] at h
-      refine ⟨rfl, rfl, fun _ hp => ?_, fun _ _ ht => ht, fun κ C hinv =>
-        { hinv with ready0_decapTable_recorded := fun _ hr0 => by cases hr0 }⟩
-      rw [h.1] at hp; cases hp
-    · simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-      rcases hr with rfl; exact kemStepRel_refl sampleKey s
   | deliverEncap c kAdv => exact kemStepRel_onBackdoor_deliverEncap sampleKey c kAdv s hr
-  | deliverDecap k? =>
-    dsimp only [KEMState.onBackdoor] at hr
-    cases hpend : s.pending0 with
-    | none =>
-      rw [hpend] at hr
-      simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-      rcases hr with rfl; exact kemStepRel_refl sampleKey s
-    | some p0 =>
-      cases p0 with
-      | keyGen =>
-        rw [hpend] at hr
-        simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-        rcases hr with rfl; exact kemStepRel_refl sampleKey s
-      | decap c =>
-        rw [hpend] at hr
-        simp only [ProbComp.eval_pure, PMF.mem_support_pure_iff] at hr
-        rcases hr with rfl
-        refine ⟨rfl, rfl, fun _ hp => hp, fun _ _ ht => ht, fun κ C hinv =>
-          { hinv with
-            ready0_decapTable_recorded := fun c' hr0 => by
-              dsimp only at hr0; split_ifs at hr0 with hcond
-              · cases hr0; exact (Bool.and_eq_true _ _ |>.mp hcond).2
-              · cases hr0 }⟩
+  | _ => exact kemStepRel_onBackdoor_nonEncap sampleKey (fun _ _ h => by cases h) s hr
+
+/-- Single-step preservation of `KEMState.Inv` across party-port transition `KEMState.onInput`. -/
+theorem KEMState.Inv.onInput {sampleKey : ℕ → ProbComp (List Bool)} {κ : ℕ} {C : Finset (Fin 2)}
+    {s : KEMState} (hinv : s.Inv sampleKey κ C) (i : Fin 2) (x : KEMInput) :
+    (s.onInput i x).2.Inv sampleKey κ C :=
+  (kemStepRel_onInput sampleKey i x s).inv_step κ C hinv
+
+/-- Single-step preservation of `KEMState.Inv` across backdoor transition `KEMState.onBackdoor`. -/
+theorem KEMState.Inv.onBackdoor {sampleKey : ℕ → ProbComp (List Bool)} {κ : ℕ}
+    {C : Finset (Fin 2)} {s : KEMState} (hinv : s.Inv sampleKey κ C) (q : KEMBackQ)
+    {r : KEMBackR × KEMState} (hr : r ∈ (s.onBackdoor sampleKey q).eval.support) :
+    r.2.Inv sampleKey κ C :=
+  (kemStepRel_onBackdoor sampleKey q s hr).inv_step κ C hinv
 
 private theorem kemStepRel_runFrom {α : Type} (sampleKey : ℕ → ProbComp (List Bool)) (κ : ℕ)
     (C : Finset (Fin 2)) (prog : KEMProg α) (s : KEMState) {x : α × KEMState}
