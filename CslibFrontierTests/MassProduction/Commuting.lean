@@ -67,6 +67,6 @@ example :
   refine ⟨by decide, by decide, ?_⟩
   intro hCommute
   have h := congrFun (hCommute ![false]) 0
-  simpa [setOpposite] using h
+  simp [setOpposite] at h
 
 end CslibFrontierTests.MassProduction.Commuting
