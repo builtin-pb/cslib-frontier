@@ -61,7 +61,7 @@ theorem uniformOfFintype_map_target_sampleSolution (solver : AffineSolutionSolve
     fun v => solver.map_eq_of_solve_eq_some (hs v)
   have h := PMF.uniformOfFintype_map_shifted_section A.toAddMonoidHom s hsec y x₀ hx₀
   have hmap := congrArg (fun p : _root_.PMF (V × U) => p.map fun q => (q.1, some q.2)) h
-  simpa only [PMF.map_comp, PMF.map_bind, Function.comp_def,
+  simpa only [PMF.map_comp, PMF.map_bind, Function.comp_def, LinearMap.toAddMonoidHom_coe,
     sampleSolution, hs, Option.map_some] using hmap
 
 omit [Fintype V] in
@@ -74,7 +74,7 @@ theorem uniformOfFintype_map_sampleSolution_eq (solver₁ solver₂ : AffineSolu
       (PMF.uniformOfFintype U).map (solver₂.sampleSolution y) := by
   classical
   by_cases hA : Function.Surjective A
-  · letI : Fintype V := Fintype.ofSurjective A hA
+  · let : Fintype V := Fintype.ofSurjective A hA
     obtain ⟨x₀, hx₀⟩ := hA y
     have h := (solver₁.uniformOfFintype_map_target_sampleSolution hA y x₀ hx₀).trans
       (solver₂.uniformOfFintype_map_target_sampleSolution hA y x₀ hx₀).symm
