@@ -675,7 +675,8 @@ private def lazyEquivProg23 : ProbOracleComp (JucCRSExecSpec 2) Bool := do
 
 private theorem lazyEquiv_commitPhase_d23 (κ : ℕ)
     (k : CRSCommitMsg → CRSCommitMsg → ProbOracleComp (JucCRSExecSpec 2) Bool) :
-    let st0 := JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
+    let st0 :=
+      JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
     let fSt0 : MultiSessionState 2 (Fin 2) CommitmentState :=
       { secParam := κ, corrupted := ∅, sessions := fun _ => none }
     let step := JointStateCRSInternal.jucIdealSimStepWithPMFs schnorrGroups d23 ∅
@@ -748,7 +749,8 @@ private theorem lazyEquiv_commitPhase_d23 (κ : ℕ)
   simp only [Function.update_idem, Function.update_comm h10]
 
 private theorem jucIdealSimStep_lazyEquiv_d23 (κ : ℕ) :
-    let st0 := JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
+    let st0 :=
+      JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
     let fSt0 : MultiSessionState 2 (Fin 2) CommitmentState :=
       { secParam := κ, corrupted := ∅, sessions := fun _ => none }
     let step := JointStateCRSInternal.jucIdealSimStepWithPMFs schnorrGroups d23 ∅

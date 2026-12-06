@@ -40,14 +40,15 @@ While `jucFixedCRSStepWithPMFs` lifts per-session transitions directly from `fix
 
 ## Main results
 
-* `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal` fixed-CRS results:
-  `closeEval_jucFixedCRSMachine_eq_stepWithPMFs` (lifted from
-  `closeEval_fixedCRSMachine_eq_stepWithPMF`) and `advantage_jucFixedCRS_sampleExp_uniform_le`
-  (`m`-step exponent pre-sampling bound `≤ m / 2 ^ κ`).
-* `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal` ideal-simulator results:
-  `execIdeal_juc_init_honest`, `closeEval_execIdeal_eq_jucIdealSimStepWithPMFs`, and
-  `advantage_jucIdealSim_uniform_sampleExp_le` (honest-committer ideal initialization, step
-  kernel identification, and `m`-step lazy-equivocation pre-sampling bound `≤ m / 2 ^ κ`).
+* `JointStateCRSInternal.closeEval_jucFixedCRSMachine_eq_stepWithPMFs`,
+  `JointStateCRSInternal.advantage_jucFixedCRS_sampleExp_uniform_le`:
+  fixed-CRS step kernel identification (lifted from `closeEval_fixedCRSMachine_eq_stepWithPMF`)
+  and `m`-step exponent pre-sampling bound (`≤ m / 2 ^ κ`).
+* `JointStateCRSInternal.execIdeal_juc_init_honest`,
+  `JointStateCRSInternal.closeEval_execIdeal_eq_jucIdealSimStepWithPMFs`,
+  `JointStateCRSInternal.advantage_jucIdealSim_uniform_sampleExp_le`:
+  honest-committer ideal initialization, step kernel identification, and `m`-step lazy-equivocation
+  pre-sampling bound (`≤ m / 2 ^ κ`).
 -/
 
 public section
