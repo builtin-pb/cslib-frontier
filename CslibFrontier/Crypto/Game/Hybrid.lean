@@ -189,9 +189,13 @@ theorem advantage_coord_hybrid_le {R : Type*} {m : ℕ}
     let j₀ : Fin m := ⟨k, hk⟩
     obtain ⟨g, hg⟩ := hpresample j₀ (hybridFamily (fun _ => d₁) (fun _ => d₂) j₀.val)
     have hL : games k = d₁.bind g := by
-      simpa only [games, j₀, update_hybridFamily_real] using hg d₁
+      have h1 := hg d₁
+      rw [update_hybridFamily_real (fun _ => d₁) (fun _ => d₂) j₀] at h1
+      exact h1
     have hR : games (k + 1) = d₂.bind g := by
-      simpa only [games, j₀, update_hybridFamily_ideal] using hg d₂
+      have h2 := hg d₂
+      rw [update_hybridFamily_ideal (fun _ => d₁) (fun _ => d₂) j₀] at h2
+      exact h2
     rw [hL, hR]
     exact hstep g
   simpa only [games, hybridFamily_zero, hybridFamily_self] using h

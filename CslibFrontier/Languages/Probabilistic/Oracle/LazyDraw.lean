@@ -149,21 +149,22 @@ theorem presample_draw_step {α State R : Type} {dR : PMF R} {read : State → O
   refine congrArg dR.bind (funext fun r => ?_)
   simp only [hsome r, PMF.pure_map]
 
-/-- Single-step pre-sampling helper for a mapped transition `m.map fun p => (p.1, upd p.2 s)`
+/-- Single-step pre-sampling helper for a mapped transition `m.map fun t => (res t, upd t s)`
 whose update preserves `read s`. -/
 theorem presample_map_indep {α τ State R : Type} {d₀ : PMF R}
-    (read : State → Option R) {s : State} (m : PMF (α × τ)) (upd : τ → State → State)
+    (read : State → Option R) {s : State} (m : PMF τ)
+    (res : τ → α) (upd : τ → State → State)
     (hread : ∀ t, read (upd t s) = read s)
     {g : State × R → PMF (α × (State × R))}
-    (hg : ∀ r, g (s, r) = (m.map fun p => (p.1, upd p.2 s)).map fun x => (x.1, (x.2, r))) :
-    (m.map fun p => (p.1, upd p.2 s)).bind
+    (hg : ∀ r, g (s, r) = (m.map fun t => (res t, upd t s)).map fun x => (x.1, (x.2, r))) :
+    (m.map fun t => (res t, upd t s)).bind
         (fun p => (presampleRelate d₀ read p.2).map (p.1, ·)) =
       (presampleRelate d₀ read s).bind g := by
   refine presample_indep_step _ (fun _ _ hm => ?_) hg
   rw [PMF.mem_support_map_iff] at hm
-  rcases hm with ⟨p, _, heq⟩
+  rcases hm with ⟨t, _, heq⟩
   cases heq
-  exact hread p.2
+  exact hread t
 
 /-- Updating coordinate `j ≠ j₀` of `ι → σ` preserves `fun st => read (st j₀)` and commutes with
 single-draw pre-sampling at `j₀`. -/
@@ -176,8 +177,9 @@ theorem presample_coord_ne {α ι σ τ R : Type} [DecidableEq ι] {d₀ : PMF R
     (m.map fun p => (p.1, Function.update st j (wrap p.2))).bind
         (fun p => (presampleRelate d₀ (fun s => read (s j₀)) p.2).map (p.1, ·)) =
       (presampleRelate d₀ (fun s => read (s j₀)) st).bind g :=
-  presample_map_indep (fun s => read (s j₀)) m (fun t s => Function.update s j (wrap t))
-    (fun _ => by simp only [Function.update_of_ne (Ne.symm hj)]) hg
+  presample_map_indep (fun (s : ι → σ) => read (s j₀)) m (fun p => p.1)
+    (fun p s => Function.update s j (wrap p.2))
+    (fun p => congrArg read (Function.update_of_ne (Ne.symm hj) (wrap p.2) st)) hg
 
 /-- Lifting a single-slot pre-sampling step on `τ` into coordinate `j₀` of `ι → σ`, where
 `proj : σ → τ` reads slot `j₀`, `wrap : τ → σ` writes it back, and `slotRead` agrees with

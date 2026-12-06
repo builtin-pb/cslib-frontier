@@ -152,13 +152,13 @@ private theorem jucFixedCRSStep_presample_slot (F : PrimeOrderGroupFamily) (desc
     {m : ℕ} (crs : CRSTriple) (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc)))
     (j₀ : Fin m) (d₀ : PMF (ZMod (F.order desc))) (j : Fin m) (fq : CRSExecQ)
     (st : JucCRSState m) :
-    let step := fun d (q' : CRSExecQ) (s : JucCRSState m) =>
-      (fixedCRSStepWithPMF F desc crs C (Function.update dR j₀ d j) q' (s j).toPair).map
+    let step := fun d (s : JucCRSState m) =>
+      (fixedCRSStepWithPMF F desc crs C (Function.update dR j₀ d j) fq (s j).toPair).map
         fun p => (p.1, Function.update s j (JucCRSSlot.ofPair p.2))
-    (step d₀ fq st).bind (fun p =>
+    (step d₀ st).bind (fun p =>
         (presampleRelate d₀ (fun s => jucFixedSlotRead F desc (s j₀)) p.2).map (p.1, ·)) =
       (presampleRelate d₀ (fun s => jucFixedSlotRead F desc (s j₀)) st).bind fun p =>
-        (step (PMF.pure p.2) fq p.1).map fun x => (x.1, (x.2, p.2)) := by
+        (step (PMF.pure p.2) p.1).map fun x => (x.1, (x.2, p.2)) := by
   intro step
   by_cases hj : j = j₀
   · subst hj
@@ -172,7 +172,7 @@ private theorem jucFixedCRSStep_presample_slot (F : PrimeOrderGroupFamily) (desc
     rw [Function.update_of_ne hj]
     exact presample_coord_ne (jucFixedSlotRead F desc) hj st
       (fixedCRSStepWithPMF F desc crs C (dR j) fq (st j).toPair) JucCRSSlot.ofPair
-      fun _ => by rw [Function.update_of_ne hj]
+      fun _ => by dsimp only [step]; rw [Function.update_of_ne hj]
 
 private theorem runWith_jucFixedCRSStep_presample_at (F : PrimeOrderGroupFamily) (desc : F.Desc)
     {m : ℕ} (crs : CRSTriple) (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc)))
@@ -733,17 +733,18 @@ private theorem jucIdealSimStep_presample_slot (F : PrimeOrderGroupFamily) (desc
       exact jucIdealSimStep_presample_deliverOpen F desc C dR j d₀ o stRaw fSt
   · dsimp only [step, jucIdealSimStepWithPMFs]
     rw [Function.update_of_ne hj]
-    refine presample_map_indep (jucIdealSimRead F desc j₀) _
+    let st := sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) stRaw
+    refine presample_map_indep (d₀ := d₀) (s := (stRaw, fSt)) (jucIdealSimRead F desc j₀)
+      (jucIdealSlotNet F desc C (dR j) st.x st.s nq (st.slots j) ((fSt.sessions j).getD .idle))
       (fun p => (.inr (.inl p.1) : JucCRSExecSpec m (.inr (.inr (.inl ⟨j, nq⟩)))))
-      (fun p (q : JucCRSSimState m × MultiSessionState 2 (Fin m) CommitmentState) =>
-        let st := sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) q.1
-        let p' := applySlotUpd j st q.2 p.2
+      (fun p q =>
+        let qst := sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) q.1
+        let p' := applySlotUpd j qst q.2 p.2
         (sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) p'.1, p'.2))
       (fun p => jucIdealSimRead_upd_preserves F desc j j₀ stRaw fSt p.2 fun h => (hj h).elim)
       fun r => by
         dsimp only [step, jucIdealSimStepWithPMFs]
         rw [Function.update_of_ne hj]
-        rfl
 
 private theorem runWith_jucIdealSimStep_presample_at (F : PrimeOrderGroupFamily) (desc : F.Desc)
     {m : ℕ} (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc))) (j₀ : Fin m)
