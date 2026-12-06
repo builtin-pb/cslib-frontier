@@ -51,7 +51,7 @@ statement is proved here, #8377):
    concrete non-vacuous (`PMF.pure true`) `C = {0, 1}` witness running `jucCRSProtocol` directly
    on `d23`.
 7. **Honest-committer ideal step kernel and lazy-equivocation witness (`HidingSteps.lean`)**:
-   exercises `simInitHonest` and `jucIdealSimStepWithPMFs` on `d23` (`C = ∅`, `m = 2`) with
+   exercises `jucSimInitHonest` and `jucIdealSimStepWithPMFs` on `d23` (`C = ∅`, `m = 2`) with
    identical shared-randomness lazy commits, per-session openings (`rand = 2` for `false` and
    `rand = 8` for `true`), and cross-session opening-mismatch rejection.
 -/
@@ -675,7 +675,7 @@ private def lazyEquivProg23 : ProbOracleComp (JucCRSExecSpec 2) Bool := do
 
 private theorem lazyEquiv_commitPhase_d23 (κ : ℕ)
     (k : CRSCommitMsg → CRSCommitMsg → ProbOracleComp (JucCRSExecSpec 2) Bool) :
-    let st0 := JointStateCRSInternal.simInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
+    let st0 := JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
     let fSt0 : MultiSessionState 2 (Fin 2) CommitmentState :=
       { secParam := κ, corrupted := ∅, sessions := fun _ => none }
     let step := JointStateCRSInternal.jucIdealSimStepWithPMFs schnorrGroups d23 ∅
@@ -717,7 +717,7 @@ private theorem lazyEquiv_commitPhase_d23 (κ : ℕ)
   have hsan0 : sanitizeJucCRSSimState (elemLenBound schnorrGroups d23) 11 st0 = st0 := by
     have hs : (fun _ : Fin 2 => sanitizeJucCRSSimSlot (elemLenBound schnorrGroups d23) 11 {}) =
         fun _ => ({} : JucCRSSimSlot) := funext fun _ => rfl
-    simp only [sanitizeJucCRSSimState, st0, JointStateCRSInternal.simInitHonest, crsOfExponents,
+    simp only [sanitizeJucCRSSimState, st0, JointStateCRSInternal.jucSimInitHonest, crsOfExponents,
       hcEnc, hs, order_d23]
     rfl
   have hsan1s := sanitize_slot_lazy23 .waiting (.inl rfl)
@@ -748,7 +748,7 @@ private theorem lazyEquiv_commitPhase_d23 (κ : ℕ)
   simp only [Function.update_idem, Function.update_comm h10]
 
 private theorem jucIdealSimStep_lazyEquiv_d23 (κ : ℕ) :
-    let st0 := JointStateCRSInternal.simInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
+    let st0 := JointStateCRSInternal.jucSimInitHonest schnorrGroups d23 2 (3 : ZMod 11) (5 : ZMod 11)
     let fSt0 : MultiSessionState 2 (Fin 2) CommitmentState :=
       { secParam := κ, corrupted := ∅, sessions := fun _ => none }
     let step := JointStateCRSInternal.jucIdealSimStepWithPMFs schnorrGroups d23 ∅
@@ -767,7 +767,7 @@ private theorem jucIdealSimStep_lazyEquiv_d23 (κ : ℕ) :
   have hsan0 : sanitizeJucCRSSimState (elemLenBound schnorrGroups d23) 11 st0 = st0 := by
     have hs : (fun _ : Fin 2 => sanitizeJucCRSSimSlot (elemLenBound schnorrGroups d23) 11 {}) =
         fun _ => ({} : JucCRSSimSlot) := funext fun _ => rfl
-    simp only [sanitizeJucCRSSimState, st0, JointStateCRSInternal.simInitHonest, crsOfExponents,
+    simp only [sanitizeJucCRSSimState, st0, JointStateCRSInternal.jucSimInitHonest, crsOfExponents,
       hcEnc, hs, order_d23]
     rfl
   let mkSlot := fun rS : CRSSimRec =>

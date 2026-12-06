@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.CRSCommitment.Binding
-public import CslibFrontier.Languages.Probabilistic.Oracle.Presample
+public import CslibFrontier.Languages.Probabilistic.Oracle.LazyDraw
 import CslibFrontier.Crypto.Computational.DiffieHellman.SampleExp
 import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.PMF.Uniform

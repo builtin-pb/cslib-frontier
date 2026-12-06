@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.CRSCommitment.Binding
 import CslibFrontier.Crypto.Protocols.UC.Constructions.CRSCommitment.HidingSteps
-import CslibFrontier.Languages.Probabilistic.Oracle.Presample
+import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
 import CslibFrontier.Crypto.Computational.DiffieHellman.SampleExp
 import CslibFrontier.Crypto.Protocols.SSP.Basic
 import CslibFrontier.Probability.PMF.Bind

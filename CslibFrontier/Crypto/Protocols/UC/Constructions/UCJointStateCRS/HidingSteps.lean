@@ -10,7 +10,6 @@ module
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.UCJointStateCRS.SimCore
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.CRSCommitment.HidingSteps
 import CslibFrontier.Languages.Probabilistic.Norm
-import CslibFrontier.Probability.PMF.Bind
 
 /-!
 # Honest-Committer Step Kernels and Pre-Sampling Reductions for `UCJointStateCRS`
@@ -33,7 +32,7 @@ While `jucFixedCRSStepWithPMFs` lifts per-session transitions directly from `fix
   `JucCRSExecSpec m`.
 * `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.jucFixedCRSStepWithPMFs`:
   parameterized fixed-CRS multi-session step kernel lifted directly from `fixedCRSStepWithPMF`.
-* `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.simInitHonest`,
+* `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.jucSimInitHonest`,
   `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.applySlotUpd`,
   `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.jucIdealSlotNet`,
   `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal.jucIdealSimStepWithPMFs`:
@@ -46,7 +45,7 @@ While `jucFixedCRSStepWithPMFs` lifts per-session transitions directly from `fix
   `closeEval_fixedCRSMachine_eq_stepWithPMF`) and `advantage_jucFixedCRS_sampleExp_uniform_le`
   (`m`-step exponent pre-sampling bound `≤ m / 2 ^ κ`).
 * `Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal` ideal-simulator results:
-  `execIdeal_init_honest`, `closeEval_execIdeal_eq_jucIdealSimStepWithPMFs`, and
+  `execIdeal_juc_init_honest`, `closeEval_execIdeal_eq_jucIdealSimStepWithPMFs`, and
   `advantage_jucIdealSim_uniform_sampleExp_le` (honest-committer ideal initialization, step
   kernel identification, and `m`-step lazy-equivocation pre-sampling bound `≤ m / 2 ^ κ`).
 -/
@@ -58,12 +57,13 @@ namespace Cslib.Crypto.Protocols.UC.JointStateCRS.JointStateCRSInternal
 open Probability
 open Cslib.Crypto Cslib.Crypto.Protocols.UC Cslib.Crypto.Protocols.UC.CRSCommitmentInternal
 open ProbOracleComp
-  (presampleRelate runWith_presample presample_pure_step presample_draw_step presample_indep_step)
+  (presampleRelate runWith_presample presample_pure_step presample_draw_step presample_indep_step
+    presample_map_indep presample_coord_ne presample_coord_self)
 open scoped ENNReal NNReal
 
 /-! ### Shared `m`-step exponent pre-sampling telescope -/
 
-private theorem advantage_mix_sampleExp_uniform_le {Query : Type} {spec : Query → Type}
+private theorem advantage_sampleExp_uniform_coord_le {Query : Type} {spec : Query → Type}
     (F : PrimeOrderGroupFamily) (desc : F.Desc) {m : ℕ} (κ : ℕ) {State : Type}
     (step : (Fin m → PMF (ZMod (F.order desc))) → (q : Query) → StateT State PMF (spec q))
     (prog : ProbOracleComp spec Bool) (s₀ : State)
@@ -80,56 +80,18 @@ private theorem advantage_mix_sampleExp_uniform_le {Query : Type} {spec : Query 
         (F.sampleExp κ desc).eval.map (Nat.cast : ℕ → ZMod (F.order desc)))) prog s₀).map
         Prod.fst) ≤
       (m : ℝ≥0) / (2 : ℝ≥0) ^ κ := by
-  let uQ := PMF.uniformOfFintype (ZMod (F.order desc))
-  let sQ := (F.sampleExp κ desc).eval.map (Nat.cast : ℕ → ZMod (F.order desc))
-  let mix (k : ℕ) : Fin m → PMF (ZMod (F.order desc)) :=
-    fun j => if j.val < k then uQ else sQ
-  have h0 : mix 0 = fun _ => sQ := funext fun j => by simp only [mix, Nat.not_lt_zero, ↓reduceIte]
-  have hm : mix m = fun _ => uQ := funext fun j => by simp only [mix, j.isLt, ↓reduceIte]
-  have hstep : ∀ k (hk : k < m),
-      Game.advantage
-        ((ProbOracleComp.runWith (step (mix (k + 1))) prog s₀).map Prod.fst)
-        ((ProbOracleComp.runWith (step (mix k)) prog s₀).map Prod.fst) ≤ 1 / (2 : ℝ≥0) ^ κ := by
-    intro k hk
-    let j₀ : Fin m := ⟨k, hk⟩
-    have hmL : mix (k + 1) = Function.update (mix k) j₀ uQ := by
-      funext j; by_cases hj : j = j₀
-      · subst hj; simp only [mix, j₀, Function.update_self, Nat.lt_succ_self, ↓reduceIte]
-      · have hj' : j.val ≠ k := Fin.val_inj.ne.mpr hj
-        simp only [mix, Function.update_of_ne hj, Nat.lt_succ_iff_lt_or_eq, hj', or_false]
-    have hmR : mix k = Function.update (mix k) j₀ sQ := by
-      funext j; by_cases hj : j = j₀
-      · subst hj; simp only [mix, j₀, Function.update_self, Nat.lt_irrefl, ↓reduceIte]
-      · simp only [Function.update_of_ne hj]
-    have hu : (ProbOracleComp.runWith (step (mix (k + 1))) prog s₀).map Prod.fst =
-        (PMF.uniformOfFintype (ZMod (F.order desc))).bind fun r =>
-          (ProbOracleComp.runWith (step (Function.update (mix k) j₀ (PMF.pure r))) prog s₀).map
-            Prod.fst := by
-      rw [hmL, hpresample (mix k) j₀ uQ]
-    have hs : (ProbOracleComp.runWith (step (mix k)) prog s₀).map Prod.fst =
-        (F.sampleExp κ desc).eval.bind fun r =>
-          (ProbOracleComp.runWith
-            (step (Function.update (mix k) j₀ (PMF.pure (r : ZMod (F.order desc)))))
-            prog s₀).map Prod.fst := by
-      conv_lhs => rw [hmR, hpresample (mix k) j₀ sQ]
-      simp only [sQ, PMF.bind_map, Function.comp_def]
-    rw [hu, hs, Game.advantage_comm]
-    exact F.advantage_bind_sampleExp_le κ desc fun r =>
-      (ProbOracleComp.runWith (step (Function.update (mix k) j₀ (PMF.pure r))) prog s₀).map
-        Prod.fst
-  have hind : ∀ k ≤ m, Game.advantage
-      ((ProbOracleComp.runWith (step (mix k)) prog s₀).map Prod.fst)
-      ((ProbOracleComp.runWith (step (mix 0)) prog s₀).map Prod.fst) ≤
-        (k : ℝ≥0) / (2 : ℝ≥0) ^ κ := by
-    intro k hk
-    induction k with
-    | zero => simp only [Game.advantage_self, Nat.cast_zero, zero_div, le_rfl]
-    | succ k ih =>
-      refine (Game.advantage_triangle _
-        ((ProbOracleComp.runWith (step (mix k)) prog s₀).map Prod.fst) _).trans ?_
-      refine (add_le_add (hstep k hk) (ih (Nat.le_of_succ_le hk))).trans ?_
-      rw [Nat.cast_add, Nat.cast_one, add_div, add_comm]
-  rw [← h0, ← hm]; exact hind m le_rfl
+  refine (Game.advantage_coord_hybrid_le
+    (fun ds => (ProbOracleComp.runWith (step ds) prog s₀).map Prod.fst)
+    (PMF.uniformOfFintype (ZMod (F.order desc)))
+    ((F.sampleExp κ desc).eval.map (Nat.cast : ℕ → ZMod (F.order desc)))
+    (1 / (2 : ℝ≥0) ^ κ) ?_ ?_).trans_eq (mul_one_div _ _)
+  · intro j₀ ds
+    exact ⟨fun r =>
+      (ProbOracleComp.runWith (step (Function.update ds j₀ (PMF.pure r))) prog s₀).map Prod.fst,
+      fun d => hpresample ds j₀ d⟩
+  · intro g
+    rw [PMF.bind_map, Game.advantage_comm]
+    exact F.advantage_bind_sampleExp_le κ desc g
 
 /-! ### Lifted fixed-CRS multi-session kernel and `m`-step pre-sampling -/
 
@@ -181,65 +143,35 @@ theorem closeEval_jucFixedCRSMachine_eq_stepWithPMFs (F : PrimeOrderGroupFamily)
     by_cases hi : i ∈ C <;> simp only [hi, ↓reduceIte, Machine.closeEval_pure]
   · exact Machine.closeEval_pure _
 
-private noncomputable def jucFixedRead (F : PrimeOrderGroupFamily) (desc : F.Desc) {m : ℕ}
-    (j₀ : Fin m) (st : JucCRSState m) : Option (ZMod (F.order desc)) :=
-  fixedCRSRead F desc (st j₀).toPair
+private noncomputable def jucFixedSlotRead (F : PrimeOrderGroupFamily) (desc : F.Desc)
+    (sl : JucCRSSlot) : Option (ZMod (F.order desc)) :=
+  fixedCRSRead F desc sl.toPair
 
-private theorem presampleRelate_fst_eq {State R : Type} {d₀ : PMF R} {read : State → Option R}
-    {s s' : State} {r : R} (hm : (s', r) ∈ (presampleRelate d₀ read s).support) : s' = s := by
-  dsimp only [presampleRelate] at hm
-  cases h : read s with
-  | none =>
-    simp only [h, PMF.mem_support_map_iff] at hm
-    rcases hm with ⟨_, _, heq⟩
-    cases heq
-    rfl
-  | some _ =>
-    simp only [h, PMF.mem_support_pure_iff, Prod.mk.injEq] at hm
-    exact hm.1
-
-private theorem presample_fixedSlot_lift {α : Type} (F : PrimeOrderGroupFamily) (desc : F.Desc)
-    {m : ℕ} (j₀ : Fin m) (d₀ : PMF (ZMod (F.order desc))) (st : JucCRSState m)
-    (f : PMF (ZMod (F.order desc)) →
-      CommitterState CRSCommitMsg CRSOpenMsg × CRSReceiverState →
-      PMF (α × (CommitterState CRSCommitMsg CRSOpenMsg × CRSReceiverState)))
-    (hf : (f d₀ (st j₀).toPair).bind
-        (fun p => (presampleRelate d₀ (fixedCRSRead F desc) p.2).map (p.1, ·)) =
-      (presampleRelate d₀ (fixedCRSRead F desc) (st j₀).toPair).bind fun p =>
-        (f (PMF.pure p.2) p.1).map fun x => (x.1, (x.2, p.2))) :
-    ((f d₀ (st j₀).toPair).map fun p =>
-        (p.1, Function.update st j₀ (JucCRSSlot.ofPair p.2))).bind
-        (fun p => (presampleRelate d₀ (jucFixedRead F desc j₀) p.2).map (p.1, ·)) =
-      (presampleRelate d₀ (jucFixedRead F desc j₀) st).bind fun p =>
-        ((f (PMF.pure p.2) (p.1 j₀).toPair).map fun q =>
-            (q.1, Function.update p.1 j₀ (JucCRSSlot.ofPair q.2))).map
-          fun x => (x.1, (x.2, p.2)) := by
-  have hrel : ∀ s',
-      presampleRelate d₀ (jucFixedRead F desc j₀) (Function.update st j₀ (JucCRSSlot.ofPair s')) =
-        (presampleRelate d₀ (fixedCRSRead F desc) s').map
-          fun y => (Function.update st j₀ (JucCRSSlot.ofPair y.1), y.2) := fun s' => by
-    dsimp only [presampleRelate, jucFixedRead, JucCRSSlot.toPair, JucCRSSlot.ofPair]
-    rw [Function.update_self]
-    cases fixedCRSRead F desc s' with
-    | none => simp only [PMF.map_comp, Function.comp_def]
-    | some _ => simp only [PMF.pure_map]
-  have hst : presampleRelate d₀ (jucFixedRead F desc j₀) st =
-      (presampleRelate d₀ (fixedCRSRead F desc) (st j₀).toPair).map fun y => (st, y.2) := by
-    dsimp only [presampleRelate, jucFixedRead]
-    cases fixedCRSRead F desc (st j₀).toPair with
-    | none => simp only [PMF.map_comp, Function.comp_def]
-    | some _ => simp only [PMF.pure_map]
-  have h1 : ((f d₀ (st j₀).toPair).map fun p =>
-        (p.1, Function.update st j₀ (JucCRSSlot.ofPair p.2))).bind
-        (fun p => (presampleRelate d₀ (jucFixedRead F desc j₀) p.2).map (p.1, ·)) =
-      ((f d₀ (st j₀).toPair).bind
-        (fun p => (presampleRelate d₀ (fixedCRSRead F desc) p.2).map (p.1, ·))).map
-        fun z => (z.1, (Function.update st j₀ (JucCRSSlot.ofPair z.2.1), z.2.2)) := by
-    simp only [pmf_norm, Function.comp_def, hrel]
-  rw [h1, hf, hst, PMF.map_bind, PMF.bind_map]
-  refine Cslib.Probability.PMF.bind_congr_on_support _ _ _ fun ⟨s', r⟩ hm => ?_
-  obtain rfl := presampleRelate_fst_eq hm
-  simp only [pmf_norm, Function.comp_def]
+private theorem jucFixedCRSStep_presample_slot (F : PrimeOrderGroupFamily) (desc : F.Desc)
+    {m : ℕ} (crs : CRSTriple) (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc)))
+    (j₀ : Fin m) (d₀ : PMF (ZMod (F.order desc))) (j : Fin m) (fq : CRSExecQ)
+    (st : JucCRSState m) :
+    let step := fun d (q' : CRSExecQ) (s : JucCRSState m) =>
+      (fixedCRSStepWithPMF F desc crs C (Function.update dR j₀ d j) q' (s j).toPair).map
+        fun p => (p.1, Function.update s j (JucCRSSlot.ofPair p.2))
+    (step d₀ fq st).bind (fun p =>
+        (presampleRelate d₀ (fun s => jucFixedSlotRead F desc (s j₀)) p.2).map (p.1, ·)) =
+      (presampleRelate d₀ (fun s => jucFixedSlotRead F desc (s j₀)) st).bind fun p =>
+        (step (PMF.pure p.2) fq p.1).map fun x => (x.1, (x.2, p.2)) := by
+  intro step
+  by_cases hj : j = j₀
+  · subst hj
+    dsimp only [step]
+    simp only [Function.update_self]
+    exact presample_coord_self (jucFixedSlotRead F desc) (fixedCRSRead F desc)
+      JucCRSSlot.toPair JucCRSSlot.ofPair (fun _ => rfl) (fun _ => rfl) j st
+      (fun d => fixedCRSStepWithPMF F desc crs C d fq)
+      (fixedCRSStepWithPMF_presample_step F desc crs C d₀ fq (st j).toPair)
+  · dsimp only [step]
+    rw [Function.update_of_ne hj]
+    exact presample_coord_ne (jucFixedSlotRead F desc) hj st
+      (fixedCRSStepWithPMF F desc crs C (dR j) fq (st j).toPair) JucCRSSlot.ofPair
+      fun _ => by rw [Function.update_of_ne hj]
 
 private theorem runWith_jucFixedCRSStep_presample_at (F : PrimeOrderGroupFamily) (desc : F.Desc)
     {m : ℕ} (crs : CRSTriple) (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc)))
@@ -251,45 +183,17 @@ private theorem runWith_jucFixedCRSStep_presample_at (F : PrimeOrderGroupFamily)
           (jucFixedCRSStepWithPMFs F desc crs C (Function.update dR j₀ (PMF.pure r)))
           prog (JucCRSState.empty m)).map Prod.fst := by
   refine runWith_presample (fun d => jucFixedCRSStepWithPMFs F desc crs C (Function.update dR j₀ d))
-    d₀ (jucFixedRead F desc j₀) (JucCRSState.empty m) rfl ?_ prog
+    d₀ (fun s => jucFixedSlotRead F desc (s j₀)) (JucCRSState.empty m) rfl ?_ prog
   intro q st
   rcases q with ⟨i, req⟩ | ⟨_ | ⟨⟨j, nq⟩ | ⟨⟨i, ⟨⟩⟩ | ⟨⟩⟩⟩⟩
-  · by_cases hj : req.ssid = j₀
-    · subst hj
-      dsimp only [jucFixedCRSStepWithPMFs]
-      simp only [Function.update_self]
-      exact presample_fixedSlot_lift F desc req.ssid d₀ st
-        (fun d => fixedCRSStepWithPMF F desc crs C d (.inl (i, req.input)))
-        (fixedCRSStepWithPMF_presample_step F desc crs C d₀ (.inl (i, req.input))
-          (st req.ssid).toPair)
-    · dsimp only [jucFixedCRSStepWithPMFs]
-      rw [Function.update_of_ne hj]
-      refine presample_indep_step _ (fun _ _ hm => ?_) fun r => ?_
-      · rw [PMF.mem_support_map_iff] at hm
-        rcases hm with ⟨p, _, heq⟩
-        cases heq
-        simp only [jucFixedRead, Function.update_of_ne (Ne.symm hj)]
-      · dsimp only
-        rw [Function.update_of_ne hj]
+  · exact jucFixedCRSStep_presample_slot F desc crs C dR j₀ d₀ req.ssid (.inl (i, req.input)) st
   · exact presample_pure_step rfl fun _ => by simp only [jucFixedCRSStepWithPMFs, PMF.pure_map]
-  · by_cases hj : j = j₀
-    · subst hj
-      dsimp only [jucFixedCRSStepWithPMFs]
-      simp only [Function.update_self]
-      exact presample_fixedSlot_lift F desc j d₀ st
-        (fun d => fixedCRSStepWithPMF F desc crs C d (.inr (.inr (.inl nq))))
-        (fixedCRSStepWithPMF_presample_step F desc crs C d₀ (.inr (.inr (.inl nq))) (st j).toPair)
-    · dsimp only [jucFixedCRSStepWithPMFs]
-      rw [Function.update_of_ne hj]
-      refine presample_indep_step _ (fun _ _ hm => ?_) fun r => ?_
-      · rw [PMF.mem_support_map_iff] at hm
-        rcases hm with ⟨p, _, heq⟩
-        cases heq
-        simp only [jucFixedRead, Function.update_of_ne (Ne.symm hj)]
-      · dsimp only
-        rw [Function.update_of_ne hj]
+  · exact jucFixedCRSStep_presample_slot F desc crs C dR j₀ d₀ j (.inr (.inr (.inl nq))) st
   · dsimp only [jucFixedCRSStepWithPMFs]
-    by_cases hi : i ∈ C <;> simp only [hi, ↓reduceIte] <;>
+    by_cases hi : i ∈ C
+    · simp only [hi, ↓reduceIte]
+      exact presample_pure_step rfl fun _ => by simp only [PMF.pure_map]
+    · simp only [hi, ↓reduceIte]
       exact presample_pure_step rfl fun _ => by simp only [PMF.pure_map]
   · exact presample_pure_step rfl fun _ => by simp only [jucFixedCRSStepWithPMFs, PMF.pure_map]
 
@@ -313,31 +217,31 @@ theorem advantage_jucFixedCRS_sampleExp_uniform_le (F : PrimeOrderGroupFamily)
     funext fun q => funext fun st =>
       closeEval_jucFixedCRSMachine_eq_stepWithPMFs F desc crs κ C q st
   rw [hfun]
-  exact advantage_mix_sampleExp_uniform_le F desc κ (jucFixedCRSStepWithPMFs F desc crs C) prog
+  exact advantage_sampleExp_uniform_coord_le F desc κ (jucFixedCRSStepWithPMFs F desc crs C) prog
     (JucCRSState.empty m) fun dR j₀ d₀ =>
       runWith_jucFixedCRSStep_presample_at F desc crs C dR j₀ d₀ prog
 
 /-! ### Honest-committer ideal step kernel and `m`-step pre-sampling -/
 
 /-- Initial simulator state of `jucCRSSim` when `0 ∉ C` for shared trapdoor exponents `(x, s)`. -/
-@[expose] def simInitHonest (F : PrimeOrderGroupFamily) (desc : F.Desc) (m : ℕ)
+@[expose] def jucSimInitHonest (F : PrimeOrderGroupFamily) (desc : F.Desc) (m : ℕ)
     (x s : ZMod (F.order desc)) : JucCRSSimState m :=
   let crs := crsOfExponents F desc x s (x * s)
   { x := x.val, s := s.val, wh := crs.h, wu := crs.u, wv := crs.v, wDelta := [] }
 
 /-- Initial joint-state distribution of the ideal execution when `0 ∉ C`. -/
-theorem execIdeal_init_honest (F : PrimeOrderGroupFamily) (d : ℕ → F.Desc) (m κ : ℕ)
+theorem execIdeal_juc_init_honest (F : PrimeOrderGroupFamily) (d : ℕ → F.Desc) (m κ : ℕ)
     {C : Finset (Fin 2)} (h0 : (0 : Fin 2) ∉ C) :
     (execMachine (fcom.multiSession (Fin m)).toProtocol (jucCRSSim F d m) κ C).init.eval =
       (F.sampleExp κ (d κ)).eval.bind fun x =>
         (F.sampleExp κ (d κ)).eval.bind fun s =>
-          PMF.pure (simInitHonest F (d κ) m (x : ZMod (F.order (d κ)))
+          PMF.pure (jucSimInitHonest F (d κ) m (x : ZMod (F.order (d κ)))
             (s : ZMod (F.order (d κ))),
             ({ secParam := κ, corrupted := C, sessions := fun _ => none } :
               MultiSessionState 2 (Fin m) CommitmentState)) := by
   dsimp only [execMachine, liftAdversary, Machine.liftRight, Machine.comp, corruptRouter,
     IdealFunctionality.toProtocol, IdealFunctionality.multiSession, jucCRSSim, jucCRSSimWith]
-  simp only [h0, ↓reduceIte, simInitHonest, crsOfExponents, F.smul_encode, ZMod.val_natCast,
+  simp only [h0, ↓reduceIte, jucSimInitHonest, crsOfExponents, F.smul_encode, ZMod.val_natCast,
     ZMod.natCast_mod, Nat.cast_mul, pmf_norm]
   rfl
 
@@ -828,13 +732,17 @@ private theorem jucIdealSimStep_presample_slot (F : PrimeOrderGroupFamily) (desc
       exact jucIdealSimStep_presample_deliverOpen F desc C dR j d₀ o stRaw fSt
   · dsimp only [step, jucIdealSimStepWithPMFs]
     rw [Function.update_of_ne hj]
-    refine presample_indep_step _ (fun _ _ hm => ?_) fun r => ?_
-    · rw [PMF.mem_support_map_iff] at hm
-      rcases hm with ⟨⟨_, u⟩, _, heq⟩
-      cases heq
-      exact jucIdealSimRead_upd_preserves F desc j j₀ stRaw fSt u fun h => (hj h).elim
-    · dsimp only
-      rw [Function.update_of_ne hj]
+    refine presample_map_indep (jucIdealSimRead F desc j₀) _
+      (fun p => (.inr (.inl p.1) : JucCRSExecSpec m (.inr (.inr (.inl ⟨j, nq⟩)))))
+      (fun p (q : JucCRSSimState m × MultiSessionState 2 (Fin m) CommitmentState) =>
+        let st := sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) q.1
+        let p' := applySlotUpd j st q.2 p.2
+        (sanitizeJucCRSSimState (elemLenBound F desc) (F.order desc) p'.1, p'.2))
+      (fun p => jucIdealSimRead_upd_preserves F desc j j₀ stRaw fSt p.2 fun h => (hj h).elim)
+      fun r => by
+        dsimp only [step, jucIdealSimStepWithPMFs]
+        rw [Function.update_of_ne hj]
+        rfl
 
 private theorem runWith_jucIdealSimStep_presample_at (F : PrimeOrderGroupFamily) (desc : F.Desc)
     {m : ℕ} (C : Finset (Fin 2)) (dR : Fin m → PMF (ZMod (F.order desc))) (j₀ : Fin m)
@@ -855,13 +763,20 @@ private theorem runWith_jucIdealSimStep_presample_at (F : PrimeOrderGroupFamily)
   intro q ⟨stRaw, fSt⟩
   rcases q with ⟨i, req⟩ | ⟨_ | ⟨⟨j, nq⟩ | ⟨⟨i, ⟨⟩⟩ | ⟨⟩⟩⟩⟩
   · dsimp only [jucIdealSimStepWithPMFs]
-    by_cases hi : i ∈ C <;> simp only [hi, ↓reduceIte] <;>
+    by_cases hi : i ∈ C
+    · simp only [hi, ↓reduceIte]
+      exact presample_pure_step rfl fun _ => by simp only [PMF.pure_map]
+    · simp only [hi, ↓reduceIte]
       exact presample_pure_step rfl fun _ => by simp only [PMF.pure_map]
   · exact presample_pure_step (by simp only [jucIdealSimRead, sanitizeJucCRSSimState_idem])
       fun _ => by simp only [jucIdealSimStepWithPMFs, PMF.pure_map]
   · exact jucIdealSimStep_presample_slot F desc C dR j₀ d₀ j nq stRaw fSt
   · dsimp only [jucIdealSimStepWithPMFs]
-    by_cases hi : i ∈ C <;> simp only [hi, ↓reduceIte] <;>
+    by_cases hi : i ∈ C
+    · simp only [hi, ↓reduceIte]
+      exact presample_pure_step (by simp only [jucIdealSimRead, sanitizeJucCRSSimState_idem])
+        fun _ => by simp only [PMF.pure_map]
+    · simp only [hi, ↓reduceIte]
       exact presample_pure_step (by simp only [jucIdealSimRead, sanitizeJucCRSSimState_idem])
         fun _ => by simp only [PMF.pure_map]
   · exact presample_pure_step (by simp only [jucIdealSimRead, sanitizeJucCRSSimState_idem])
@@ -875,12 +790,12 @@ theorem advantage_jucIdealSim_uniform_sampleExp_le (F : PrimeOrderGroupFamily)
     Game.advantage
       ((ProbOracleComp.runWith (jucIdealSimStepWithPMFs F (d κ) C
         (fun _ => PMF.uniformOfFintype (ZMod (F.order (d κ))))) prog
-        (simInitHonest F (d κ) m x s,
+        (jucSimInitHonest F (d κ) m x s,
           { secParam := κ, corrupted := C, sessions := fun _ => none })).map Prod.fst)
       ((ProbOracleComp.runWith (fun q st => Machine.closeEval
         (((execMachine (fcom.multiSession (Fin m)).toProtocol (jucCRSSim F d m) κ C).handle
           q).run st)) prog
-        (simInitHonest F (d κ) m x s,
+        (jucSimInitHonest F (d κ) m x s,
           { secParam := κ, corrupted := C, sessions := fun _ => none })).map Prod.fst) ≤
       (m : ℝ≥0) / (2 : ℝ≥0) ^ κ := by
   have hfun : (fun q st => Machine.closeEval
@@ -890,8 +805,8 @@ theorem advantage_jucIdealSim_uniform_sampleExp_le (F : PrimeOrderGroupFamily)
         (fun _ => (F.sampleExp κ (d κ)).eval.map (Nat.cast : ℕ → ZMod (F.order (d κ)))) :=
     funext fun q => funext fun st => closeEval_execIdeal_eq_jucIdealSimStepWithPMFs F d m κ h0 q st
   rw [hfun]
-  exact advantage_mix_sampleExp_uniform_le F (d κ) κ (jucIdealSimStepWithPMFs F (d κ) C) prog
-    (simInitHonest F (d κ) m x s,
+  exact advantage_sampleExp_uniform_coord_le F (d κ) κ (jucIdealSimStepWithPMFs F (d κ) C) prog
+    (jucSimInitHonest F (d κ) m x s,
       { secParam := κ, corrupted := C, sessions := fun _ => none })
     fun dR j₀ d₀ => runWith_jucIdealSimStep_presample_at F (d κ) C dR j₀ d₀ _ _ rfl prog
 
