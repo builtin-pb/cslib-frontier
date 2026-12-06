@@ -26,9 +26,9 @@ unrestricted product-depth-one (`ΣΠΣ`) formulas and simple circuits via Forbe
 set-multilinearization (`SPFormula.smPart`, [Forbes2024]):
 
 * `SPFormula.IsSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm` and
-  `SPFormula.IsSemSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm`: for `1 ≤ d`,
-  `4 * Nat.sqrt d ≤ k`, and `2 ^ k ≤ n`, every set-multilinear formula of product-depth at most `2`
-  computing `IMM_{n,d}` has at least `2 ^ (k (√d / 24 - 1 / 2))` nodes.
+  `SPFormula.IsSemSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm`: for `4 * Nat.sqrt d ≤ k`
+  and `2 ^ k ≤ n`, every set-multilinear formula of product-depth at most `2` computing `IMM_{n,d}`
+  has at least `2 ^ (k (√d / 24 - 1 / 2))` nodes.
 * `SPFormula.two_rpow_sqrt_le_of_imm` and `SPCircuit.two_rpow_sqrt_le_of_imm`: for every general
   formula or simple circuit of product-depth at most `1` (`ΣΠΣ`) over any field `K` computing
   `IMM_{n,d}`, `2 ^ (k (√d / 24 - 1 / 2)) ≤ smCost d * F.nodeCount` and
@@ -92,10 +92,6 @@ theorem sqrtStepWord_eq_or (k : ℕ) (i : Fin d) :
 /-- `sqrtStepWord k d` is `k`-unbiased. -/
 theorem isUnbiased_sqrtStepWord (k d : ℕ) : IsUnbiased (sqrtStepWord k d) k :=
   isUnbiased_greedyWord (Int.natCast_nonneg _) (Int.ofNat_le.mpr (Nat.sub_le _ _))
-
-/-- The total sum of `sqrtStepWord k d` has absolute value at most `k`. -/
-theorem natAbs_sum_sqrtStepWord_le (k d : ℕ) : (∑ i, sqrtStepWord k d i).natAbs ≤ k := by
-  simpa using isUnbiased_sqrtStepWord k d d le_rfl
 
 /-- Elementary step-word imbalance: if every letter of `w` lies in `{k - r, -k}` with
 `2 * t * r ≤ k` and `T.card ≤ t`, then `|∑ i ∈ T, w i| ≥ T.card * r / 2`. -/
@@ -265,15 +261,18 @@ private theorem relRank_depthTwo_mul_step {k m : ℕ}
       linarith
 
 /-- **Relative-rank upper bound for product-depth-two set-multilinear formulas**
-([LimayeSrinivasanTavenas2021], via `sqrtStepWord`): for `1 ≤ d` and `4 * Nat.sqrt d ≤ k`, every
+([LimayeSrinivasanTavenas2021], via `sqrtStepWord`): for `4 * Nat.sqrt d ≤ k`, every
 syntactically set-multilinear formula on all `d` blocks of product-depth at most `2` has relative
 rank at most `F.nodeCount * 2 ^ (-(k * √d / 24))`. -/
-theorem IsSetMultilinear.relRank_polynomial_le_depthTwo {k : ℕ} (hd : 1 ≤ d)
+theorem IsSetMultilinear.relRank_polynomial_le_depthTwo {k : ℕ}
     (hk : 4 * Nat.sqrt d ≤ k)
     (hblk : ∀ i, Fintype.card {x : Fin n // blk x = i} = 2 ^ (sqrtStepWord k d i).natAbs)
     {F : SPFormula K n} (hF : F.IsSetMultilinear blk Finset.univ) (hFΔ : F.productDepth ≤ 2) :
     relRank blk (wordPos (sqrtStepWord k d)) (wordNeg (sqrtStepWord k d)) F.polynomial ≤
       F.nodeCount * 2 ^ (-((k : ℝ) * √(d : ℝ) / 24)) := by
+  rcases Nat.eq_zero_or_pos d with rfl | hd
+  · simpa using (relRank_le_one blk _ _ F.polynomial).trans
+      (Nat.one_le_cast.2 (Formula.nodeCount_pos F))
   obtain ⟨hrk, h2tr, hw_abs, hc1, hc2⟩ := sqrtStepWord_param_bounds hd hk
   set w := sqrtStepWord k d
   set c₀ : ℝ := (k : ℝ) * √(d : ℝ) / 24
@@ -307,17 +306,16 @@ section Lower
 variable {n N : ℕ} [Field K] [NeZero n]
 
 /-- **Sharp `√d` lower bound for syntactically set-multilinear formulas over any field**
-([LimayeSrinivasanTavenas2021], explicit step-word form): for `1 ≤ d`, `4 * Nat.sqrt d ≤ k`, and
+([LimayeSrinivasanTavenas2021], explicit step-word form): for `4 * Nat.sqrt d ≤ k` and
 `2 ^ k ≤ n`, every syntactically set-multilinear formula of product-depth at most `2` computing
 `IMM_{n,d}` under renaming `e` has at least `2 ^ (k * (√d / 24 - 1 / 2))` nodes. -/
 theorem IsSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm (e : Fin N → Fin d × Fin n × Fin n)
-    {k : ℕ} (hd : 1 ≤ d) (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
+    {k : ℕ} (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
     (hF : F.IsSetMultilinear (fun v => (e v).1) Finset.univ) (hFΔ : F.productDepth ≤ 2)
     (hFP : rename e F.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * (√(d : ℝ) / 24 - 1 / 2)) ≤ F.nodeCount := by
-  have h := hF.two_rpow_sub_le_nodeCount_of_imm (isUnbiased_sqrtStepWord k d)
-    (natAbs_sum_sqrtStepWord_le k d) hn e hFP fun hblk hG hGΔ =>
-      hG.relRank_polynomial_le_depthTwo hd hk hblk (hGΔ.trans_le hFΔ)
+  have h := hF.two_rpow_sub_le_nodeCount_of_imm (isUnbiased_sqrtStepWord k d) hn e hFP
+    fun hblk hG hGΔ => hG.relRank_polynomial_le_depthTwo hk hblk (hGΔ.trans_le hFΔ)
   convert h using 2
   ring
 
@@ -325,22 +323,22 @@ theorem IsSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm (e : Fin N → Fin d 
 ([LimayeSrinivasanTavenas2021]): removes the syntactic hypothesis via
 `IsSemSetMultilinear.exists_isSetMultilinear`. -/
 theorem IsSemSetMultilinear.two_rpow_sqrt_le_nodeCount_of_imm (e : Fin N → Fin d × Fin n × Fin n)
-    {k : ℕ} (hd : 1 ≤ d) (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
+    {k : ℕ} (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
     (hF : F.IsSemSetMultilinear (fun v => (e v).1)) (hFΔ : F.productDepth ≤ 2)
     (hFP : rename e F.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * (√(d : ℝ) / 24 - 1 / 2)) ≤ F.nodeCount := by
   obtain ⟨G, hGsm, hGp, hGn, hGd⟩ :=
     hF.exists_isSetMultilinear (hF.isSetMultilinear_univ_of_rename_eq_imm hFP)
-  exact (hGsm.two_rpow_sqrt_le_nodeCount_of_imm e hd hk hn (hGd.trans hFΔ) (hGp.symm ▸ hFP)).trans
+  exact (hGsm.two_rpow_sqrt_le_nodeCount_of_imm e hk hn (hGd.trans hFΔ) (hGp.symm ▸ hFP)).trans
     (Nat.cast_le.2 hGn)
 
 /-- **Sharp `√d` lower bound for general product-depth-one (`ΣΠΣ`) formulas over any field**
 ([LimayeSrinivasanTavenas2021], via Forbes's characteristic-free set-multilinearization `smPart`,
-[Forbes2024]): for `1 ≤ d`, `4 * Nat.sqrt d ≤ k`, and `2 ^ k ≤ n`, every formula `F` over `K` of
+[Forbes2024]): for `4 * Nat.sqrt d ≤ k` and `2 ^ k ≤ n`, every formula `F` over `K` of
 product-depth at most `1` computing `IMM_{n,d}` under renaming `e` satisfies
 `2 ^ (k * (√d / 24 - 1 / 2)) ≤ smCost d * F.nodeCount`. -/
 theorem two_rpow_sqrt_le_of_imm (e : Fin N → Fin d × Fin n × Fin n) {k : ℕ}
-    (hd : 1 ≤ d) (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
+    (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {F : SPFormula K N}
     (hFΔ : F.productDepth ≤ 1) (hFP : rename e F.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * (√(d : ℝ) / 24 - 1 / 2)) ≤ smCost d * F.nodeCount := by
   classical
@@ -351,7 +349,7 @@ theorem two_rpow_sqrt_le_of_imm (e : Fin N → Fin d × Fin n × Fin n) {k : ℕ
   have hGP : rename e G.polynomial = imm K n d := by
     rw [polynomial_smPart, rename_smProj (blk' := Prod.fst) e (fun _ => rfl), hFP, smProj_imm]
   have h := (isSetMultilinear_smPart (blk := blk) Finset.univ F).two_rpow_sqrt_le_nodeCount_of_imm
-    e hd hk hn hGΔ hGP
+    e hk hn hGΔ hGP
   refine h.trans ?_
   have hpow : smCost d ^ F.productDepth ≤ smCost d := by
     simpa only [pow_one] using Nat.pow_le_pow_right (one_le_smCost d) hFΔ
@@ -369,11 +367,11 @@ variable {n d N : ℕ} [Field K] [NeZero n]
 most `2` over any field** ([LimayeSrinivasanTavenas2021]):
 `2 ^ (k * (√d / 24 - 1 / 2)) ≤ (C.size + N + 1) ^ 5`. -/
 theorem IsSemSetMultilinear.two_rpow_sqrt_le_of_imm (e : Fin N → Fin d × Fin n × Fin n) {k : ℕ}
-    (hd : 1 ≤ d) (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {C : SPCircuit K N} (hC : C.IsSimple)
+    (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {C : SPCircuit K N} (hC : C.IsSimple)
     (hCsm : C.IsSemSetMultilinear (fun v => (e v).1)) (hCΔ : C.productDepth ≤ 2)
     (hCP : rename e C.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * (√(d : ℝ) / 24 - 1 / 2)) ≤ (C.size + N + 1 : ℕ) ^ 5 := by
-  refine (hCsm.toSPFormula.two_rpow_sqrt_le_nodeCount_of_imm e hd hk hn
+  refine (hCsm.toSPFormula.two_rpow_sqrt_le_nodeCount_of_imm e hk hn
     ((productDepth_toSPFormula_le C).trans hCΔ) (by rw [polynomial_toSPFormula, hCP])).trans ?_
   exact_mod_cast (nodeCount_toSPFormula_le hC).trans
     (Nat.pow_le_pow_right (Nat.succ_pos _) (by omega))
@@ -382,11 +380,11 @@ theorem IsSemSetMultilinear.two_rpow_sqrt_le_of_imm (e : Fin N → Fin d × Fin 
 ([LimayeSrinivasanTavenas2021], via Forbes's characteristic-free set-multilinearization,
 [Forbes2024]): `2 ^ (k * (√d / 24 - 1 / 2)) ≤ smCost d * (C.size + N + 1) ^ 3`. -/
 theorem two_rpow_sqrt_le_of_imm (e : Fin N → Fin d × Fin n × Fin n) {k : ℕ}
-    (hd : 1 ≤ d) (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {C : SPCircuit K N} (hC : C.IsSimple)
+    (hk : 4 * Nat.sqrt d ≤ k) (hn : 2 ^ k ≤ n) {C : SPCircuit K N} (hC : C.IsSimple)
     (hCΔ : C.productDepth ≤ 1) (hCP : rename e C.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * (√(d : ℝ) / 24 - 1 / 2)) ≤
       SPFormula.smCost d * (C.size + N + 1 : ℕ) ^ 3 := by
-  refine (SPFormula.two_rpow_sqrt_le_of_imm e hd hk hn
+  refine (SPFormula.two_rpow_sqrt_le_of_imm e hk hn
     ((productDepth_toSPFormula_le C).trans hCΔ) (by rw [polynomial_toSPFormula, hCP])).trans ?_
   exact_mod_cast Nat.mul_le_mul_left (SPFormula.smCost d)
     ((nodeCount_toSPFormula_le hC).trans (Nat.pow_le_pow_right (Nat.succ_pos _) (by omega)))

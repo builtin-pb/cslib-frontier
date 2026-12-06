@@ -214,12 +214,11 @@ private noncomputable def immSubst [Zero K] (w : Fin d → ℤ) (e : Fin N → F
 variable [Field K] [NeZero n]
 
 /-- Generic relative-rank lower-bound driver for `IMM_{n,d}`: given any `k`-unbiased word `w`
-whose total sum satisfies `|∑ i, w i| ≤ k` and a relative-rank upper bound `nodeCount * 2 ^ (-c)`
-on formulas of the same `productDepth` over a `w`-sized block partition, every syntactically
-set-multilinear formula computing `IMM_{n,d}` satisfies `2 ^ (c - k / 2) ≤ F.nodeCount`. -/
+and a relative-rank upper bound `nodeCount * 2 ^ (-c)` on formulas of the same `productDepth`
+over a `w`-sized block partition, every syntactically set-multilinear formula computing `IMM_{n,d}`
+satisfies `2 ^ (c - k / 2) ≤ F.nodeCount`. -/
 theorem IsSetMultilinear.two_rpow_sub_le_nodeCount_of_imm {k : ℕ} {w : Fin d → ℤ} {c : ℝ}
-    (hw : IsUnbiased w k) (hsum : (∑ i, w i).natAbs ≤ k) (hn : 2 ^ k ≤ n)
-    (e : Fin N → Fin d × Fin n × Fin n) {F : SPFormula K N}
+    (hw : IsUnbiased w k) (hn : 2 ^ k ≤ n) (e : Fin N → Fin d × Fin n × Fin n) {F : SPFormula K N}
     (hF : F.IsSetMultilinear (fun v => (e v).1) Finset.univ)
     (hFP : rename e F.polynomial = imm K n d)
     (hup : ∀ {M : ℕ} {blk : Fin M → Fin d} {G : SPFormula K M},
@@ -255,6 +254,7 @@ theorem IsSetMultilinear.two_rpow_sub_le_nodeCount_of_imm {k : ℕ} {w : Fin d �
     relRank_wordPoly (Nat.two_pow_pos _), nodeCount_subst] at hGup
   have hsum_le : (2 : ℝ) ^ (-(k : ℝ) / 2) ≤ 2 ^ (-((∑ i, w i).natAbs : ℝ) / 2) := by
     refine Real.rpow_le_rpow_of_exponent_le one_le_two ?_
+    have hsum : (∑ i, w i).natAbs ≤ k := by simpa using hw d le_rfl
     cast_linarith [hsum]
   have hsplit : (2 : ℝ) ^ (c - (k : ℝ) / 2) * 2 ^ (-c) = 2 ^ (-(k : ℝ) / 2) := by
     rw [← Real.rpow_add two_pos]
@@ -283,8 +283,8 @@ theorem IsSetMultilinear.two_rpow_le_nodeCount_of_imm (e : Fin N → Fin d × Fi
     (hF : F.IsSetMultilinear (fun v => (e v).1) Finset.univ) (hFΔ : F.productDepth ≤ Δ)
     (hFP : rename e F.polynomial = imm K n d) :
     (2 : ℝ) ^ ((k : ℝ) * ((d : ℝ) ^ (1 / (2 ^ Δ - 1 : ℝ)) / 20 - 1 / 2)) ≤ F.nodeCount := by
-  have h := hF.two_rpow_sub_le_nodeCount_of_imm (isUnbiased_sqrtTwoWord k d)
-    (natAbs_sum_sqrtTwoWord_le k d) hn e hFP fun hblk hG hGΔ =>
+  have h := hF.two_rpow_sub_le_nodeCount_of_imm (isUnbiased_sqrtTwoWord k d) hn e hFP
+    fun hblk hG hGΔ =>
       hG.relRank_polynomial_le_univ hblk hk (sqrtTwoWord_eq_or k) hΔ (hGΔ.trans_le hFΔ)
   convert h using 2
   ring
