@@ -4,9 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Samuel Schlesinger
 -/
 
-module
--- upstream: local-only (test driver)
-
 import CslibFrontier.Probability.AffineSolutionSampling
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.LinearAlgebra.Prod
@@ -56,6 +53,7 @@ example (y : ZMod 3) :
       rw [← PMF.uniformOfFintype_prod_map_snd (α := ZMod 3) (β := ZMod 3), PMF.map_comp]
       congr 1
       funext r
+      rcases r with ⟨r₁, r₂⟩
       simp [AffineSolutionSolver.sampleSolution, sectionSolver, projection]
 
 -- The same conclusion would be false for a deterministic zero shift.
