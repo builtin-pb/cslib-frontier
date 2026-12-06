@@ -16,7 +16,12 @@ An upstream `MultiTapeNTM.Adapter` specifies what a machine reads and how to car
 ordinary tape actions. `Turing.MultiTapeMachine.adapt` applies that adapter directly to a choice
 of transitions. It retains the control type and the oracle interface.
 
-## Main result
+## Main definitions
+
+* `Turing.MultiTapeMachine.Action.mapStep`: adapt an ordinary tape action inside a transition.
+* `Turing.MultiTapeMachine.adapt`: apply a tape adapter to an effectful transition table.
+
+## Main results
 
 * `Turing.MultiTapeMachine.toTM_adapt`: adaptation commutes with deterministic conversion.
 -/
@@ -25,9 +30,10 @@ of transitions. It retains the control type and the oracle interface.
 
 namespace Turing.MultiTapeMachine
 
-universe v
+universe u v w x
 
-variable {k k' : ℕ} {Symbol State Oracle : Type} {Choose : Type → Type v}
+variable {k k' : ℕ} {Symbol : Type u} {State : Type v} {Oracle : Type w}
+  {Choose : Type (max u v w) → Type x}
 
 /-- Adapt the ordinary tape operation of a step and retain oracle communication verbatim. -/
 def Action.mapStep (f : Turing.Action k Symbol State → Turing.Action k' Symbol State) :
@@ -37,7 +43,8 @@ def Action.mapStep (f : Turing.Action k Symbol State → Turing.Action k' Symbol
 
 /-- Adapt the tape inputs and ordinary actions of the transition table. Oracle answer reads, query
 writes, answer head moves, and query instructions pass through the adapter. -/
-def adapt [Functor Choose] (machine : MultiTapeMachine k Symbol State Oracle Choose)
+@[simps initial] def adapt [Functor Choose]
+    (machine : MultiTapeMachine k Symbol State Oracle Choose)
     (adapter : MultiTapeNTM.Adapter k k' Symbol State State) :
     MultiTapeMachine k' Symbol State Oracle Choose where
   initial := machine.initial
