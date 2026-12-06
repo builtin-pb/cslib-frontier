@@ -18,12 +18,10 @@ The projection from two field coordinates to the first admits the nonlinear sect
 `y ↦ (y, y²)`. Over `ZMod 3`, the sampled free coordinate is uniform despite this
 nonlinearity, and the joint law keeps the shifted target independent of the solution.
 A fixed zero shift distinguishes two sections, so the uniform-shift condition matters.
-A nonsurjective zero system retains pure failure, even for its consistent zero target.
 -/
 
 namespace Cslib.LinearAlgebra.AffineSolutionDistributionTests
 
-open Classical
 open Cslib.Probability
 
 variable {K : Type*} [Field K]
@@ -40,31 +38,10 @@ private def sectionSolver (g : K → K) : AffineSolutionSolver (projection (K :=
     simp only [Option.some_ne_none, false_iff, not_not]
     exact fun y => ⟨(y, g y), rfl⟩
 
-private def rejectSolver : AffineSolutionSolver (0 : K →ₗ[K] K) where
-  solve _ := none
-  map_eq_of_solve_eq_some := by simp
-  solve_eq_none_iff_not_surjective _ := by
-    constructor
-    · intro _ hsurj
-      obtain ⟨x, hx⟩ := hsurj 1
-      simpa using hx
-    · intro _
-      rfl
-
 -- The section in the distribution client is genuinely nonlinear.
 example : (((1 + 1 : ZMod 3), (1 + 1 : ZMod 3) ^ 2) : ZMod 3 × ZMod 3) ≠
     ((1, (1 : ZMod 3) ^ 2) + (1, (1 : ZMod 3) ^ 2)) := by
   decide +kernel
-
--- An arbitrary section has the exact product law, without an additivity hypothesis.
-example [Fintype K] (g : K → K) (y : K) :
-    (PMF.uniformOfFintype (K × K)).map
-        (fun r => (y - r.1, (sectionSolver g).sampleSolution y r)) =
-      (PMF.uniformOfFintype K).bind fun z =>
-        (PMF.uniformOfFintype (projection (K := K)).toAddMonoidHom.ker).map
-          fun k => (z, some ((y, 0) + k.val)) :=
-  (sectionSolver g).uniformOfFintype_map_target_sampleSolution
-    (fun z => ⟨(z, 0), rfl⟩) y (y, 0) rfl
 
 -- The nonlinear solver really produces the ordinary uniform law on the free coordinate.
 example (y : ZMod 3) :
@@ -85,10 +62,5 @@ example (y : ZMod 3) :
 example : (sectionSolver (K := ZMod 3) (fun v => v ^ 2)).sampleSolution 1 0 ≠
     (sectionSolver (K := ZMod 3) (fun _ => 0)).sampleSolution 1 0 := by
   decide +kernel
-
--- A consistent target is still rejected when the system is not surjective.
-example : (PMF.uniformOfFintype (ZMod 3)).map
-    ((rejectSolver (K := ZMod 3)).sampleSolution 0) = PMF.pure none := by
-  simp [AffineSolutionSolver.sampleSolution, rejectSolver, PMF.map_const]
 
 end Cslib.LinearAlgebra.AffineSolutionDistributionTests

@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Foundations.LinearAlgebra.AffineSolutionSampling
 public import CslibFrontier.Probability.Uniform.Fiber
+import Mathlib.Data.Fintype.OfMap
 import Mathlib.Tactic.Choose
 
 /-!
@@ -36,13 +37,13 @@ public section
 
 namespace Cslib.LinearAlgebra.AffineSolutionSolver
 
-open Classical
 open Cslib.Probability
 
 variable {F U V : Type*} [Field F]
   [AddCommGroup U] [Module F U] [AddCommGroup V] [Module F V]
   [Fintype U] [Fintype V] {A : U →ₗ[F] V}
 
+open Classical in
 /-- For a surjective system, a uniform shift yields a uniform affine solution independently
 of the shifted target passed to the solver. The right side uses any particular solution `x₀`
 and an independent uniform kernel element. -/
@@ -63,14 +64,18 @@ theorem uniformOfFintype_map_target_sampleSolution (solver : AffineSolutionSolve
   simpa only [PMF.map_comp, PMF.map_bind, Function.comp_def,
     sampleSolution, hs, Option.map_some] using hmap
 
+omit [Fintype V] in
 /-- Uniformly shifted sampling has the same distribution for every deterministic solver of
-the same linear map. This includes nonsurjective systems, where both laws are pure failure. -/
+the same linear map. The codomain need not be finite. This includes nonsurjective systems,
+where both laws are pure failure. -/
 theorem uniformOfFintype_map_sampleSolution_eq (solver₁ solver₂ : AffineSolutionSolver A)
     (y : V) :
     (PMF.uniformOfFintype U).map (solver₁.sampleSolution y) =
       (PMF.uniformOfFintype U).map (solver₂.sampleSolution y) := by
+  classical
   by_cases hA : Function.Surjective A
-  · obtain ⟨x₀, hx₀⟩ := hA y
+  · letI : Fintype V := Fintype.ofSurjective A hA
+    obtain ⟨x₀, hx₀⟩ := hA y
     have h := (solver₁.uniformOfFintype_map_target_sampleSolution hA y x₀ hx₀).trans
       (solver₂.uniformOfFintype_map_target_sampleSolution hA y x₀ hx₀).symm
     simpa only [PMF.map_comp, Function.comp_def] using congrArg (fun p => p.map Prod.snd) h
