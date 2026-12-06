@@ -20,7 +20,7 @@ Combining its compiler with fine Boolean mass production allows any
 `q < 2 ^ (num * L / (2 * den))`, where `num < den`. The cutoff is uniform in the
 table, state width, updates, address map, and ordinary circuit budgets.
 
-The inequality retains every finite overhead term. For fixed rational `theta < 1/2`,
+The inequality retains every finite overhead term. For fixed rational `0 < theta < 1/2`,
 take `num / den = 2 * theta` and `q = 2 ^ floor (theta * L) - 1`. If the state width
 and ordinary address and update costs are polynomial in `L`, the overhead is negligible
 compared with `2 ^ L / L`. The resulting leading bound per simulated step is

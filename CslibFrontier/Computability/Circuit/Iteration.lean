@@ -186,9 +186,11 @@ theorem orbitGrid {s : Set ((Fin n → U) → U)} {m : ℕ} (c₀ c₁ : Circuit
   have hfirst : Synthesis I s first (t * c₁.size) := orbit c₁ init hinit t
   have hrows : Synthesis I (s ∪ first) (⋃ j, rows j) ((t + 1) * (r * c₀.size)) := by
     simpa only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, Nat.nsmul_eq_mul] using
-      iUnion (I := I) rows (fun _ => r * c₀.size) fun j =>
-        orbit (I := I) c₀ (fun x => (c₁.eval I)^[j.val] (init x))
-          (fun bit => Or.inr (subset_stages _ (Nat.le_of_lt_succ j.isLt) ⟨bit, rfl⟩)) r
+      iUnion (I := I) (s := s ∪ first) rows (fun _ => r * c₀.size) fun j =>
+        orbit (I := I) (s := s ∪ first) c₀ (fun x => (c₁.eval I)^[j.val] (init x))
+          (fun bit => Or.inr (subset_stages
+            (fun k => Set.range fun b x => (c₁.eval I)^[k] (init x) b)
+            (Nat.le_of_lt_succ j.isLt) ⟨bit, rfl⟩)) r
   refine (hfirst.trans hrows).mono Set.Subset.rfl ?_ le_rfl
   intro f hf
   obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hf
