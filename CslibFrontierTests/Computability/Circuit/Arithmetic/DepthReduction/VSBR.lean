@@ -193,7 +193,7 @@ theorem homogCircuit_component_cubic_zmod2 :
         ((cubicInhomogCircuit (ZMod 2)).polynomial 0).homogeneousComponent 3 ∧
       H.deg (H.circuit.outputs 0) = 3 ∧
       H.circuit.size ≤ (3 + 1) ^ 2 * (4 + 1) :=
-  exists_homogCircuit_component (cubicInhomogCircuit (ZMod 2)) 3 3 le_rfl
+  exists_homogCircuit_component (cubicInhomogCircuit (ZMod 2)) 3
 
 /-- Non-vacuity of VSBR fan-in-two depth reduction over `ℕ` and `ZMod 2` on
 `cubicInhomogCircuit`. -/

@@ -12,6 +12,7 @@ public import CslibFrontier.Computability.Circuit.Arithmetic.SPCircuit
 public import CslibFrontier.Computability.Circuit.Arithmetic.VP
 public import CslibFrontier.Computability.Circuit.Depth
 import CslibFrontier.Computability.Circuit.CompositionDepth
+import CslibFrontier.Foundations.Data.List.Blocks
 import CslibFrontier.Foundations.Data.MvPolynomial.HomogeneousComponent
 import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Closure
 import Mathlib.Data.Nat.Log
@@ -29,9 +30,9 @@ Valiant–Skyum–Berkowitz–Rackoff (VSBR) depth-reduction theorem
 1. **Syntactically homogeneous circuits (`HomogCircuit`) and homogenization
    (`exists_homogCircuit_component`)**: whereas `Cslib.Circuits.Circuit.exists_homogeneousComponent`
    produces a plain circuit computing a homogeneous component, here every fan-in-two arithmetic
-   circuit `c` over `arithSignature K` of size `s` and degree bound `d` yields, for each `k ≤ d`, a
-   syntactically homogeneous circuit `H` recording per-wire degrees (`deg` and `LineDegOk`), of
-   size at most `(d + 1) ^ 2 * (s + 1)`, whose output wire has syntactic degree `k` and computes
+   circuit `c` over `arithSignature K` of size `s` yields, for each degree `k`, a syntactically
+   homogeneous circuit `H` recording per-wire degrees (`deg` and `LineDegOk`), of size at most
+   `(k + 1) ^ 2 * (s + 1)`, whose output wire has syntactic degree `k` and computes
    `(c.polynomial 0).homogeneousComponent k`.
 2. **VSBR heavy-child frontier and partial-polynomial identities**: for a `HomogCircuit` `H`,
    choosing at every multiplication gate the higher-degree child (`heavyChild`) and lower-degree
@@ -199,15 +200,6 @@ private theorem eq_sum_C_mul_X_of_isHomogeneous_one {K : Type u} [CommSemiring K
       subst h
       exact hd (by simp only [Finsupp.degree_single])
     · simp only [mul_zero]
-
-private theorem list_range_map_sum_eq_finset {M : Type*} [AddCommMonoid M]
-    (m : ℕ) (g : ℕ → M) :
-    ((List.range m).map g).sum = ∑ j ∈ Finset.range m, g j := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
-      List.sum_singleton, Finset.sum_range_succ, ih]
 
 private theorem sum_finset_eq_list_map_sum {α : Type*} {M : Type*} [AddCommMonoid M]
     (s : Finset α) (f : α → M) :
@@ -496,7 +488,7 @@ private theorem HomogProg.exists_convComp {K : Type u} [CommSemiring K] {n : ℕ
   obtain ⟨Q₂, hE₂, hsz₂, hsum⟩ := Q₁.exists_sumList_ne_nil k L hne hL
   have hsum_eq : L.sum = (p * q).homogeneousComponent k := by
     rw [homogeneousComponent_mul_range]
-    exact list_range_map_sum_eq_finset (k + 1) _
+    exact List.sum_map_range_eq_sum_range (k + 1) _
   rw [hsum_eq] at hsum
   exact ⟨Q₂, hE₁.trans hE₂, by omega, hsum⟩
 
@@ -609,17 +601,17 @@ private theorem HomogProg.exists_of_program {K : Type u} [CommSemiring K] {n g :
         exact hE _ _ (hcomp₀ (.gate j') r hr)
 
 /-- **Strassen syntactic homogenization** [Strassen1973b]: every fan-in-two arithmetic circuit `c`
-over `K` of size `s` yields, for any `k ≤ d`, a syntactically homogeneous circuit `H` of size at
-most `(d + 1) ^ 2 * (s + 1)` whose output has syntactic degree `k` and computes
+over `K` of size `s` yields, for any `k`, a syntactically homogeneous circuit `H` of size at most
+`(k + 1) ^ 2 * (s + 1)` whose output has syntactic degree `k` and computes
 `(c.polynomial 0).homogeneousComponent k`. -/
 theorem exists_homogCircuit_component {K : Type u} [CommSemiring K] {n : ℕ}
-    (c : Circuit (arithSignature K) n 1) (d k : ℕ) (hk : k ≤ d) :
+    (c : Circuit (arithSignature K) n 1) (k : ℕ) :
     ∃ H : HomogCircuit K n,
       H.circuit.polynomial 0 = (c.polynomial 0).homogeneousComponent k ∧
       H.deg (H.circuit.outputs 0) = k ∧
-      H.circuit.size ≤ (d + 1) ^ 2 * (c.size + 1) := by
-  obtain ⟨P, hsz, hcomp⟩ := HomogProg.exists_of_program c.program d
-  obtain ⟨w, hw, hdeg⟩ := hcomp (c.outputs 0) k hk
+      H.circuit.size ≤ (k + 1) ^ 2 * (c.size + 1) := by
+  obtain ⟨P, hsz, hcomp⟩ := HomogProg.exists_of_program c.program k
+  obtain ⟨w, hw, hdeg⟩ := hcomp (c.outputs 0) k le_rfl
   exact ⟨P.toHomogCircuit w, hw, hdeg, hsz⟩
 
 /-! ### 3. VSBR heavy-child frontier and partial-polynomial identities -/
@@ -1803,7 +1795,9 @@ private theorem vsbr_homog_components {σ : Signature.{u}} {K : Type u} [CommSem
       ∃ (g : ℕ) (p : Program σ n g), g ≤ Gcomp ∧
         HasDepthPoly B.I B.cost p ((c.polynomial 0).homogeneousComponent k) Dcomp := by
     intro k hk
-    obtain ⟨H, hH_poly, hH_deg, hH_sz⟩ := exists_homogCircuit_component c d k hk
+    obtain ⟨H, hH_poly, hH_deg, hH_sz_k⟩ := exists_homogCircuit_component c k
+    have hH_sz : H.circuit.size ≤ S :=
+      hH_sz_k.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by omega) 2))
     obtain ⟨g, p, hsz, hW, -⟩ := vsbr_homog B H R
     have hWout := hW (H.circuit.outputs 0) (by rw [hH_deg]; exact hk.trans hd_le_pow)
     rw [H.wirePoly_output, hH_poly] at hWout
@@ -1857,7 +1851,7 @@ theorem exists_lowDepth_circuit_of_totalDegree_le {K : Type u} [CommSemiring K] 
     exact hAll k (by omega)
   have hLsum : L.sum = c.polynomial 0 := by
     rw [← sum_homogeneousComponent_of_totalDegree_le hd]
-    exact list_range_map_sum_eq_finset (d + 1) _
+    exact List.sum_map_range_eq_sum_range (d + 1) _
   rw [hLsum] at hsum
   obtain ⟨wOut, hwOut, hdOut⟩ := hsum
   have hLlen : L.length = d + 1 := by simp only [L, List.length_map, List.length_range]
