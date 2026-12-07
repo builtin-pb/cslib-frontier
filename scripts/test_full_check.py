@@ -49,6 +49,7 @@ SOURCE_CHECK_NAMES = frozenset({
     "Projection chain ratchet (changed modules)",
     "Projection chain report",
     "Dead code (changed files)",
+    "Hardness assumptions locator ratchet",
     "Documentation pins",
     "Playground Lean declaration links",
 })
@@ -58,6 +59,8 @@ PR_NOTICE_NAMES = frozenset({
     "Tactic adoption and hygiene notice (advisory)",
     "High-fan-in module impact (advisory)",
     "PR description names (advisory)",
+    "Quality pass notice (advisory)",
+    "Unused pure-lemma imports (advisory)",
 })
 # The only `run` lines of a mirrored step that the local run does not repeat: they compute CI's
 # base commit, which `full_check.py` passes as `BASE` instead.
@@ -743,7 +746,7 @@ class SplitLakeRestoreTests(unittest.TestCase):
                 self.assertNotIn("actions/cache/save", text)
 
 
-TIDY = "          python3 -B scripts/check_tidy_surface.py\n"
+TIDY = "          python3 -B scripts/check_tidy_surface.py --no-build-check\n"
 REGISTRY = ('      - name: "Result registry references"\n'
             "        run: python3 -B scripts/results_registry.py --compiled\n")
 
