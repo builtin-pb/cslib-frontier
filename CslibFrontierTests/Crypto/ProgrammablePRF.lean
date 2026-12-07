@@ -1,0 +1,97 @@
+/-
+Copyright (c) 2026 Bo Peng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Bo Peng
+-/
+
+module
+-- upstream: local-only (test)
+
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic
+import CslibFrontier.Computability.Probabilistic.Sampling
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
+import CslibFrontier.Probability.BitString.List
+import CslibFrontier.Tactic.PPT
+
+set_option linter.privateModule false
+
+/-!
+# Checked tests for programmable PRF definitions
+
+Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` as a client: a scheme that
+meets the efficiency, correctness and privacy notions together, so none of them is vacuous.
+
+The one-bit scheme `pointBit` has the one-point domain `{[]}`. Its master key is a uniform one-bit
+word and is also its output; programming returns the target value as the programmed key. It is
+strict PPT, perfectly correct, and has `0`-XOR functional programming privacy: the programmed
+key `Eval(msk, []) ⊕ Δ` is uniform.
+-/
+
+namespace CslibFrontierTests.Crypto.ProgrammablePRF
+
+open Cslib Cslib.Crypto Cslib.Crypto.ProgrammablePRF Probability Turing.MultiTapeTM
+open scoped NNReal
+
+/-- One-bit programmable PRF on the one-point domain `{[]}`: the master key is a uniform one-bit
+word that evaluation returns; programming returns the target value, which programmed evaluation
+returns. -/
+private noncomputable def pointBit : ProgrammablePRF (List Bool) (List Bool) where
+  valid _ x := x.isEmpty
+  outLen _ := 1
+  gen _ := BitString.sampleList 1
+  eval _ msk _ := msk
+  prog _ _ _ v := pure v
+  peval _ sk _ := sk
+
+private theorem pointBit_isPPT : pointBit.IsPPT encBits encBits where
+  valid := by
+    change ComputableInPolyTime (fun input : ℕ × List Bool => input.2.isEmpty) _ _
+    fun_prop
+  gen := by
+    change IsPPTOn encUnary encBits (fun _ => BitString.sampleList 1)
+    ppt
+  eval := by
+    change ComputableInPolyTime (fun p : ℕ × List Bool × List Bool => p.2.1) _ _
+    fun_prop
+  prog := by
+    change IsPPTOn _ _ (fun p : ℕ × List Bool × List Bool × List Bool => pure p.2.2.2)
+    ppt
+  peval := by
+    change ComputableInPolyTime (fun p : ℕ × List Bool × List Bool => p.2.1) _ _
+    fun_prop
+
+private theorem pointBit_programmingCorrect : pointBit.ProgrammingCorrect := by
+  refine ⟨0, negligible_zero, fun n x v hx _ => ?_⟩
+  have hx' : x = [] := by simpa [pointBit] using hx
+  subst hx'
+  have h : ProbComp.eval (pointBit.correctnessGame n [] v) = PMF.pure true := by
+    simp only [correctnessGame, pointBit, List.isEmpty_iff, pure_bind, ProbComp.eval_bind,
+      ProbComp.eval_pure]
+    simp
+  simp [Game.failProbability, h]
+
+/-- `pointBit` has `0`-XOR functional programming privacy, with the uniform one-bit word as
+simulator. -/
+private theorem pointBit_xorPrivate : pointBit.XorFunctionalProgPrivate encBits 0 := by
+  refine ⟨fun _ => BitString.sampleList 1, by ppt, fun {σ} encσ adversary _ =>
+    ⟨0, negligible_zero, fun n => le_of_eq ?_⟩⟩
+  have h : ProbComp.eval (pointBit.progPrivRealGame (xorFamily pointBit.outLen) adversary n) =
+      ProbComp.eval (pointBit.progPrivIdealGame (fun _ => BitString.sampleList 1) adversary n) := by
+    simp only [progPrivRealGame, progPrivIdealGame, xorFamily, ProbComp.eval_bind]
+    refine congrArg _ (funext fun ⟨⟨x, i⟩, state⟩ => ?_)
+    by_cases hx : pointBit.valid n x = true
+    · simp only [hx, ↓reduceIte]
+      simp only [pointBit, pure_bind, ProbComp.eval_bind, BitString.eval_sampleList]
+      conv_rhs => rw [← BitString.uniformList_map_listXor 1 i]
+      rw [PMF.bind_map]
+      rfl
+    · simp only [hx, Bool.false_eq_true, ↓reduceIte]
+  rw [h, Game.advantage_self]
+  simp
+
+/-- The XOR family is `0`-random-to-random for every output length. -/
+example (outLen : ℕ → ℕ) : (xorFamily outLen).RandomToRandom encBits outLen 0 :=
+  xorFamily_randomToRandom outLen
+
+end CslibFrontierTests.Crypto.ProgrammablePRF
