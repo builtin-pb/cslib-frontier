@@ -51,6 +51,18 @@ distinguisher. Every definition here states this form directly as
 bound for sufficiently large `n`, because an advantage is at most one and `ν` may be changed at
 finitely many parameters. The case `δ = 0` is the library's `Game.Indistinguishable`.
 
+## Key size
+
+Like Section 4.1, these definitions bound neither the size of keys nor running times beyond strict
+PPT, so on a domain of polynomial size they are met by the *truth-table scheme*: the master key is
+a uniform table of `outLen n`-bit values, one per valid point, `eval` and `peval` read the table,
+and `prog` replaces entry `x` by `v`. It is strict PPT and perfectly correct, and the simulator
+that outputs a fresh uniform table makes it XOR-private with error `0` and generally private with
+total error `δ′` against a δ′-random-to-random family. What makes a construction such as Figure 2
+interesting is the size of its keys, which `Cslib.Crypto.ProgrammablePRF.KeySizeBounded`
+(in `CslibFrontier.Crypto.Computational.ProgrammablePRF.KeySize`) bounds; results about such
+constructions should state a key-size bound together with privacy.
+
 ## Deviations from the paper
 
 * **Uniform adversaries.** The paper's distinguishers are non-uniform PPT; here they are uniform
@@ -289,14 +301,19 @@ def FunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
 
 /-- **δ-XOR functional programming privacy** ([GhoshalZhouShiPeng2025], Definition 4.2): functional
 programming privacy with respect to the XOR family `xorFamily P.outLen`, which is
-`0`-random-to-random (`xorFamily_randomToRandom`), so the total error is `δ`. -/
+`0`-random-to-random (`xorFamily_randomToRandom`), so the total error is `δ`. On a domain of
+polynomial size the truth-table scheme of the module docstring satisfies this with `δ = 0`, so a
+result about a construction is informative together with a key-size bound (`KeySizeBounded`). -/
 def XorFunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
     (P : ProgrammablePRF MasterKey ProgKey) (δ : ℕ → ℝ≥0) : Prop :=
   P.FunctionalProgPrivate encProgKey encBits (xorFamily P.outLen) δ
 
 /-- **δ-general functional programming privacy** ([GhoshalZhouShiPeng2025], Definition 4.2): for
 every `δ′` and every δ′-random-to-random family of PPT functions on `outLen n`-bit words,
-functional programming privacy with total error `δ + δ′`. -/
+functional programming privacy with total error `δ + δ′`. As in Definition 4.2, the simulator may
+depend on the family. On a domain of polynomial size the truth-table scheme of the module
+docstring satisfies this with `δ = 0`, so a result about a construction is informative together
+with a key-size bound (`KeySizeBounded`). -/
 def GeneralFunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
     (P : ProgrammablePRF MasterKey ProgKey) (δ : ℕ → ℝ≥0) : Prop :=
   ∀ {Index : Type} (encIndex : Index ↪ List Bool) (F : FunctionFamily Index) (δ' : ℕ → ℝ≥0),

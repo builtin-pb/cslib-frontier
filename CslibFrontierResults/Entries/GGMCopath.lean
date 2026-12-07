@@ -17,8 +17,8 @@ register_result "ggm-punctured-copath" where
   topic := "cryptography"
   sources := [
     { paper := GhoshalZhouShiPeng2025, theorem := "Claim B.2",
-      locator := "ePrint 2025/300, PDF of 20 February 2025 (46 pp.), Appendix B.1, proof of \
-        Theorem 5.2 (Corollary 5.2 in Section 5.1), printed p. 29 (PDF p. 32)" }
+      locator := "ePrint 2025/300, PDF of 20 February 2025 (46 pp.), Appendix B.1, in the \
+        proof of Corollary 5.2 (stated in Section 5.1), printed p. 29 (PDF p. 32)" }
   ]
   theorems := [Cslib.Crypto.PseudorandomGenerator.ggmCopathSecure]
   scope := "Word-level GGM tree of a deterministic polynomial-time pseudorandom generator whose \

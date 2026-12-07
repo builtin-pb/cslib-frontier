@@ -7,7 +7,7 @@ Authors: Bo Peng
 module
 -- upstream: local-only (test)
 
-import CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.KeySize
 import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
@@ -19,13 +19,15 @@ set_option linter.privateModule false
 /-!
 # Checked tests for programmable PRF definitions
 
-Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` as a client: a scheme that
-meets the efficiency, correctness and privacy notions together, so none of them is vacuous.
+Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` and `KeySize` as a client: a
+scheme that meets the efficiency, correctness, privacy and key-size notions together, so none of
+them is vacuous.
 
 The one-bit scheme `pointBit` has the one-point domain `{[]}`. Its master key is a uniform one-bit
 word and is also its output; programming returns the target value as the programmed key. It is
 strict PPT, perfectly correct, and has `0`-XOR functional programming privacy: the programmed
-key `Eval(msk, []) ⊕ Δ` is uniform.
+key `Eval(msk, []) ⊕ Δ` is uniform. It is the truth-table scheme of the `Basic` module docstring
+on a one-point domain, and both of its keys have one bit.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRF
@@ -89,6 +91,17 @@ private theorem pointBit_xorPrivate : pointBit.XorFunctionalProgPrivate encBits 
     · simp only [hx, Bool.false_eq_true, ↓reduceIte]
   rw [h, Game.advantage_self]
   simp
+
+/-- Both keys of `pointBit` have one bit. -/
+private theorem pointBit_keySizeBounded :
+    pointBit.KeySizeBounded encBits encBits (fun _ => 1) (fun _ => 1) where
+  master n msk hmsk := by
+    simp only [pointBit, BitString.eval_sampleList] at hmsk
+    simp [encBits_apply, BitString.length_of_mem_support_uniformList hmsk]
+  programmed n msk _ x v _ hv sk hsk := by
+    simp only [pointBit, ProbComp.eval_pure, PMF.support_pure, Set.mem_singleton_iff] at hsk
+    subst hsk
+    simpa [encBits_apply, pointBit] using hv.le
 
 /-- The XOR family is `0`-random-to-random for every output length. -/
 example (outLen : ℕ → ℕ) : (xorFamily outLen).RandomToRandom encBits outLen 0 :=

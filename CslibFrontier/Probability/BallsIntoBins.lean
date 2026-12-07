@@ -7,10 +7,12 @@ Authors: Bo Peng
 module
 -- upstream: candidate
 
+public import CslibFrontier.Probability.PairwiseIndependentHash
 public import CslibFrontier.Probability.StatisticalDistance.CloseTo
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Mathlib.Data.Fintype.BigOperators
-import Mathlib.Analysis.MeanInequalities
+import CslibFrontier.Foundations.Data.Finset.Expect
+import CslibFrontier.Probability.KWiseIndependent
 
 /-!
 # A uniform bin versus a uniform ball
@@ -23,10 +25,12 @@ its bin are compared:
 
 Their statistical distance is at most the *load deficit*
 `loadDeficit bin = ∑ c, (1/|C| - load c / |R|)⁺`, half the `ℓ₁` distance between the uniform law
-on bins and the law of the bin of a uniform ball (`closeTo_binFirst_ballFirst`). For a uniformly
-random map, the expected load deficit is at most `√(|C| / |R|) / 2`
-(`sum_loadDeficit_le`): each load is binomial with mean `|R| / |C|`, and Cauchy–Schwarz bounds the
-absolute deviations by the variance.
+on bins and the law of the bin of a uniform ball (`closeTo_binFirst_ballFirst`). For a pairwise
+independent hash family, in particular a uniformly random map, the expected load deficit is at most
+`√(|C| / |R|) / 2` (`IsPairwiseIndependentHash.expect_loadDeficit_le`, `sum_loadDeficit_le`): each
+load has mean `|R| / |C|` and variance at most `|R| / |C|`
+(`IsPairwiseIndependentHash.expect_card_filter_sub_sq_le`), and Cauchy–Schwarz bounds its mean
+absolute deviation by the square root of the variance.
 
 This is the statistical core of Lemma B.1 of Ghoshal, Zhou, Shi and Peng
 [GhoshalZhouShiPeng2025], which the paper imports from Boyle, Gilboa, Ishai and Kolobov without
@@ -43,8 +47,10 @@ made before the offset. The argument here is original to this library.
 
 * `Cslib.Probability.BallsIntoBins.closeTo_binFirst_ballFirst`: the two choices are within
   statistical distance `loadDeficit bin`.
-* `Cslib.Probability.BallsIntoBins.sum_loadDeficit_le`: averaged over all maps `R → C`, the load
-  deficit is at most `√(|C| / |R|) / 2`.
+* `Cslib.Probability.IsPairwiseIndependentHash.expect_loadDeficit_le`: for a pairwise independent
+  family `h i : R → C`, the load deficit of `h i` is on average at most `√(|C| / |R|) / 2`.
+* `Cslib.Probability.BallsIntoBins.sum_loadDeficit_le`: the same bound averaged over all maps
+  `R → C`, the case of the identity family.
 
 ## References
 
@@ -58,7 +64,7 @@ made before the offset. The argument here is original to this library.
 namespace Cslib.Probability.BallsIntoBins
 
 open Finset
-open scoped ENNReal NNReal
+open scoped BigOperators ENNReal NNReal
 
 variable {R C : Type} [Fintype R] [Fintype C] [DecidableEq C]
 
@@ -178,7 +184,7 @@ theorem closeTo_binFirst_ballFirst [Nonempty R] [Nonempty C] (bin : R → C) :
   refine le_of_eq (Finset.sum_congr rfl fun c _ => ?_)
   rfl
 
-/-! ### The expected load deficit of a uniformly random map -/
+/-! ### The expected load deficit of a pairwise independent hash -/
 
 /-- The load deficit as half the `ℓ₁` deviation of the loads from their mean, in real numbers. -/
 private theorem coe_loadDeficit [Nonempty R] [Nonempty C] (bin : R → C) :
@@ -214,199 +220,56 @@ private theorem coe_loadDeficit [Nonempty R] [Nonempty C] (bin : R → C) :
   simp only [hterm]
   rw [← Finset.sum_div, Finset.sum_sub_distrib, hsum, sub_zero]
 
-/-- The sum of squared loads counts ordered pairs of balls in a common bin. -/
-private theorem sum_load_sq (bin : R → C) :
-    ∑ c, ((load bin c : ℝ)) ^ 2 =
-      ∑ r : R, ∑ r' : R, if bin r = bin r' then (1 : ℝ) else 0 := by
-  have hload : ∀ c, (load bin c : ℝ) = ∑ r : R, if bin r = c then (1 : ℝ) else 0 := by
-    intro c
-    simp [load, Finset.sum_boole]
-  simp only [hload, sq, Finset.sum_mul_sum]
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun r _ => ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun r' _ => ?_
-  rw [Finset.sum_eq_single (bin r) (fun c _ hc => by simp [Ne.symm hc]) (by simp)]
-  by_cases h : bin r = bin r' <;> simp [h, eq_comm]
-
-/-- Two distinct balls share a bin under exactly `|C| ^ (|R| - 1)` maps. -/
-private theorem card_maps_eq_of_ne [DecidableEq R] {r r' : R} (hne : r ≠ r') :
-    ∑ F : R → C, (if F r = F r' then (1 : ℝ) else 0) =
-      (Fintype.card C : ℝ) ^ (Fintype.card R - 1) := by
-  have hsplit : ∀ F : R → C, (if F r = F r' then (1 : ℝ) else 0) =
-      ∑ c : C, if F r = c ∧ F r' = c then (1 : ℝ) else 0 := by
-    intro F
-    rw [Finset.sum_eq_single (F r) (fun c _ hc => by simp [Ne.symm hc]) (by simp)]
-    by_cases h : F r = F r' <;> simp [h, eq_comm]
-  simp only [hsplit]
-  rw [Finset.sum_comm]
-  have hcount : ∀ c : C, ∑ F : R → C, (if F r = c ∧ F r' = c then (1 : ℝ) else 0) =
-      (Fintype.card C : ℝ) ^ (Fintype.card R - 2) := by
-    intro c
-    rw [Finset.sum_boole]
-    have hset : (univ.filter fun F : R → C => F r = c ∧ F r' = c) =
-        Fintype.piFinset (Function.update (Function.update (fun _ : R => (univ : Finset C)) r {c})
-          r' {c}) := by
-      ext F
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fintype.mem_piFinset]
-      constructor
-      · rintro ⟨h1, h2⟩ j
-        by_cases hj' : j = r'
-        · subst hj'; simp [h2]
-        · by_cases hj : j = r
-          · subst hj; simp [hj', h1]
-          · simp [hj, hj']
-      · intro h
-        have h1 := h r
-        have h2 := h r'
-        simp only [Function.update_self, Finset.mem_singleton] at h2
-        rw [Function.update_of_ne hne, Function.update_self, Finset.mem_singleton] at h1
-        exact ⟨h1, h2⟩
-    rw [hset, Fintype.card_piFinset]
-    have hprod : ∀ j : R, (Function.update (Function.update (fun _ : R => (univ : Finset C)) r {c})
-        r' {c} j).card = if j = r ∨ j = r' then 1 else Fintype.card C := by
-      intro j
-      by_cases hj' : j = r'
-      · subst hj'; simp
-      · by_cases hj : j = r
-        · subst hj; simp [hj']
-        · simp [hj, hj']
-    simp only [hprod]
-    rw [Finset.prod_ite, Finset.prod_const_one, one_mul, Finset.prod_const]
-    have hcard : (univ.filter fun j : R => ¬ (j = r ∨ j = r')).card = Fintype.card R - 2 := by
-      have : (univ.filter fun j : R => (j = r ∨ j = r')) = {r, r'} := by
-        ext j; simp
-      rw [Finset.filter_not, this, Finset.card_sdiff_of_subset (Finset.subset_univ _),
-        Finset.card_univ, Finset.card_pair hne]
-    rw [hcard]
-    push_cast
-    rfl
-  simp only [hcount, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  have hR2 : 2 ≤ Fintype.card R := by
-    rw [← Finset.card_pair hne]
-    exact Finset.card_le_univ _
-  rw [← pow_succ']
-  congr 1
-  omega
-
-/-- The total squared deviation of the loads, averaged over all maps, is at most `|R|`. -/
-private theorem sum_sum_sq_deviation_le [DecidableEq R] [Nonempty R] [Nonempty C] :
-    ∑ F : R → C, ∑ c, ((load F c : ℝ) - Fintype.card R / Fintype.card C) ^ 2 ≤
-      (Fintype.card C : ℝ) ^ Fintype.card R * Fintype.card R := by
-  classical
-  have hC : (0 : ℝ) < Fintype.card C := by exact_mod_cast Fintype.card_pos
-  -- Expand the square: `∑ c, (L_c - μ)^2 = ∑ c, L_c^2 - |R|^2/|C|`.
-  have hexp : ∀ F : R → C, ∑ c, ((load F c : ℝ) - Fintype.card R / Fintype.card C) ^ 2 =
-      ∑ c, ((load F c : ℝ)) ^ 2 - (Fintype.card R : ℝ) ^ 2 / Fintype.card C := by
-    intro F
-    have hL : (∑ c, (load F c : ℝ)) = Fintype.card R := by exact_mod_cast sum_load F
-    simp only [sub_sq, Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_const,
-      Finset.card_univ, nsmul_eq_mul]
-    rw [← Finset.sum_mul, ← Finset.mul_sum, hL]
-    field_simp
-    ring
-  simp only [hexp, sum_load_sq]
-  rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-    Fintype.card_fun]
-  -- Pairs: diagonal pairs always collide; each off-diagonal pair collides under `|C|^(|R|-1)` maps.
-  rw [Finset.sum_comm]
-  have hpair : ∀ r : R, ∑ F : R → C, ∑ r' : R, (if F r = F r' then (1 : ℝ) else 0) =
-      (Fintype.card C : ℝ) ^ Fintype.card R +
-        (Fintype.card R - 1) * (Fintype.card C : ℝ) ^ (Fintype.card R - 1) := by
-    intro r
-    rw [Finset.sum_comm, ← Finset.add_sum_erase _ _ (Finset.mem_univ r)]
-    have hdiag : ∑ F : R → C, (if F r = F r then (1 : ℝ) else 0) =
-        (Fintype.card C : ℝ) ^ Fintype.card R := by
-      simp
-    rw [hdiag, Finset.sum_congr rfl fun r' hr' =>
-      card_maps_eq_of_ne (C := C) (Finset.ne_of_mem_erase hr').symm, Finset.sum_const,
-      Finset.card_erase_of_mem (Finset.mem_univ r), Finset.card_univ, nsmul_eq_mul]
-    have : 1 ≤ Fintype.card R := Fintype.card_pos
-    push_cast [this]
-    ring
-  simp only [hpair, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-  have hR : 1 ≤ Fintype.card R := Fintype.card_pos
-  have hpow : (Fintype.card C : ℝ) ^ Fintype.card R =
-      Fintype.card C * (Fintype.card C : ℝ) ^ (Fintype.card R - 1) := by
-    rw [← pow_succ']
-    congr 1
-    omega
-  have key : (Fintype.card R : ℝ) * ((Fintype.card C : ℝ) ^ Fintype.card R +
-      (Fintype.card R - 1) * (Fintype.card C : ℝ) ^ (Fintype.card R - 1)) -
-      (Fintype.card C : ℝ) ^ Fintype.card R * ((Fintype.card R : ℝ) ^ 2 / Fintype.card C) =
-      (Fintype.card C : ℝ) ^ Fintype.card R * Fintype.card R -
-        Fintype.card R * (Fintype.card C : ℝ) ^ (Fintype.card R - 1) := by
-    rw [hpow]
-    field_simp
-    ring
-  have hnonneg : (0 : ℝ) ≤ Fintype.card R * (Fintype.card C : ℝ) ^ (Fintype.card R - 1) := by
+/-- **Expected load deficit of a pairwise independent hash.** For a pairwise independent family
+`h i : R → C`, the load deficit of `h i` is on average at most `√(|C| / |R|) / 2`: each load has
+mean `|R| / |C|` and variance at most `|R| / |C|`
+(`IsPairwiseIndependentHash.expect_card_filter_sub_sq_le`), so its mean absolute deviation is at
+most `√(|R| / |C|)`. -/
+theorem _root_.Cslib.Probability.IsPairwiseIndependentHash.expect_loadDeficit_le [Nonempty R]
+    {ι : Type*} [Fintype ι] {h : ι → R → C} (hh : IsPairwiseIndependentHash h) :
+    𝔼 i, (loadDeficit (h i) : ℝ) ≤ √(Fintype.card C / Fintype.card R) / 2 := by
+  rcases isEmpty_or_nonempty ι with hι | ⟨⟨i₀⟩⟩
+  · simp only [univ_eq_empty, expect_empty]
     positivity
-  push_cast
-  linarith [key, hnonneg]
-
-/-- **Expected load deficit of a random map.** Averaged over all maps `R → C`, the load deficit is
-at most `√(|C| / |R|) / 2`. -/
-theorem sum_loadDeficit_le [DecidableEq R] [Nonempty R] [Nonempty C] :
-    ∑ F : R → C, (loadDeficit F : ℝ) ≤
-      (Fintype.card C : ℝ) ^ Fintype.card R *
-        (Real.sqrt (Fintype.card C / Fintype.card R) / 2) := by
-  classical
+  have : Nonempty C := ⟨h i₀ (Classical.arbitrary R)⟩
   have hC : (0 : ℝ) < Fintype.card C := by exact_mod_cast Fintype.card_pos
   have hR : (0 : ℝ) < Fintype.card R := by exact_mod_cast Fintype.card_pos
-  set N : ℝ := (Fintype.card C : ℝ) ^ Fintype.card R with hN
-  have hNpos : 0 < N := by positivity
-  set dev : (R → C) → ℝ := fun F =>
-    ∑ c, |(load F c : ℝ) - Fintype.card R / Fintype.card C| with hdev
-  -- Cauchy–Schwarz over bins.
-  have hcs : ∀ F : R → C, dev F ^ 2 ≤ Fintype.card C *
-      ∑ c, ((load F c : ℝ) - Fintype.card R / Fintype.card C) ^ 2 := by
-    intro F
-    have h := Finset.sum_mul_sq_le_sq_mul_sq univ
-      (fun c : C => |(load F c : ℝ) - Fintype.card R / Fintype.card C|) (fun _ => (1 : ℝ))
-    simp only [mul_one, one_pow, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, sq_abs]
-      at h
-    simpa [hdev, mul_comm] using h
-  -- Cauchy–Schwarz over maps.
-  have hcs2 : (∑ F : R → C, dev F) ^ 2 ≤ N * ∑ F : R → C, dev F ^ 2 := by
-    have h := Finset.sum_mul_sq_le_sq_mul_sq univ dev (fun _ => (1 : ℝ))
-    simp only [mul_one, one_pow, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-      Fintype.card_fun] at h
-    rw [hN]
-    push_cast at h ⊢
-    linarith
-  have hsq : ∑ F : R → C, dev F ^ 2 ≤ Fintype.card C * (N * Fintype.card R) := by
-    calc ∑ F : R → C, dev F ^ 2
-        ≤ ∑ F : R → C, (Fintype.card C : ℝ) *
-            ∑ c, ((load F c : ℝ) - Fintype.card R / Fintype.card C) ^ 2 :=
-          Finset.sum_le_sum fun F _ => hcs F
-      _ = Fintype.card C * ∑ F : R → C,
-            ∑ c, ((load F c : ℝ) - Fintype.card R / Fintype.card C) ^ 2 := by
-          rw [Finset.mul_sum]
-      _ ≤ Fintype.card C * (N * Fintype.card R) := by
+  have hbin (c : C) : 𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C| ≤
+      √(Fintype.card R / Fintype.card C) := by
+    calc 𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C|
+        ≤ √(𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C| ^ 2) :=
+          Real.le_sqrt_of_sq_le (sq_expect_le_expect_sq _ _)
+      _ ≤ √(Fintype.card R / Fintype.card C) := by
           gcongr
-          exact sum_sum_sq_deviation_le
-  have hdev_nonneg : 0 ≤ ∑ F : R → C, dev F :=
-    Finset.sum_nonneg fun F _ => Finset.sum_nonneg fun c _ => abs_nonneg _
-  have hbound : ∑ F : R → C, dev F ≤ N * Real.sqrt (Fintype.card C * Fintype.card R) := by
-    have h2 : (∑ F : R → C, dev F) ^ 2 ≤ (N * Real.sqrt (Fintype.card C * Fintype.card R)) ^ 2 := by
-      rw [mul_pow, Real.sq_sqrt (by positivity)]
-      calc (∑ F : R → C, dev F) ^ 2 ≤ N * ∑ F : R → C, dev F ^ 2 := hcs2
-        _ ≤ N * (Fintype.card C * (N * Fintype.card R)) := by gcongr
-        _ = N ^ 2 * (Fintype.card C * Fintype.card R) := by ring
-    exact (pow_le_pow_iff_left₀ hdev_nonneg (by positivity) two_ne_zero).1 h2
-  have hrewrite :
-      ∑ F : R → C, (loadDeficit F : ℝ) = (∑ F : R → C, dev F) / (2 * Fintype.card R) := by
-    rw [Finset.sum_div]
-    exact Finset.sum_congr rfl fun F _ => coe_loadDeficit F
-  rw [hrewrite, div_le_iff₀ (by positivity)]
-  calc ∑ F : R → C, dev F ≤ N * Real.sqrt (Fintype.card C * Fintype.card R) := hbound
-    _ = N * (Real.sqrt (Fintype.card C / Fintype.card R) / 2) * (2 * Fintype.card R) := by
-      have hsplit : Real.sqrt (Fintype.card C * Fintype.card R) =
-          Real.sqrt (Fintype.card C / Fintype.card R) * Fintype.card R := by
-        rw [show (Fintype.card C : ℝ) * Fintype.card R =
-            (Fintype.card C / Fintype.card R) * (Fintype.card R : ℝ) ^ 2 by field_simp,
-          Real.sqrt_mul (by positivity), Real.sqrt_sq hR.le]
-      rw [hsplit]
-      field_simp
+          simpa only [sq_abs, load, card_univ] using hh.expect_card_filter_sub_sq_le (𝕜 := ℝ) univ c
+  simp only [coe_loadDeficit]
+  rw [← expect_div, expect_sum_comm, div_le_iff₀ (by positivity)]
+  have hsplit : (Fintype.card C : ℝ) * √(Fintype.card R / Fintype.card C) =
+      √(Fintype.card C / Fintype.card R) / 2 * (2 * Fintype.card R) := by
+    rw [show (Fintype.card C : ℝ) * √(Fintype.card R / Fintype.card C) =
+        √((Fintype.card C : ℝ) ^ 2 * (Fintype.card R / Fintype.card C)) by
+        rw [Real.sqrt_mul (by positivity), Real.sqrt_sq hC.le],
+      show √(Fintype.card C / Fintype.card R) / 2 * (2 * Fintype.card R) =
+        √((Fintype.card C : ℝ) / Fintype.card R * Fintype.card R ^ 2) by
+        rw [Real.sqrt_mul (by positivity), Real.sqrt_sq hR.le]
+        ring]
+    congr 1
+    field_simp
+  calc ∑ c, 𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C|
+      ≤ ∑ _c : C, √(Fintype.card R / Fintype.card C) := sum_le_sum fun c _ => hbin c
+    _ = √(Fintype.card C / Fintype.card R) / 2 * (2 * Fintype.card R) := by
+      rw [sum_const, card_univ, nsmul_eq_mul, hsplit]
+
+/-- **Expected load deficit of a random map.** Summed over all maps `R → C`, the load deficit is
+at most `|C| ^ |R| * (√(|C| / |R|) / 2)`: a uniformly random map is a pairwise independent hash
+(`isKWiseIndependentHash_id`). -/
+theorem sum_loadDeficit_le [DecidableEq R] [Nonempty R] [Nonempty C] :
+    ∑ F : R → C, (loadDeficit F : ℝ) ≤
+      (Fintype.card C : ℝ) ^ Fintype.card R * (√(Fintype.card C / Fintype.card R) / 2) := by
+  have h := ((isKWiseIndependentHash_id (X := R) (Y := C) 2).isPairwiseIndependentHash
+    le_rfl).expect_loadDeficit_le
+  rw [expect_eq_sum_div_card, div_le_iff₀ (by positivity), card_univ, Fintype.card_fun,
+    Nat.cast_pow] at h
+  simpa only [id, mul_comm] using h
 
 end Cslib.Probability.BallsIntoBins
