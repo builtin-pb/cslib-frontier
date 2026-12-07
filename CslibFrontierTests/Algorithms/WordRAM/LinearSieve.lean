@@ -7,7 +7,7 @@ Authors: Bo Peng
 module
 -- upstream: local-only (tests)
 
-public import CslibFrontier.Algorithms.WordRAM.LinearSieve
+import CslibFrontier.Algorithms.WordRAM.LinearSieve
 import CslibFrontier.Computability.WordRAM.Realization.LoopFrame
 import CslibFrontier.Tactic.Realize
 meta import CslibFrontier.Algorithms.WordRAM.LinearSieve
@@ -41,7 +41,7 @@ private def empty : Memory.State := ⟨fun _ => 0, 0⟩
 
 #guard (Memory.spec 8).ValidHistory empty ((Memory.spec 8).clientHistory empty (linearSieve 12))
 
-#guard ((Memory.spec 8).clientResult empty (linearSieve 12)).2.2 == 5
+#guard ((Memory.spec 8).clientResult empty (linearSieve 12)).primeCount == 5
 
 #guard (List.range 13).map ((Memory.spec 8).clientState empty (linearSieve 12)).mem ==
   [0, 0, 2, 3, 2, 5, 2, 7, 2, 3, 2, 11, 2]
@@ -49,8 +49,8 @@ private def empty : Memory.State := ⟨fun _ => 0, 0⟩
 #guard (List.range 5).map (fun j => ((Memory.spec 8).clientState empty (linearSieve 12)).mem
   (13 + j)) == [2, 3, 5, 7, 11]
 
-#guard (List.range 3).map (fun n => ((Memory.spec 3).clientResult empty (linearSieve n)).2.2) ==
-  [0, 0, 1]
+#guard (List.range 3).map
+    (fun n => ((Memory.spec 3).clientResult empty (linearSieve n)).primeCount) == [0, 0, 1]
 
 #guard ((Memory.spec 3).clientState empty (linearSieve 2)).mem 2 == 2
 
@@ -60,7 +60,7 @@ private def run1000 : Memory.State := (Memory.spec 11).clientState empty (linear
 #guard (Memory.spec 11).ValidHistory empty
   ((Memory.spec 11).clientHistory empty (linearSieve 1000))
 
-#guard ((Memory.spec 11).clientResult empty (linearSieve 1000)).2.2 == 168
+#guard ((Memory.spec 11).clientResult empty (linearSieve 1000)).primeCount == 168
 
 #guard (List.range 1001).all fun c => run1000.mem c == if 2 ≤ c then c.minFac else 0
 
@@ -72,7 +72,7 @@ private def run1000 : Memory.State := (Memory.spec 11).clientState empty (linear
 /-- The least prime factor of `n ≥ 2` (and `0` for `n < 2`), read from the sieve up to `n`. -/
 private def minFacProg (n : ℕ) : Memory.Prog ℕ := do
   let r ← linearSieve n
-  Memory.read (r.1.base + n)
+  Memory.read (r.lpf.base + n)
 
 example : Realizes .exact minFacProg WordEncoding.encode WordEncoding.encode
     (fun w n s => Fits w (s.frontier + 2 * (n + 1))) (fun _ _ => 0) := by

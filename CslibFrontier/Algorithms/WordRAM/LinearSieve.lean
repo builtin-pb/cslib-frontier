@@ -7,7 +7,7 @@ Authors: Bo Peng
 module
 -- upstream: candidate
 
-public import CslibFrontier.Computability.WordRAM.Realization.Absorb
+public import CslibFrontier.Computability.WordRAM.Realization.Structure
 public import CslibFrontier.DataStructure.Memory.TripleFrame
 public import Mathlib.NumberTheory.PrimeCounting
 import CslibFrontier.Computability.WordRAM.Realization.FramedLoop
@@ -38,8 +38,9 @@ times `8 * n + 6` instructions.
 
 ## Main definitions
 
-* `linearSieve`: the `Memory.Prog` program, returning the least-prime-factor array, the prime
-  array and the number of primes.
+* `SieveResult`: the output record of the sieve, the least-prime-factor array, the prime array and
+  the number of primes, with its five-word encoding.
+* `linearSieve`: the `Memory.Prog` program.
 
 ## Main results
 
@@ -274,14 +275,32 @@ private def sieveStep : (ℕ × ℕ × ℕ) × (ℕ × ℕ) → Memory.Prog (ℕ
       let _ ← markLoop (lpf, primes, i, min l (n / i), cnt)
       pure (i + 1, cnt)
 
+/-- The output of the linear sieve up to `n`. -/
+structure SieveResult where
+  /-- The least-prime-factor array of `n + 1` cells. -/
+  lpf : Block
+  /-- The prime array of `n + 1` cells, whose first `primeCount` cells list the primes up to `n`. -/
+  primes : Block
+  /-- The number `π n` of primes up to `n`. -/
+  primeCount : ℕ
+
+/-- Faithful five-word encoding of `SieveResult` as
+`[lpf.base, lpf.length, primes.base, primes.length, primeCount]`. -/
+word_enc_structure encSieveResult : SieveResult where
+  lpf : blockWords,
+  primes : blockWords,
+  primeCount : wordWords
+
+instance : WordEncoding SieveResult := ⟨5, encSieveResult⟩
+
 /-- The linear sieve up to `n`. It allocates the least-prime-factor array `lpf` of `n + 1` zeroed
 cells and the prime array of `n + 1` uninitialized cells, and returns both with the number `π n` of
 primes up to `n`; only the first `π n` cells of the prime array are written. -/
-def linearSieve (n : ℕ) : Memory.Prog (Block × Block × ℕ) := do
+def linearSieve (n : ℕ) : Memory.Prog SieveResult := do
   let lpf ← Memory.allocBlock (n + 1)
   let primes ← Memory.allocBlockDirty (n + 1)
   let r ← boundedWhile (fun d a => a.1 < d.1 + 1) sieveStep (n, lpf.base, primes.base) n (2, 0)
-  pure (lpf, primes, r.2)
+  pure ⟨lpf, primes, r.2⟩
 
 /-! ## Realization -/
 
@@ -608,7 +627,8 @@ private theorem linearSieve_pipeline {w n : ℕ} {s : Memory.State} (hwf : Memor
       (n, s.frontier, s.frontier + (n + 1)) n (2, 0)
       ⟨clear s.mem s.frontier (n + 1), s.frontier + (n + 1) + (n + 1)⟩ ∧
     Memory.FramedTriple w s (linearSieve n) (8 * n + 5) ∅ fun r s' =>
-      r = (⟨s.frontier, n + 1⟩, ⟨s.frontier + (n + 1), n + 1⟩, Nat.primeCounting n) ∧
+      r = { lpf := ⟨s.frontier, n + 1⟩, primes := ⟨s.frontier + (n + 1), n + 1⟩,
+            primeCount := Nat.primeCounting n } ∧
       s'.frontier = s.frontier + 2 * (n + 1) ∧ Memory.WellFormed w s' ∧
       (∀ c ≤ n, s'.mem (s.frontier + c) = if 2 ≤ c then c.minFac else 0) ∧
       ∀ j < Nat.primeCounting n, s'.mem (s.frontier + (n + 1) + j) = Nat.nth Nat.Prime j := by
@@ -638,7 +658,8 @@ for `c < 2`, and `primes[j] = Nat.nth Nat.Prime j` for `j < π n`, counting from
 theorem linearSieve_spec {w n : ℕ} {s : Memory.State} (hwf : Memory.WellFormed w s)
     (hfit : Fits w (s.frontier + 2 * (n + 1))) :
     Memory.FramedTriple w s (linearSieve n) (8 * n + 5) ∅ fun r s' =>
-      r = (⟨s.frontier, n + 1⟩, ⟨s.frontier + (n + 1), n + 1⟩, Nat.primeCounting n) ∧
+      r = { lpf := ⟨s.frontier, n + 1⟩, primes := ⟨s.frontier + (n + 1), n + 1⟩,
+            primeCount := Nat.primeCounting n } ∧
       s'.frontier = s.frontier + 2 * (n + 1) ∧ Memory.WellFormed w s' ∧
       (∀ c ≤ n, s'.mem (s.frontier + c) = if 2 ≤ c then c.minFac else 0) ∧
       ∀ j < Nat.primeCounting n, s'.mem (s.frontier + (n + 1) + j) = Nat.nth Nat.Prime j :=
