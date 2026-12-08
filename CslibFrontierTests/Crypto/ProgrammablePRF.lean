@@ -12,7 +12,6 @@ import CslibFrontier.Crypto.Negligible.Basic
 import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Probability.BitString.List
 import CslibFrontier.Tactic.PPT
 
 set_option linter.privateModule false
@@ -34,8 +33,11 @@ chooses its member at run time. Hence it has `0`-XOR and `0`-general functional 
 privacy. It is the truth-table scheme of the `Basic` module docstring on a one-point domain, and
 both of its keys have one bit.
 
-Boundaries: both privacy experiments reject an invalid programming point, and a scheme whose `Prog`
-fails (returns `⊥`) at one target value is not programming-correct, whatever `PEval` returns.
+Boundaries: both privacy experiments reject an invalid programming point. The scheme
+`failAtFalse`, whose `Prog` fails (returns `⊥`) at the target value `[false]`, is not
+programming-correct, although `PEval` returns `[false]` on the empty key. Its real privacy
+experiment hands that `⊥` to the adversary, so an adversary that accepts exactly on `⊥` accepts
+in the real experiment and rejects in the ideal one.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRF
@@ -175,18 +177,34 @@ private noncomputable def failAtFalse : ProgrammablePRF Unit (List Bool) where
   peval_length _ _ _ _ := rfl
 
 /-- A failure of `Prog` is a correctness error: programming `[]` to `[false]` always fails, so
-`failAtFalse` is not programming-correct, although `PEval` would return `[false]` on any key. -/
+`failAtFalse` is not programming-correct, although `PEval` returns `[false]` on the empty key. -/
 example : ¬ failAtFalse.ProgrammingCorrect := by
   rintro ⟨ν, hν, h⟩
-  have hlim := negligible_iff_coe.mp hν 0
-  simp only [pow_zero, one_mul] at hlim
-  obtain ⟨n, hn⟩ := (hlim.eventually (gt_mem_nhds zero_lt_one)).exists
+  refine not_negligible_const one_ne_zero (negligible_of_le hν fun n => ?_)
   have hfail :
       Game.failProbability (ProbComp.eval (failAtFalse.correctnessGame n [] [false])) = 1 := by
     simp [Game.failProbability, correctnessGame, failAtFalse]
   have h1 := h n [] [false] rfl rfl
   rw [hfail] at h1
-  have h2 : (1 : ℝ) ≤ ν n := by exact_mod_cast h1
-  linarith
+  exact h1
+
+/-- An adversary that programs the valid point `[]` with the identity member `f_[]` of the XOR
+family and accepts exactly when it receives `⊥`. -/
+private noncomputable def failureAdversary :
+    ℕ → TwoStage Unit (List Bool × List Bool) (Option (List Bool)) Bool Unit := fun _ =>
+  ⟨fun _ => pure (([], []), ()), fun _ sk => pure sk.isNone⟩
+
+/-- The real privacy experiment hands the adversary `Prog`'s failure `⊥`: on `failAtFalse`,
+programming `[]` to `f_[](Eval(msk, [])) = [false]` fails, so `failureAdversary` accepts in the
+real experiment and rejects in the ideal one, whatever the simulator. -/
+example (sim : ℕ → ProbComp (List Bool)) (n : ℕ) :
+    ProbComp.eval (failAtFalse.progPrivRealGame (xorFamily failAtFalse.outLen) failureAdversary
+        n) = PMF.pure true ∧
+      ProbComp.eval (failAtFalse.progPrivIdealGame sim failureAdversary n) = PMF.pure false := by
+  refine ⟨by simp [progPrivRealGame, failureAdversary, failAtFalse, xorFamily,
+    BitString.listXor], ?_⟩
+  simp only [progPrivIdealGame, failureAdversary, failAtFalse, List.isEmpty_nil, ↓reduceIte,
+    pure_bind, ProbComp.eval_bind, ProbComp.eval_pure, Option.isNone_some]
+  exact PMF.bind_const _ _
 
 end CslibFrontierTests.Crypto.ProgrammablePRF

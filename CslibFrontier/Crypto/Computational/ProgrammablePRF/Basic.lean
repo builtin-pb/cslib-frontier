@@ -100,6 +100,15 @@ constructions should state a key-size bound together with privacy.
   Definition 4.2 one simulator, which receives `ℓin` and `ℓout`, works for all polynomial lengths;
   here the lengths are fixed first and the simulator may depend on them, so a result stated for
   every choice of lengths gives a simulator for each choice.
+* **Parameter ranges.** The paper's lengths `ℓin` and `ℓout` are polynomial in `λ` and its error
+  terms lie in `[0, 1)`. The predicates here admit any `valid`, `outLen` and error functions, and
+  some of their instances hold for trivial reasons. If the shortest valid point at parameter `n`
+  outgrows every polynomial (for instance, has `2^n` bits), the point that a strict-PPT adversary
+  chooses is eventually invalid, so both privacy experiments eventually output `false` and every
+  privacy bound holds. A bound whose error at `n` is at least one holds at `n`, since an advantage
+  is at most one. The general definitions keep these ranges; results about constructions should
+  state their length schedules and errors, and the paper's statements are the cases of polynomial
+  lengths and errors below one.
 * **Families of PPT functions.** `FunctionFamily.IsPPT` asks one strict-PPT machine, with one
   polynomial bound, to evaluate every member from its index, where the paper says "a family of
   PPT functions"; the proof of Theorem 5.3 evaluates the chosen member inside a reduction, which
