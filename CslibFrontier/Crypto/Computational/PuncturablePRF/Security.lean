@@ -22,6 +22,7 @@ import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Probabilistic.UniformNat
 import CslibFrontier.Crypto.Game.Hybrid
 import CslibFrontier.Probability.PMF.Bind
+import CslibFrontier.Tactic.Negligible
 import CslibFrontier.Tactic.PolyTime.Init
 
 /-!
@@ -57,6 +58,10 @@ evaluations are revealed (selective single-point security); adaptive puncturing 
   pseudorandomness predicate.
 * `Cslib.Crypto.GGM.pprfHopDistinguisher`: explicit single-hop PRG distinguisher parameterized by
   `idealLeaf : Bool`.
+* `Cslib.Crypto.GGM.pprfCopathRealGame`, `Cslib.Crypto.GGM.pprfCopathIdealGame`: real and ideal
+  co-path experiments, a key punctured at a selectively chosen point against the point with
+  uniform co-path seeds.
+* `Cslib.Crypto.GGM.CopathSecure`: uniform strict-PPT co-path pseudorandomness predicate.
 
 ## Main results
 
@@ -737,9 +742,10 @@ private theorem eval_pprfHybridGame_ignoreValue_self {σ : Type}
     rw [PMF.bind_const]
   · simp [hlen]
 
-/-- **Concrete co-path bound** (Claim B.2 of [GhoshalZhouShiPeng2025]): the co-path advantage of
-any two-stage adversary equals `dyadicSize (inLen n)` times the PRG advantage of the hop
-distinguisher `pprfHopDistinguisher … false` run on the adversary that ignores the value. -/
+/-- The concrete reduction step used to prove Claim B.2 of [GhoshalZhouShiPeng2025], which the
+source states asymptotically: the co-path advantage of any two-stage adversary equals
+`dyadicSize (inLen n)` times the PRG advantage of the hop distinguisher
+`pprfHopDistinguisher … false` run on the adversary that ignores the value. -/
 private theorem advantage_pprfCopath_eq {σ : Type}
     (generator : List Bool → List Bool) (inLen : ℕ → ℕ)
     (adversary : ℕ → TwoStage Unit (List Bool) PuncturedKeyWord Bool σ) (n : ℕ) :
@@ -766,8 +772,6 @@ theorem copathSecure_of_indistinguishable {generator : List Bool → List Bool}
     {inLen : ℕ → ℕ} (hinLen : ComputableInPolyTime inLen encUnary encUnary) :
     CopathSecure generator inLen := by
   intro σ encσ adversary hA
-  have hloss : PolynomiallyBounded fun n => dyadicSize (inLen n) :=
-    dyadicSize_polynomiallyBounded.comp hinLen.polynomiallyBounded
   have hD := isPPT_pprfHopDistinguisher hgenerator hinLen false (isPPT_ignoreValue hA)
   have hadv : Negligible fun n =>
       Game.advantage
@@ -776,8 +780,7 @@ theorem copathSecure_of_indistinguishable {generator : List Bool → List Bool}
         (ProbComp.eval (prgIdealGame (fun m => 2 * m)
           (pprfHopDistinguisher generator inLen false (ignoreValue adversary)) n)) := by
     simpa only [eval_prgRealGame, eval_prgIdealGame] using hsecure _ hD
-  exact negligible_of_le (hadv.polynomiallyBounded_mul hloss)
-    fun n => (advantage_pprfCopath_eq generator inLen adversary n).le
+  negligible using fun n => (advantage_pprfCopath_eq generator inLen adversary n).le
 
 end Cslib.Crypto.GGM
 

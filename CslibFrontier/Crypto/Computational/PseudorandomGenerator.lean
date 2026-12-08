@@ -40,6 +40,8 @@ are executable fair-bit programs; their efficiency follows from the generator an
 
 * `Cslib.Crypto.PRG.wordFamily_secure_iff`: equivalence to word-ensemble indistinguishability.
 * `Cslib.Crypto.PseudorandomGenerator.of_indistinguishable`: prove security with word programs.
+* `Cslib.Crypto.PseudorandomGenerator.indistinguishable_take_double`: a generator with at least
+  `2 * n` output bits, truncated to `2 * n` bits, is indistinguishable from uniform words.
 
 ## References
 
@@ -212,7 +214,6 @@ theorem PseudorandomGenerator.indistinguishable_take_double
     ComputationallyIndistinguishable
       (generatorEnsemble (fun seed => (generator seed).take (2 * seed.length)))
       (fun n => BitString.uniformList (2 * n)) := by
-  have hpoly := h.polyTime
   have hsecure := h.indistinguishable.map (f := fun n word => word.take (2 * n)) (by fun_prop)
   simpa only [← generatorEnsemble_postprocess generator (fun n word => word.take (2 * n)),
     BitString.uniformList_take (hdouble _)] using hsecure

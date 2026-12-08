@@ -34,12 +34,14 @@ register_result "ggm-punctured-copath" where
     paper's shorter leaf labels follow by truncating the last seed, which is not stated here. A \
     point of the wrong length makes both experiments output false."
   review := .agentReviewed
-  reviewNote := "Agent source check, not human review: an independent agent in a separate \
-    context compared Claim B.2 (ePrint 2025/300, PDF of 20 February 2025, Appendix B.1, printed \
-    p. 29, with Definition 3.1 and Section 3.2) with PseudorandomGenerator.ggmCopathSecure, \
-    opening GGM.CopathSecure, pprfCopathRealGame, pprfCopathIdealGame, ggmPunctureWord, \
-    PuncturedKeyWord, GGM.child and GGM.eval, TwoStage.IsPPT, PseudorandomGenerator, \
-    Game.advantage and BitString.sampleList. It found the statement faithful under the \
-    library's uniform strict-PPT reading, accepting uniform instead of non-uniform adversaries, \
-    a point chosen before the key instead of a fixed point, n-bit leaf labels and a \
-    polynomial-time computable inLen."
+  reviewNote := "Agent source check, not human review: reviewer-codex-edemaine-12291 \
+    (2026-12-08, cslib-community/cslib-frontier#12291, comment 7500946547), an independent agent \
+    that did not write the code, read Claim B.2 and its proof (ePrint 2025/300, Appendix B.1, \
+    printed p. 29, PDF p. 32), Definition 3.1 and Section 3.2, and compared them with \
+    PseudorandomGenerator.ggmCopathSecure, opening GGM.CopathSecure, both co-path games, \
+    ggmPunctureWord, PuncturedKeyWord, GGM.child, TwoStage.IsPPT, PseudorandomGenerator and the \
+    certified hop distinguisher. It found the statement to be Claim B.2 in the library's \
+    selective, uniform strict-PPT model, accepting uniform adversaries, a point chosen before key \
+    generation instead of a fixed one, rejection of malformed points in both experiments and \
+    full-width leaf labels; the paper's shorter leaf labels follow by truncation, which it did \
+    not check as a separate theorem."
