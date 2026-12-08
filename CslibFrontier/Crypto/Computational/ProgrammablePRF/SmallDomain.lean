@@ -8,7 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.KeySize
-public import CslibFrontier.Crypto.Computational.PuncturablePRF.Security
+public import CslibFrontier.Crypto.Computational.PuncturablePRF.Scheme
 public import CslibFrontier.Foundations.Data.BitString.List.Binary
 public import CslibFrontier.Languages.Probabilistic.RejectionSampling
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
@@ -85,7 +85,8 @@ The other results of Section 5.1 for this scheme are in
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect` (programming correctness,
 from Theorem 5.1) and
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom` (pseudorandomness).
-Theorem 5.1's XOR functional programming privacy is not part of these modules.
+Theorem 5.1's XOR functional programming privacy is not part of these modules; it is left to
+the later parts of #12289.
 
 ## References
 
@@ -104,6 +105,16 @@ open scoped NNReal
 
 /-- Pad a word with `false` bits to `n` bits; longer words are unchanged. -/
 def padTo (n : ℕ) (w : List Bool) : List Bool := w ++ List.replicate (n - w.length) false
+
+/-- Padding a word of at most `n` bits gives `n` bits. -/
+theorem length_padTo {n : ℕ} {w : List Bool} (hw : w.length ≤ n) : (padTo n w).length = n := by
+  simp only [padTo, List.length_append, List.length_replicate]
+  omega
+
+/-- Padding is injective on words of one length. -/
+theorem padTo_injective_of_length_eq {n : ℕ} {u v : List Bool} (hlen : u.length = v.length)
+    (h : padTo n u = padTo n v) : u = v :=
+  (List.append_inj h hlen).1
 
 /-- The words of `k` bits in increasing binary order (most significant bit first): the balls. -/
 def allWords (k : ℕ) : List (List Bool) := (List.range (2 ^ k)).map (binaryWord k)

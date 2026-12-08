@@ -8,6 +8,7 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomain
+public import CslibFrontier.Crypto.Computational.PseudorandomGenerator
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.EqualityPrimitives
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeListPrimitives
@@ -17,23 +18,28 @@ import CslibFrontier.Crypto.Computational.ProgrammablePRF.BallLeaves
 import CslibFrontier.Crypto.Game.Order
 import CslibFrontier.Crypto.Negligible.Dyadic
 import CslibFrontier.Crypto.Negligible.InversePolynomial
+import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Exponential
 import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.UniformNat
+import CslibFrontier.Tactic.ENNRealToNNReal
+import CslibFrontier.Tactic.Negligible
+import CslibFrontier.Tactic.RealizePPT
 import Mathlib.Analysis.Complex.Exponential
 
 /-!
 # Programming correctness of the small-domain programmable PRF (Theorem 5.1)
 
-The correctness half of Theorem 5.1 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025] for
+The correctness part of Theorem 5.1 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025] for
 Figure 2 on GGM (`Cslib.Crypto.GGM.smallDomainPRF`): when the number of balls
-`m = 2 ^ ballBits λ` is `ω(n · log λ)` for `n = 2 ^ binBits λ` bins (and both are polynomially
-bounded), programming succeeds except with negligible probability, and a programmed key evaluates
-to the programmed value at the programmed point and agrees with the master key elsewhere.
+`m = 2 ^ ballBits λ` is polynomially bounded and `ω(n · log λ)` for `n = 2 ^ binBits λ` bins (so
+that `n ≤ m` for all large `λ`, and `n` is polynomially bounded too), programming succeeds except
+with negligible probability, and a programmed key evaluates to the programmed value at the
+programmed point and agrees with the master key elsewhere.
 
 ## Main results
 
-* `Cslib.Crypto.PseudorandomGenerator.smallDomainPRF_programmingCorrect`: Theorem 5.1,
-  programming correctness.
+* `Cslib.Crypto.PseudorandomGenerator.smallDomainPRF_programmingCorrect`: programming
+  correctness, one component of Theorem 5.1.
 
 ## Proof
 
@@ -212,25 +218,24 @@ private theorem map_apply_le_apply_none {α β : Type} (p : PMF (Option α)) (f 
           | some a => simp [Ne.symm (hf a)]
     _ = p none := by simp
 
-/-- A bind outputs `b` with probability at most the probabilities of two events of the first
-sample plus `c`, when each continuation outputs `b` with probability at most the indicators of the
-two events plus `c`. -/
-private theorem bind_apply_le_add {α β : Type} (p : PMF α) (f : α → PMF β) (b : β)
-    (A B : α → Bool) (c : ℝ≥0∞)
-    (h : ∀ a, f a b ≤ (if A a then 1 else 0) + (if B a then 1 else 0) + c) :
-    (p.bind f) b ≤ (p.map A) true + (p.map B) true + c := by
-  rw [PMF.bind_apply, PMF.map_apply, PMF.map_apply]
-  calc ∑' a, p a * f a b ≤ ∑' a, p a * ((if A a then 1 else 0) + (if B a then 1 else 0) + c) :=
-        tsum_le_tsum fun a => by
-          gcongr
-          exact h a
-    _ = ∑' a, ((if true = A a then p a else 0) + (if true = B a then p a else 0) + p a * c) := by
-        congr 1
-        funext a
-        cases A a <;> cases B a <;> simp [mul_add]
-    _ = _ := by
-        rw [tsum_add, tsum_add, ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-        congr 2 <;> exact tsum_congr fun a => by split_ifs <;> rfl
+/-- A bind outputs `false` with probability at most the probabilities of two events of the first
+sample plus `c`, when each continuation outputs `false` with probability at most the indicators of
+the two events plus `c`. -/
+private theorem bind_apply_le_add {α : Type} (p : PMF α) (f : α → PMF Bool) (A B : α → Bool)
+    (c : ℝ≥0∞) (h : ∀ a, f a false ≤ (if A a then 1 else 0) + (if B a then 1 else 0) + c) :
+    (p.bind f) false ≤ (p.map A) true + (p.map B) true + c := by
+  have hmap (E : α → Bool) : (p.map E) true = p.bind (fun a => PMF.pure (!E a)) false := by
+    rw [PMF.map_apply, PMF.bind_apply]
+    exact tsum_congr fun a => by cases E a <;> simp
+  rw [hmap A, hmap B]
+  refine (PMF.bind_apply_le_add_const_on_support p false
+    (g := fun a => PMF.pure (!A a && !B a)) fun a _ => ?_).trans
+    (add_le_add (PMF.bind_apply_le_add_on_support p false fun a _ => ?_) le_rfl)
+  · have h₁ := h a
+    have h₂ : f a false ≤ 1 + c := (PMF.coe_le_one (f a) false).trans le_self_add
+    revert h₁
+    cases A a <;> cases B a <;> simp [h₂]
+  · cases A a <;> cases B a <;> simp
 
 /-- The probability that bin `target` is empty under a fresh master key. -/
 private noncomputable def emptyProb (n target : ℕ) : ℝ≥0∞ :=
@@ -246,7 +251,7 @@ private theorem eval_correctnessGame_false_le (n : ℕ) {x v : List Bool}
         emptyProb generator binBits ballBits n (specialBin (binBits n)) + (1 / 2) ^ n := by
   unfold ProgrammablePRF.correctnessGame emptyProb
   simp only [bind_pure_comp, ProbComp.eval_bind, ProbComp.eval_map]
-  refine bind_apply_le_add _ _ _ _ _ _ fun msk => ?_
+  refine bind_apply_le_add _ _ _ _ _ fun msk => ?_
   by_cases hb : ballsInBin generator binBits ballBits n msk.puncturable msk.offset
       (if v = smallDomainEval generator binBits ballBits n msk x then specialBin (binBits n)
         else binaryValue x) = []
@@ -533,35 +538,17 @@ private theorem isPPT_emptyBinTest {binBits ballBits : ℕ → ℕ}
     (hballs : PolynomiallyBounded fun n => 2 ^ ballBits n) :
     IsPPT encBool (emptyBinTest binBits ballBits) := by
   have hcount := computableInPolyTime_two_pow_statBallBits hballBits hballs
-  have hn : ComputableInPolyTime (fun p : (ℕ × List Bool) × List Bool => p.1.1)
-      (encProd (encProd encUnary encBits) encBits) encUnary := by fun_prop
-  have hword : ComputableInPolyTime (fun p : (ℕ × List Bool) × List Bool => p.1.2)
-      (encProd (encProd encUnary encBits) encBits) encBits := by fun_prop
-  have hrows := ComputableInPolyTime.bitsRowsWithInput (hcount.comp hn) hn hword
-  have hlevel : ComputableInPolyTime
-      (fun q : ((ℕ × List Bool) × List Bool) × List Bool => q.1.1.1)
-      (encProd (encProd (encProd encUnary encBits) encBits) encBits) encUnary := by fun_prop
-  have hrow : ComputableInPolyTime (fun q : ((ℕ × List Bool) × List Bool) × List Bool => q.2)
-      (encProd (encProd (encProd encUnary encBits) encBits) encBits) encBits := by fun_prop
-  have hbin : ComputableInPolyTime (fun q : ((ℕ × List Bool) × List Bool) × List Bool => q.1.2)
-      (encProd (encProd (encProd encUnary encBits) encBits) encBits) encBits := by fun_prop
-  have hcheck : ComputableInPolyTime (fun q : ((ℕ × List Bool) × List Bool) × List Bool =>
-        !decide (q.2.take (binBits q.1.1.1) = q.1.2))
-      (encProd (encProd (encProd encUnary encBits) encBits) encBits) encBool :=
-    ComputableInPolyTime.bool_not.comp (ComputableInPolyTime.decide_eq'
-      (ComputableInPolyTime.bitsTakeWithInput hrow (hbinBits.comp hlevel)) hbin)
-  have htest := ComputableInPolyTime.allWithInput
-    (test := fun p row => !decide (row.take (binBits p.1.1) = p.2)) hrows hcheck
-  have hsample : ComputableInPolyTime (fun p : ℕ × List Bool => binBits p.1)
-      (encProd encUnary encBits) encUnary := hbinBits.comp (by fun_prop)
   unfold IsPPT emptyBinTest
-  exact hsample.sampleList.bind_with htest.isPPTOn
+  realize_ppt
 
-/-- **Theorem 5.1, programming correctness** ([GhoshalZhouShiPeng2025]): Figure 2 on the GGM
-tree of a secure length-doubling generator satisfies programming correctness when the number of
-balls `m = 2 ^ ballBits λ` is `ω(n · log λ)` for `n = 2 ^ binBits λ` bins, and both are
-polynomially bounded, as in the paper, with logarithms computable in polynomial time (which the
-construction needs to be uniform strict PPT).
+/-- **Programming correctness of Figure 2 on GGM**, one component toward Theorem 5.1 of
+[GhoshalZhouShiPeng2025]; Theorem 5.1's XOR functional programming privacy and its entry in the
+results inventory are left to the later parts of #12289. Figure 2 on the GGM tree of a secure
+length-doubling generator satisfies programming correctness when the number of balls
+`m = 2 ^ ballBits λ` is polynomially bounded and `ω(n · log λ)` for `n = 2 ^ binBits λ` bins, with
+logarithms computable in polynomial time (which the construction needs to be uniform strict PPT).
+The paper also assumes `n` polynomially bounded; here this follows from the other two, since
+`m = ω(n · log λ)` gives `n ≤ m` for all large `λ`.
 
 Length schedule: points of `binBits λ = O(log λ)` bits other than the all-ones word, one output
 bit. Error: negligible, with no `δ` term. From the point where `binBits λ ≤ λ` and
@@ -577,7 +564,6 @@ theorem PseudorandomGenerator.smallDomainPRF_programmingCorrect
     {binBits ballBits : ℕ → ℕ}
     (hbinBits : ComputableInPolyTime binBits encUnary encUnary)
     (hballBits : ComputableInPolyTime ballBits encUnary encUnary)
-    (hbins : PolynomiallyBounded fun n => 2 ^ binBits n)
     (hballs : PolynomiallyBounded fun n => 2 ^ ballBits n)
     (hmany : ∀ c : ℕ, ∀ᶠ n in Filter.atTop, c * 2 ^ binBits n * Nat.log 2 n ≤ 2 ^ ballBits n) :
     (smallDomainPRF generator binBits ballBits).ProgrammingCorrect := by
@@ -591,19 +577,24 @@ theorem PseudorandomGenerator.smallDomainPRF_programmingCorrect
     ⟨_, hgenerator.indistinguishable_ballLeaves hdouble hballBits hballs _
       (isPPT_emptyBinTest hbinBits hballBits hballs),
       fun _ _ hbin hball ht => emptyProb_le generator binBits ballBits hlength hbin hball ht⟩
-  -- Below `N₀`, where `binBits n > n` or `ballBits n > n` may hold, the bound is `1`.
-  obtain ⟨N₀, hN₀⟩ := Filter.eventually_atTop.1
-    ((eventually_le_of_polynomiallyBounded_two_pow hbins).and
-      (eventually_le_of_polynomiallyBounded_two_pow hballs))
-  have hsmall : Negligible fun n : ℕ => if n < N₀ then (1 : ℝ≥0) else 0 :=
-    negligible_of_eventually_le negligible_zero (by
+  -- Eventually `binBits n ≤ ballBits n ≤ n`: by `hmany 1` and as `2 ^ ballBits n` is
+  -- polynomially bounded. Below `N₀` the bound is `1`.
+  have hsizes : ∀ᶠ n in Filter.atTop, binBits n ≤ n ∧ ballBits n ≤ n := by
+    filter_upwards [PolynomiallyBounded.eventually_lt_two_pow hballs, hmany 1,
+      Filter.eventually_ge_atTop 2] with n hball hbin hn
+    have hball' := ((Nat.pow_lt_pow_iff_right one_lt_two).1 hball).le
+    have hbin' : 2 ^ binBits n ≤ 2 ^ ballBits n :=
+      (Nat.le_mul_of_pos_right _ (Nat.log_pos one_lt_two hn)).trans (by simpa using hbin)
+    exact ⟨((Nat.pow_le_pow_iff_right one_lt_two).1 hbin').trans hball', hball'⟩
+  obtain ⟨N₀, hN₀⟩ := Filter.eventually_atTop.1 hsizes
+  have hsmall : Negligible fun n : ℕ => if n < N₀ then (1 : ℝ≥0) else 0 := by
+    negligible eventually (by
       filter_upwards [Filter.eventually_ge_atTop N₀] with n hn
-      simp [Nat.not_lt.2 hn])
+      simp [Nat.not_lt.2 hn] : ∀ᶠ n in Filter.atTop, (if n < N₀ then (1 : ℝ≥0) else 0) ≤ 0)
+  have hmiss := negligible_missProb binBits ballBits hmany
   refine ⟨fun n => (if n < N₀ then 1 else 0) +
-      (2 * (missProb binBits ballBits n + adv n) + ((2 : ℝ≥0) ^ n)⁻¹),
-    hsmall.add_fun
-      ((((negligible_missProb binBits ballBits hmany).add_fun hadv).const_mul 2).add_fun
-        negligible_inv_two_pow), fun n x v hx hv => ?_⟩
+      (2 * (missProb binBits ballBits n + adv n) + ((2 : ℝ≥0) ^ n)⁻¹), by negligible,
+    fun n x v hx hv => ?_⟩
   by_cases hn : n < N₀
   · calc Game.failProbability _ ≤ 1 := (Game.failProbability_eq _).trans_le tsub_le_self
       _ ≤ _ := by
@@ -629,8 +620,8 @@ theorem PseudorandomGenerator.smallDomainPRF_programmingCorrect
       _ = _ := by
           push_cast
           ring
-  calc Game.failProbability _ ≤ 2 * (missProb binBits ballBits n + adv n) + ((2 : ℝ≥0) ^ n)⁻¹ :=
-        (ENNReal.toNNReal_mono ENNReal.coe_ne_top hbound).trans_eq (ENNReal.toNNReal_coe _)
+  calc Game.failProbability _ ≤ 2 * (missProb binBits ballBits n + adv n) + ((2 : ℝ≥0) ^ n)⁻¹ := by
+        ennreal_to_nnreal [Game.failProbability] using hbound
     _ ≤ _ := le_add_self
 
 end Cslib.Crypto

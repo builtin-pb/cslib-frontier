@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Pseudorandom
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomain
+public import CslibFrontier.Crypto.Computational.PseudorandomGenerator
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Captured
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
@@ -16,10 +17,11 @@ import CslibFrontier.Computability.Probabilistic.Oracle.Composition
 import CslibFrontier.Computability.Probabilistic.Oracle.Substitution
 import CslibFrontier.Computability.Probabilistic.PPT.Composition
 import CslibFrontier.Crypto.Computational.GGM.Security
-import CslibFrontier.Crypto.Computational.ProgrammablePRF.BallLeaves
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
-import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.Uniform
+import CslibFrontier.Tactic.PMFSwap
+import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.UniformRelabel
 import Mathlib.Algebra.Ring.BooleanRing
 import Mathlib.Data.Set.Finite.List
 
@@ -27,14 +29,15 @@ import Mathlib.Data.Set.Finite.List
 # Pseudorandomness of the small-domain programmable PRF (Theorem 5.1)
 
 The pseudorandomness part of the proof of Theorem 5.1 of Ghoshal, Zhou, Shi and Peng
-[GhoshalZhouShiPeng2025] (Appendix B.1) for Figure 2 on GGM (`Cslib.Crypto.GGM.smallDomainPRF`):
+[GhoshalZhouShiPeng2025] (Appendix B.1) for Figure 2 on GGM (`Cslib.Crypto.GGM.smallDomainPRF`),
+one component toward that theorem:
 the output at `x` is the parity of the load of bin `x` XORed with the first bit of the padding
 PRF at `x`, so it is pseudorandom.
 
 ## Main results
 
 * `Cslib.Crypto.PseudorandomGenerator.smallDomainPRF_pseudorandom`: Figure 2 on GGM is
-  pseudorandom.
+  pseudorandom, one component of Theorem 5.1.
 
 ## Proof
 
@@ -42,8 +45,8 @@ The reduction attacks the padding PRF, the GGM tree of the generator, which is p
 `PseudorandomGenerator.ggm`. It samples a master key with `gen`, runs the adversary, and answers a
 valid point `x` with the parity of bin `x` under that key XORed with the first bit of its own
 oracle's reply at `padTo n x`: the oracle takes the place of the padding key. Once
-`binBits n ≤ n`, which holds eventually because `2 ^ binBits n` is polynomially bounded, the word
-`padTo n x` has `n` bits and determines `x`. Against the real GGM oracle the reduction then runs
+`binBits n ≤ n`, which is assumed to hold eventually, the word `padTo n x` has `n` bits and
+determines `x`. Against the real GGM oracle the reduction then runs
 the real experiment of Figure 2, with the keys sampled in another order. Against a uniform function
 on `n`-bit words its answers are the first bits of the function at distinct points, each XORed
 with a bit that the master key fixes, so they form a uniform one-bit function on the valid points:
@@ -52,9 +55,10 @@ the eager form of `prfIdealGameOn` (`eval_prfIdealGameOn_eq_eager_of_codec`).
 ## Deviations from Appendix B.1
 
 * **Hypotheses.** The paper proves pseudorandomness under the hypotheses of Theorem 5.1. The proof
-  here does not use `m = ω(n · log λ)`; it needs polynomially many bins, so that points have at
-  most `λ` bits for all large `λ`, and polynomially many balls, so that the reduction, which
-  computes the load of a bin, is efficient.
+  here does not use `m = ω(n · log λ)`; it needs points of at most `λ` bits for all large `λ`
+  (`binBits λ ≤ λ` eventually, which holds when the number of bins is polynomially bounded, as in
+  the paper), and polynomially many balls, so that the reduction, which computes the load of a
+  bin, is efficient.
 * **Padded points.** As in `smallDomainPRF`, the padding PRF is the GGM tree at the padded point
   `padTo n x`, so the reduction is an adversary against the library's GGM pseudorandomness on
   `n`-bit inputs (`PseudorandomGenerator.ggm`).
@@ -102,10 +106,6 @@ private noncomputable def paddingAnswer (n : ℕ) (msk : SmallDomainKey)
       (oracle (padTo n request.2)).headD false]
   else []
 
-private theorem headD_take_one (word : List Bool) :
-    (word.take 1).headD false = word.headD false := by
-  cases word <;> rfl
-
 private theorem run_paddingHandler (n : ℕ) (msk : SmallDomainKey)
     (oracle : List Bool → List Bool) (request : Unit × List Bool) :
     (paddingHandler generator binBits ballBits n msk request).run
@@ -113,7 +113,7 @@ private theorem run_paddingHandler (n : ℕ) (msk : SmallDomainKey)
       pure (paddingAnswer generator binBits ballBits n msk oracle request) := by
   by_cases hvalid : (smallDomainPRF generator binBits ballBits).valid n request.2 = true
   · simp only [paddingHandler, paddingAnswer, hvalid, ↓reduceIte, ProbOracleComp.run_map,
-      ProbOracleComp.run_query, map_pure, headD_take_one]
+      ProbOracleComp.run_query, map_pure, List.headD_eq_head?_getD, List.head?_take, one_ne_zero]
   · simp only [paddingHandler, paddingAnswer, hvalid, Bool.false_eq_true, ↓reduceIte,
       ProbOracleComp.run_pure]
 
@@ -275,8 +275,9 @@ private theorem eval_prfIdealGame_paddingReduction (adversary : OracleDistinguis
       (PMF.uniformOfFintype ({x : List Bool // valid x = true} → BitString 1)).bind answer := by
     rw [← uniformOfFintype_map_xor_firstBit hg (c msk), PMF.bind_map]
     rfl
-  rw [PMF.bind_comm]
-  exact (congrArg (PMF.bind _) (funext hmask)).trans (PMF.bind_const _ _)
+  pmf_hoist ProbComp.eval ((smallDomainPRF generator binBits ballBits).gen (m + 1))
+  drop_uniform with msk
+  exact hmask msk
 
 /-! ### Efficiency -/
 
@@ -289,42 +290,18 @@ private theorem isOraclePPT_paddingReduction
     IsOraclePPT encBool (paddingReduction generator binBits ballBits adversary) := by
   let E := encProd encUnary encBits
   let ECaller := encProd E encSmallDomainKey
-  let ERequest := encProd (encFinEnum Unit) encBits
-  let EHandler := encProd ECaller ERequest
-  have hn : ComputableInPolyTime
-      (fun p : ((ℕ × List Bool) × SmallDomainKey) × (Unit × List Bool) => p.1.1.1)
-      EHandler encUnary := by fun_prop
-  have hx : ComputableInPolyTime
-      (fun p : ((ℕ × List Bool) × SmallDomainKey) × (Unit × List Bool) => p.2.2)
-      EHandler encBits := by fun_prop
-  have hvalid : ComputableInPolyTime
+  let EHandler := encProd ECaller (encProd (encFinEnum Unit) encBits)
+  have hparity : ComputableInPolyTime
       (fun p : ((ℕ × List Bool) × SmallDomainKey) × (Unit × List Bool) =>
-        (smallDomainPRF generator binBits ballBits).valid p.1.1.1 p.2.2) EHandler encBool :=
-    (computableInPolyTime_smallDomainValid hbinBits).comp (hn.prod hx)
-  have hparity := computableInPolyTime_binParity hgenerator hbinBits hballBits hballs
-    (input := EHandler)
-    (n := fun p : ((ℕ × List Bool) × SmallDomainKey) × (Unit × List Bool) => p.1.1.1)
-    (key := fun p => p.1.2.puncturable) (offset := fun p => p.1.2.offset)
-    (target := fun p => binaryValue p.2.2) hn (by fun_prop) (by fun_prop)
-    (ComputableInPolyTime.bitsBinaryValue.comp hx)
-  have hanswer : ComputableInPolyTime
-      (fun q : (((ℕ × List Bool) × SmallDomainKey) × (Unit × List Bool)) × List Bool =>
-        [binParity generator binBits ballBits q.1.1.1.1 q.1.1.2.puncturable q.1.1.2.offset
-          (binaryValue q.1.2.2) ^^ q.2.headD false])
-      (encProd EHandler encBits) encBits := by
-    have hbit := ComputableInPolyTime.bool_xor.comp
-      ((hparity.comp (ComputableInPolyTime.fst EHandler encBits)).prod
-        (ComputableInPolyTime.bitsHeadDWithInput (ComputableInPolyTime.snd EHandler encBits)
-          (ComputableInPolyTime.const false)))
-    exact (ComputableInPolyTime.of_eq (f := fun b : Bool => [b]) (encIn := encBool)
-      (encOut := encBits) fun _ => rfl).comp hbit
+        binParity generator binBits ballBits p.1.1.1 p.1.2.puncturable p.1.2.offset
+          (binaryValue p.2.2)) EHandler encBool :=
+    computableInPolyTime_binParity hgenerator hbinBits hballBits hballs (by polytime)
+      (by polytime) (by polytime) (by polytime)
+  have hvalid := computableInPolyTime_smallDomainValid (generator := generator)
+    (ballBits := ballBits) hbinBits
   have hhandler : IsOraclePPTOn EHandler encBits
       (fun p => paddingHandler generator binBits ballBits p.1.1.1 p.1.2 p.2) := by
-    unfold paddingHandler
-    exact IsOraclePPTOn.cond hvalid
-      (IsOraclePPTOn.map_with (IsOraclePPTOn.query_take ()
-        (computableInPolyTime_padTo hn hx) (ComputableInPolyTime.const 1)) hanswer)
-      (ComputableInPolyTime.const ([] : List Bool)).isPPTOn.isOraclePPTOn
+    ppt [paddingHandler]
   have hrun : IsOraclePPTOn ECaller encBool (fun p => ProbOracleComp.simulate
       (paddingHandler generator binBits ballBits p.1.1 p.2) (adversary p.1.1 p.1.2)) := by
     simp only [ProbOracleComp.simulate, OracleComp.substitute_eq_interpret]
@@ -339,36 +316,37 @@ private theorem isOraclePPT_paddingReduction
           simp
         · rw [OracleComp.support, OracleComp.supportWith_pure, Set.mem_singleton_iff] at hreply
           simp [hreply])
-  have hgen : IsPPTOn E encSmallDomainKey
-      (fun p => (smallDomainPRF generator binBits ballBits).gen p.1) :=
-    (isPPTOn_smallDomainGen hbinBits).preprocess (ComputableInPolyTime.fst encUnary encBits)
-  exact (hgen.isOraclePPTOn.bind_with hrun).isOraclePPT
+  have hgen := isPPTOn_smallDomainGen (generator := generator) (ballBits := ballBits) hbinBits
+  ppt [paddingReduction]
 
 end Reduction
 
-/-- **Theorem 5.1, pseudorandomness** ([GhoshalZhouShiPeng2025], Appendix B.1) for Figure 2 on
-GGM: evaluation under a fresh master key is indistinguishable from a random one-bit function on the
-valid points. As in the paper, the proof uses only the pseudorandomness of the padding PRF, here
-the GGM tree of the generator (`PseudorandomGenerator.ggm`); the bounds on the numbers of bins and
-balls make the reduction efficient and give `n`-bit padded points.
+/-- **Pseudorandomness of Figure 2 on GGM**, one component toward Theorem 5.1 of
+[GhoshalZhouShiPeng2025] (Appendix B.1); Theorem 5.1's XOR functional programming privacy and its
+entry in the results inventory are left to the later parts of #12289. Evaluation under a fresh
+master key is indistinguishable from a random one-bit function on the valid points. As in the
+paper, the proof uses only the pseudorandomness of the padding PRF, here the GGM tree of the
+generator (`PseudorandomGenerator.ggm`). The bound on the number of balls makes the reduction
+efficient, and `hbinLe` gives `n`-bit padded points; it holds when the number of bins
+`2 ^ binBits n` is polynomially bounded (`PolynomiallyBounded.eventually_lt_two_pow`).
 
-Length schedule: points of `binBits n = O(log n)` bits other than the all-ones word, one output
-bit, with polynomially many balls. Error: negligible (`Pseudorandom`), with no `δ` term. -/
+Length schedule: points of `binBits n` bits, at most `n` for all large `n`, other than the all-ones
+word, one output bit, with polynomially many balls. Error: negligible (`Pseudorandom`), with no `δ`
+term. -/
 theorem PseudorandomGenerator.smallDomainPRF_pseudorandom
     {generator : List Bool → List Bool} {length : ℕ → ℕ}
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n)
     {binBits ballBits : ℕ → ℕ}
     (hbinBits : ComputableInPolyTime binBits encUnary encUnary)
     (hballBits : ComputableInPolyTime ballBits encUnary encUnary)
-    (hbins : PolynomiallyBounded fun n => 2 ^ binBits n)
+    (hbinLe : ∀ᶠ n in Filter.atTop, binBits n ≤ n)
     (hballs : PolynomiallyBounded fun n => 2 ^ ballBits n) :
     (smallDomainPRF generator binBits ballBits).Pseudorandom := by
   intro adversary hadversary
   refine negligible_of_eventually_le ((hgenerator.ggm hdouble).secure _
     (isOraclePPT_paddingReduction generator binBits ballBits hgenerator.polyTime hbinBits
       hballBits hballs hadversary)) ?_
-  filter_upwards [eventually_le_of_polynomiallyBounded_two_pow hbins,
-    Filter.eventually_gt_atTop 0] with n hn hpos
+  filter_upwards [hbinLe, Filter.eventually_gt_atTop 0] with n hn hpos
   rw [eval_prfRealGame_paddingReduction generator binBits ballBits adversary hn,
     eval_prfIdealGame_paddingReduction generator binBits ballBits adversary hn hpos]
 
