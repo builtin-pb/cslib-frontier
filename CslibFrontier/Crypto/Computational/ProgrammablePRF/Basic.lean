@@ -21,16 +21,17 @@ Eurocrypt 2025), stated for uniform strict-PPT adversaries on bit words.
 * `Cslib.Crypto.ProgrammablePRF`: the syntax `(Gen, Eval, Prog, PEval)` of Section 4.1, with an
   explicit input domain `valid n` (the paper's `{0,1}^ℓin`, or a subset of it such as the
   `{0, …, 2^ℓin − 2}` of Figure 2) and output length `outLen n`. Every algorithm receives the
-  security parameter `n` (the paper's `1^λ`). Evaluation under a master key that `gen` can output
-  returns `outLen n` bits at valid points (`eval_length`); programmed evaluation is constrained
-  only through correctness. `Prog` returns a programmed key of an arbitrary type, so a
-  construction whose `Prog` can fail (output `⊥`) uses an `Option` type; the correctness
-  experiment then counts a failure as an error, since `peval` of the failure value sees neither
-  the master key nor the target value.
+  security parameter `n` (the paper's `1^λ`). `Prog` returns `some sk` or, when programming
+  fails, `none`, the paper's `⊥` (Figure 2 outputs `⊥` when the chosen bin has no ball). Evaluation
+  under a master key that `gen` can output returns `outLen n` bits at valid points
+  (`eval_length`). Programmed evaluation returns `outLen n` bits at valid points under every
+  programmed key (`peval_length`), including keys that `Prog` did not output, such as a
+  simulator's, which the proof of Theorem 5.3 evaluates (Appendix B.2).
 * `Cslib.Crypto.ProgrammablePRF.ProgrammingCorrect`: programming correctness of Section 4.1:
   there is one negligible `ν` such that for every `n`, every valid `x` and every `v` of
-  `outLen n` bits, `PEval(sk, x) = v` and `PEval(sk, x') = Eval(msk, x')` for all valid
-  `x' ≠ x`, except with probability `ν n`.
+  `outLen n` bits, `Prog` returns a key `sk` with `PEval(sk, x) = v` and
+  `PEval(sk, x') = Eval(msk, x')` for all valid `x' ≠ x`, except with probability `ν n`. A failure
+  `⊥` is an error.
 * `Cslib.Crypto.FunctionFamily`: a family of possibly randomized functions on words, indexed by a
   type `Index` and evaluated by one uniform program `apply n i v`. The paper's adversary "outputs a
   PPT function `f ∈ F`"; here it outputs an index, so admissibility (`f ∈ F` with probability one)
@@ -43,8 +44,11 @@ Eurocrypt 2025), stated for uniform strict-PPT adversaries on bit words.
   it preserves length (`xorFamily_preservesLength`) and is `0`-random-to-random.
 * `Cslib.Crypto.ProgrammablePRF.FunctionalProgPrivate`: functional programming privacy
   (Definition 4.2 and Figure 1) with a total error `ε`; the paper's δ-privacy with respect to a
-  δ′-random-to-random family is the case `ε = δ + δ′`. `FunctionalProgPrivateWith` fixes the
-  simulator, for results such as Corollaries 5.2 and 5.4 that name it.
+  δ′-random-to-random family is the case `ε = δ + δ′`. The adversary receives `Prog`'s output,
+  `⊥` included, as in Figure 1. `FunctionalProgPrivateWith` is the distinguishing bound for a
+  given sampler `sim`; `FunctionalProgPrivate` adds that `sim` is strict PPT. A result that names
+  its simulator, such as Corollaries 5.2 and 5.4, claims privacy only together with a strict-PPT
+  certificate for that simulator.
 * `Cslib.Crypto.ProgrammablePRF.XorFunctionalProgPrivate`,
   `Cslib.Crypto.ProgrammablePRF.GeneralFunctionalProgPrivate`: the XOR and general special cases of
   Definition 4.2.
@@ -64,7 +68,7 @@ Like Section 4.1, these definitions bound neither the size of keys nor running t
 PPT, so they are met by the *truth-table scheme* whenever the valid points can be listed in
 polynomial time and `outLen n` is polynomial: the master key is a uniform table of `outLen n`-bit
 values, one per valid point, `eval` and `peval` read the table, and `prog` replaces entry `x` by
-`v`. It is strict PPT and perfectly correct, and the simulator
+`v` and never fails. It is strict PPT and perfectly correct, and the simulator
 that outputs a fresh uniform table makes it XOR-private with error `0` and generally private with
 total error `δ′` against a δ′-random-to-random family. What makes a construction such as Figure 2
 interesting is the size of its keys, which `Cslib.Crypto.ProgrammablePRF.KeySizeBounded`
@@ -83,14 +87,19 @@ constructions should state a key-size bound together with privacy.
   condition for every member chosen by a uniform strict-PPT computation of `1ⁿ`. Against uniform
   distinguishers it is a stronger hypothesis on a family than the per-member condition. Against
   the paper's non-uniform distinguishers the two coincide, since the best member and state can be
-  hardwired, so every family satisfying the paper's Definition 4.1 satisfies this one, provided
-  one strict-PPT machine evaluates all its members (`FunctionFamily.IsPPT`).
+  hardwired, provided the per-member condition is read for sequences of members, one per
+  parameter, whose indices have polynomially bounded length, and with one negligible function for
+  each such sequence. So every family satisfying Definition 4.1 in that reading satisfies this
+  one, provided one strict-PPT machine evaluates all its members (`FunctionFamily.IsPPT`).
 * **Invalid points.** If the adversary's programming point is outside `valid n`, both privacy
   experiments output `false`, the library's convention for malformed challenges.
 * **Deterministic evaluation.** `eval` and `peval` are functions; the paper's syntax allows
   possibly randomized `Eval` and `PEval`, but all its constructions evaluate deterministically.
 * **Lengths per scheme.** `ℓin` and `ℓout` are part of a scheme (`valid n`, `outLen n`) rather than
-  inputs of `Gen`; a scheme for each choice of lengths is a family of `ProgrammablePRF`s.
+  inputs of `Gen`; a scheme for each choice of lengths is a family of `ProgrammablePRF`s. In
+  Definition 4.2 one simulator, which receives `ℓin` and `ℓout`, works for all polynomial lengths;
+  here the lengths are fixed first and the simulator may depend on them, so a result stated for
+  every choice of lengths gives a simulator for each choice.
 * **Families of PPT functions.** `FunctionFamily.IsPPT` asks one strict-PPT machine, with one
   polynomial bound, to evaluate every member from its index, where the paper says "a family of
   PPT functions"; the proof of Theorem 5.3 evaluates the chosen member inside a reduction, which
@@ -112,9 +121,9 @@ open scoped NNReal
 
 /-- The syntax of a programmable PRF ([GhoshalZhouShiPeng2025], Section 4.1): key generation
 `gen n` (the paper's `Gen(1^λ, ℓin, ℓout)`), evaluation `eval n msk x`, programming
-`prog n msk x v`, which returns a programmed key, and programmed evaluation `peval n sk x`. The
-input domain at parameter `n` is `valid n`, and `eval_length` makes evaluation return `outLen n`
-bits there. -/
+`prog n msk x v`, which returns a programmed key or `none` (the paper's `⊥`), and programmed
+evaluation `peval n sk x`. The input domain at parameter `n` is `valid n`, and `eval_length` and
+`peval_length` make both evaluations return `outLen n` bits there. -/
 structure ProgrammablePRF (MasterKey ProgKey : Type) where
   /-- The input domain at security parameter `n`. -/
   valid : ℕ → List Bool → Bool
@@ -124,14 +133,19 @@ structure ProgrammablePRF (MasterKey ProgKey : Type) where
   gen : ℕ → ProbComp MasterKey
   /-- Evaluate under the master secret key. -/
   eval : ℕ → MasterKey → List Bool → List Bool
-  /-- Program the master secret key at a point to a value, returning a programmed key. -/
-  prog : ℕ → MasterKey → List Bool → List Bool → ProbComp ProgKey
+  /-- Program the master secret key at a point to a value, returning a programmed key, or `none`
+  (the paper's `⊥`) when programming fails. -/
+  prog : ℕ → MasterKey → List Bool → List Bool → ProbComp (Option ProgKey)
   /-- Evaluate under a programmed key. -/
   peval : ℕ → ProgKey → List Bool → List Bool
   /-- Evaluation returns `outLen n` bits at every valid point, under every master key that
   `gen n` can output (Section 4.1: `Eval(msk, x) ∈ {0,1}^ℓout`). -/
   eval_length : ∀ n, ∀ msk ∈ (ProbComp.eval (gen n)).support, ∀ x, valid n x = true →
     (eval n msk x).length = outLen n
+  /-- Programmed evaluation returns `outLen n` bits at every valid point under every programmed
+  key (Section 4.1: `PEval(sk, x) ∈ {0,1}^ℓout`), including keys that `prog` did not output, such
+  as a simulator's. -/
+  peval_length : ∀ n sk x, valid n x = true → (peval n sk x).length = outLen n
 
 namespace ProgrammablePRF
 
@@ -151,22 +165,25 @@ structure IsPPT (encMasterKey : MasterKey ↪ List Bool) (encProgKey : ProgKey �
   eval : ComputableInPolyTime (fun ⟨n, msk, x⟩ => P.eval n msk x)
     (encProd encUnary (encProd encMasterKey encBits)) encBits
   /-- Programming is strict PPT. -/
-  prog : IsPPTOn (encProd encUnary (encProd encMasterKey (encProd encBits encBits))) encProgKey
-    fun ⟨n, msk, x, v⟩ => P.prog n msk x v
+  prog : IsPPTOn (encProd encUnary (encProd encMasterKey (encProd encBits encBits)))
+    (encOption encProgKey) fun ⟨n, msk, x, v⟩ => P.prog n msk x v
   /-- Programmed evaluation is deterministic polynomial time. -/
   peval : ComputableInPolyTime (fun ⟨n, sk, x⟩ => P.peval n sk x)
     (encProd encUnary (encProd encProgKey encBits)) encBits
 
 open scoped Classical in
-/-- The programming-correctness experiment at a point `x` and value `v`: sample `msk`, program it
-to `sk ← Prog(msk, x, v)`, and succeed when `PEval(sk, x) = v` and `PEval(sk, x') = Eval(msk, x')`
-at every other valid point `x'` ([GhoshalZhouShiPeng2025], Section 4.1). -/
+/-- The programming-correctness experiment at a point `x` and value `v`: sample `msk`, run
+`Prog(msk, x, v)`, and succeed when it returns a key `sk` with `PEval(sk, x) = v` and
+`PEval(sk, x') = Eval(msk, x')` at every other valid point `x'` ([GhoshalZhouShiPeng2025],
+Section 4.1). A failure `none` (the paper's `⊥`) loses. -/
 noncomputable def correctnessGame (P : ProgrammablePRF MasterKey ProgKey) (n : ℕ)
     (x v : List Bool) : ProbComp Bool := do
   let msk ← P.gen n
-  let sk ← P.prog n msk x v
-  pure (decide (P.peval n sk x = v ∧
-    ∀ x', P.valid n x' = true → x' ≠ x → P.peval n sk x' = P.eval n msk x'))
+  let sk? ← P.prog n msk x v
+  pure (match sk? with
+    | none => false
+    | some sk => decide (P.peval n sk x = v ∧
+        ∀ x', P.valid n x' = true → x' ≠ x → P.peval n sk x' = P.eval n msk x'))
 
 /-- **Programming correctness** ([GhoshalZhouShiPeng2025], Section 4.1): one negligible function
 bounds, at every parameter `n`, the failure probability of `correctnessGame` at every valid point
@@ -270,10 +287,11 @@ variable {MasterKey ProgKey Index : Type}
 /-- The real functional-programming-privacy experiment `RealProgPriv`
 ([GhoshalZhouShiPeng2025], Figure 1): the adversary chooses a point `x` and a member `i` of the
 family; if `x` is valid, sample `msk`, compute `v ← f_i(Eval(msk, x))` and give the adversary
-`Prog(msk, x, v)`. An invalid point makes the experiment output `false`. -/
+the output of `Prog(msk, x, v)`, which is `none` if programming fails. An invalid point makes the
+experiment output `false`. -/
 noncomputable def progPrivRealGame {σ : Type} (P : ProgrammablePRF MasterKey ProgKey)
     (F : FunctionFamily Index)
-    (adversary : ℕ → TwoStage Unit (List Bool × Index) ProgKey Bool σ) (n : ℕ) :
+    (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option ProgKey) Bool σ) (n : ℕ) :
     ProbComp Bool := do
   let ((x, i), state) ← (adversary n).choose ()
   if P.valid n x then
@@ -287,28 +305,33 @@ noncomputable def progPrivRealGame {σ : Type} (P : ProgrammablePRF MasterKey Pr
 /-- The ideal functional-programming-privacy experiment `IdealProgPriv`
 ([GhoshalZhouShiPeng2025], Figure 1): the adversary chooses a point `x` and a member of the family;
 if `x` is valid it receives a key sampled by the simulator `sim n`, which sees neither. An invalid
-point makes the experiment output `false`. -/
+point makes the experiment output `false`. As in Figure 1, the simulator outputs a key, never
+`⊥`. -/
 noncomputable def progPrivIdealGame {σ : Type} (P : ProgrammablePRF MasterKey ProgKey)
     (sim : ℕ → ProbComp ProgKey)
-    (adversary : ℕ → TwoStage Unit (List Bool × Index) ProgKey Bool σ) (n : ℕ) :
+    (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option ProgKey) Bool σ) (n : ℕ) :
     ProbComp Bool := do
   let ((x, _), state) ← (adversary n).choose ()
   if P.valid n x then
     let sk ← sim n
-    (adversary n).guess state sk
+    (adversary n).guess state (some sk)
   else
     pure false
 
-/-- **Functional programming privacy with total error `ε` for the simulator `sim`**: every uniform
-strict-PPT two-stage adversary, which chooses a point and a member of `F` and then receives a
-programmed key, distinguishes `progPrivRealGame` from `progPrivIdealGame sim` with advantage at
-most `ε n` plus a negligible function. -/
+/-- **The distinguishing bound of functional programming privacy for a given sampler `sim`**:
+every uniform strict-PPT two-stage adversary, which chooses a point and a member of `F` and then
+receives a programmed key, distinguishes `progPrivRealGame` from `progPrivIdealGame sim` with
+advantage at most `ε n` plus a negligible function. It says nothing about the cost of `sim`;
+functional programming privacy (`FunctionalProgPrivate`) also asks `sim` to be strict PPT, so a
+result stated with this predicate for a named simulator claims privacy only together with a
+strict-PPT certificate for that simulator. -/
 def FunctionalProgPrivateWith (encProgKey : ProgKey ↪ List Bool)
     (P : ProgrammablePRF MasterKey ProgKey) (encIndex : Index ↪ List Bool)
     (F : FunctionFamily Index) (sim : ℕ → ProbComp ProgKey) (ε : ℕ → ℝ≥0) : Prop :=
   ∀ {σ : Type} (encσ : σ ↪ List Bool)
-    (adversary : ℕ → TwoStage Unit (List Bool × Index) ProgKey Bool σ),
-    TwoStage.IsPPT encUnit (encProd encBits encIndex) encProgKey encBool encσ adversary →
+    (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option ProgKey) Bool σ),
+    TwoStage.IsPPT encUnit (encProd encBits encIndex) (encOption encProgKey) encBool encσ
+      adversary →
       ∃ ν : ℕ → ℝ≥0, Negligible ν ∧ ∀ n,
         Game.advantage (ProbComp.eval (P.progPrivRealGame F adversary n))
           (ProbComp.eval (P.progPrivIdealGame sim adversary n)) ≤ ε n + ν n
