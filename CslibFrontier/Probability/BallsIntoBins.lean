@@ -9,7 +9,7 @@ module
 
 public import CslibFrontier.Probability.PairwiseIndependentHash
 public import CslibFrontier.Probability.StatisticalDistance.CloseTo
-public import Mathlib.Analysis.SpecialFunctions.Sqrt
+public import Mathlib.Analysis.Real.Sqrt
 public import Mathlib.Data.Fintype.BigOperators
 import CslibFrontier.Foundations.Data.Finset.Expect
 import CslibFrontier.Probability.KWiseIndependent
@@ -66,7 +66,7 @@ namespace Cslib.Probability.BallsIntoBins
 open Finset
 open scoped BigOperators ENNReal NNReal
 
-variable {R C : Type} [Fintype R] [Fintype C] [DecidableEq C]
+variable {R C : Type*} [Fintype R] [Fintype C] [DecidableEq C]
 
 /-- The load of bin `c`: the number of balls that `bin` throws into `c`. -/
 def load (bin : R → C) (c : C) : ℕ := (univ.filter fun r => bin r = c).card
@@ -98,6 +98,7 @@ theorem sum_load (bin : R → C) : ∑ c, load bin c = Fintype.card R := by
   simp only [load]
   rw [← Finset.card_univ, ← Finset.card_eq_sum_card_fiberwise (fun r _ => Finset.mem_univ (bin r))]
 
+/-- Choosing the bin first gives `none` with probability `1/|C|` per empty bin. -/
 theorem binFirst_none [Nonempty C] (bin : R → C) :
     binFirst bin none =
       ∑ c, if load bin c = 0 then (Fintype.card C : ℝ≥0∞)⁻¹ else 0 := by
@@ -110,6 +111,8 @@ theorem binFirst_none [Nonempty C] (bin : R → C) :
   · have h0 : load bin c = 0 := (load_eq_zero_iff bin c).2 h
     simp [h, h0]
 
+/-- Choosing the bin first gives ball `r` in bin `c` with probability `1/(|C| · load c)` if `r` is
+in `c`, and never otherwise. -/
 theorem binFirst_some [Nonempty C] (bin : R → C) (r : R) (c : C) :
     binFirst bin (some (r, c)) =
       if bin r = c then (Fintype.card C : ℝ≥0∞)⁻¹ * (load bin c : ℝ≥0∞)⁻¹ else 0 := by
@@ -131,10 +134,13 @@ theorem binFirst_some [Nonempty C] (bin : R → C) (r : R) (c : C) :
     · simp [h]
 
 omit [Fintype C] [DecidableEq C] in
+/-- Choosing the ball first never gives `none`. -/
 theorem ballFirst_none [Nonempty R] (bin : R → C) : ballFirst bin none = 0 := by
   simp [ballFirst, PMF.map_apply]
 
 omit [Fintype C] in
+/-- Choosing the ball first gives ball `r` in bin `c` with probability `1/|R|` if `r` is in `c`,
+and never otherwise. -/
 theorem ballFirst_some [Nonempty R] (bin : R → C) (r : R) (c : C) :
     ballFirst bin (some (r, c)) = if bin r = c then (Fintype.card R : ℝ≥0∞)⁻¹ else 0 := by
   rw [ballFirst, PMF.map_apply, tsum_eq_single r (fun r' hr' => by simp [Ne.symm hr'])]
@@ -236,12 +242,8 @@ theorem _root_.Cslib.Probability.IsPairwiseIndependentHash.expect_loadDeficit_le
   have hR : (0 : ℝ) < Fintype.card R := by exact_mod_cast Fintype.card_pos
   have hbin (c : C) : 𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C| ≤
       √(Fintype.card R / Fintype.card C) := by
-    calc 𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C|
-        ≤ √(𝔼 i, |(load (h i) c : ℝ) - Fintype.card R / Fintype.card C| ^ 2) :=
-          Real.le_sqrt_of_sq_le (sq_expect_le_expect_sq _ _)
-      _ ≤ √(Fintype.card R / Fintype.card C) := by
-          gcongr
-          simpa only [sq_abs, load, card_univ] using hh.expect_card_filter_sub_sq_le (𝕜 := ℝ) univ c
+    refine Real.expect_le_sqrt_of_expect_sq_le _ ?_
+    simpa only [sq_abs, load, card_univ] using hh.expect_card_filter_sub_sq_le (𝕜 := ℝ) univ c
   simp only [coe_loadDeficit]
   rw [← expect_div, expect_sum_comm, div_le_iff₀ (by positivity)]
   have hsplit : (Fintype.card C : ℝ) * √(Fintype.card R / Fintype.card C) =
@@ -262,13 +264,16 @@ theorem _root_.Cslib.Probability.IsPairwiseIndependentHash.expect_loadDeficit_le
 
 /-- **Expected load deficit of a random map.** Summed over all maps `R → C`, the load deficit is
 at most `|C| ^ |R| * (√(|C| / |R|) / 2)`: a uniformly random map is a pairwise independent hash
-(`isKWiseIndependentHash_id`). -/
-theorem sum_loadDeficit_le [DecidableEq R] [Nonempty R] [Nonempty C] :
+(`isKWiseIndependentHash_id`). With no bins there are no maps and both sides are `0`. -/
+theorem sum_loadDeficit_le [DecidableEq R] [Nonempty R] :
     ∑ F : R → C, (loadDeficit F : ℝ) ≤
       (Fintype.card C : ℝ) ^ Fintype.card R * (√(Fintype.card C / Fintype.card R) / 2) := by
+  rcases isEmpty_or_nonempty C with hC | hC
+  · simp [Fintype.card_eq_zero, Fintype.card_ne_zero]
   have h := ((isKWiseIndependentHash_id (X := R) (Y := C) 2).isPairwiseIndependentHash
     le_rfl).expect_loadDeficit_le
-  rw [expect_eq_sum_div_card, div_le_iff₀ (by positivity), card_univ, Fintype.card_fun,
+  rw [expect_eq_sum_div_card, div_le_iff₀ (Nat.cast_pos.mpr (card_pos.mpr univ_nonempty)),
+    card_univ, Fintype.card_fun,
     Nat.cast_pow] at h
   simpa only [id, mul_comm] using h
 
