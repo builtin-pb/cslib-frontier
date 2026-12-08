@@ -7,6 +7,8 @@ Authors: Bo Peng
 module
 -- upstream: local-only (test)
 
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainRandomSim
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat

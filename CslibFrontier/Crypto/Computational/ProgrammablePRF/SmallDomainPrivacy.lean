@@ -28,9 +28,9 @@ of its value with a word of its choice, and the simulator is the paper's.
 ## Deviations from Theorem 5.1
 
 * **A smaller error, without `m = ω(n log λ)`.** The error is `√(n/m)/2`, half the paper's
-  `√(n/m)`, and privacy does not assume `m = ω(n log λ)`, which the paper needs only for
-  correctness. The error is below one exactly when `m > n/4`; at a `λ` with `m ≤ n/4` privacy says
-  nothing.
+  `√(n/m)`, and privacy does not assume `m = ω(n log λ)`, which the paper's Lemma B.1 states and
+  its privacy proof applies. The error is below one exactly when `m > n/4`; at a `λ` with
+  `m ≤ n/4` privacy says nothing.
 * **GGM only, on padded inputs.** Both PRFs are the GGM tree of a length-doubling generator on
   inputs padded to `λ` bits (`Cslib.Crypto.GGM.smallDomainPRF`), not arbitrary secure (puncturable)
   PRFs.
@@ -407,7 +407,7 @@ with `n = 2 ^ binBits` bins and `m = 2 ^ ballBits` balls, the small-domain progr
 `√(n/m)/2`-XOR functional programming privacy, with the simulator `smallDomainSim`.
 
 Compared with the paper: the error is half the paper's `√(n/m)`, and the hypothesis
-`m = ω(n log λ)` (needed there for correctness only) is not used; `m` is polynomially bounded, and
+`m = ω(n log λ)` (assumed by the paper's Lemma B.1) is not used; `m` is polynomially bounded, and
 the logarithms of `n` and `m` are computable in polynomial time (which the simulator and the
 reduction need to be uniform strict PPT). The paper's Section 5.1 also bounds `n` polynomially,
 which is not needed, as in `PseudorandomGenerator.ggmBinPuncture`. The puncturable PRF and the

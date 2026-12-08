@@ -7,10 +7,10 @@ Authors: Bo Peng
 module
 -- upstream: candidate
 
-public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect
-public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPrivacy
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Exponential
 
 /-!

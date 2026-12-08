@@ -406,8 +406,8 @@ private theorem closeTo_realChallenge (n : ℕ) (key : List Bool) (t : Fin (2 ^ 
   rw [uniformList_eq_map_sub (binBits n) t, PMF.bind_map, binFirst, PMF.map_bind]
   exact CloseTo.bind_right _ fun c _ => closeTo_punctureInBin generator binBits ballBits n key t c
 
-/-- **Real versus Alt.** The real experiment of Lemma B.1 is `(2⁻ⁿ + E)`-close to Alt, where `E`
-is the expected load deficit of a uniform GGM key. -/
+/-- **Real versus Alt.** At security parameter `n`, the real experiment of Lemma B.1 is
+`(2⁻ⁿ + E)`-close to Alt, where `E` is the expected load deficit of a uniform GGM key. -/
 theorem closeTo_binPunctureRealGame_altGame {σ : Type}
     (adversary : ℕ → TwoStage Unit (List Bool) (Option PuncturedOffset) Bool σ) (n : ℕ) :
     CloseTo (ProbComp.eval (binPunctureRealGame generator binBits ballBits adversary n))
