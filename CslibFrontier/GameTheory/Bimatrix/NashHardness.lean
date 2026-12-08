@@ -23,11 +23,10 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Rat
 import CslibFrontier.Logics.Propositional.CNF.Compact
 import CslibFrontier.Logics.Propositional.CNF.PolyTime
+import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Data.Fintype.Sum
 import Mathlib.Data.List.GetD
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -352,10 +351,6 @@ private theorem nonLitMass_eq {N M : ℕ} {y : GilboaZemelStrategy N M → ℝ}
   dsimp only [litMass, varMass]
   linarith
 
-private theorem litMass_nonneg {N M : ℕ} {y : GilboaZemelStrategy N M → ℝ}
-    (hy : IsMixedStrategy y) : 0 ≤ litMass y :=
-  Finset.sum_nonneg fun _ _ => add_nonneg (hy.nonneg _) (hy.nonneg _)
-
 private theorem litMass_le_one {N M : ℕ} {y : GilboaZemelStrategy N M → ℝ}
     (hy : IsMixedStrategy y) : litMass y ≤ 1 := by
   have hnn : 0 ≤ (∑ v : Fin N, y (.var v)) + (∑ c : Fin M, y (.cl c)) + y .default :=
@@ -542,9 +537,7 @@ private theorem eq_default_of_litMass_lt_one {N : ℕ} (hN : 1 ≤ N) (φ : CNF 
   have hlit_lt (v : Fin N) (b : Bool) :
       ((gilboaZemelGame N φ).A *ᵥ y) (.lit v b) < ((gilboaZemelGame N φ).A *ᵥ y) (.var v₀) := by
     rw [mulVec_lit φ hy v b]
-    have hN1 : (0 : ℝ) ≤ (N : ℝ) - 1 := by
-      have : (1 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
-      linarith
+    have hN1 : (0 : ℝ) ≤ (N : ℝ) - 1 := by cast_linarith only [hN]
     have hprod : 0 ≤ ((N : ℝ) - 1) * y (.lit v (!b)) := mul_nonneg hN1 (hy.nonneg _)
     linarith
   have hxLit0 (v : Fin N) (b : Bool) : x (.lit v b) = 0 := by
@@ -571,9 +564,7 @@ private theorem varMass_eq_and_opp_zero {N : ℕ} (hN : 2 ≤ N) (φ : CNF (Fin 
       ∀ v : Fin N, ∀ b : Bool, 0 < x (.lit v b) → y (.lit v (!b)) = 0 := by
   have hx := hbr.isMixedStrategy
   have hNpos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast (by omega : 0 < N)
-  have hN1pos : (0 : ℝ) < (N : ℝ) - 1 := by
-    have : (2 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hN
-    linarith
+  have hN1pos : (0 : ℝ) < (N : ℝ) - 1 := by cast_linarith only [hN]
   have hexLit : ∃ v : Fin N, ∃ b : Bool, 0 < x (.lit v b) := by
     by_contra hall
     push Not at hall
@@ -1087,80 +1078,100 @@ private theorem gilboaZemelCode_isSymmetric (φ : CNF ℕ) :
     ((gzMatA (paddedNumVars φ) (paddedCNF φ) _).getD j.val []).getD i.val 0
   rw [gzMatB_getD hi hj, gzMatA_getD hj hi]
 
+private abbrev gzEquivToFun (φ : CNF ℕ) (i : Fin (gilboaZemelCode φ).rows) :
+    GilboaZemelStrategy (paddedNumVars φ) (paddedCNFFin φ).length :=
+  let N := paddedNumVars φ
+  if h0 : i.val = 0 then .default
+  else if h1 : i.val < 1 + 2 * N then
+    .lit ⟨(i.val - 1) / 2, by omega⟩ (decide ((i.val - 1) % 2 = 0))
+  else if h2 : i.val < 1 + 3 * N then
+    .var ⟨i.val - (1 + 2 * N), by omega⟩
+  else
+    .cl ⟨i.val - (1 + 3 * N), by
+      have hi : i.val < 1 + 3 * N + (paddedCNF φ).length := gilboaZemelCode_rows φ ▸ i.isLt
+      rw [paddedCNFFin_length]
+      omega⟩
+
+private abbrev gzEquivInvFun (φ : CNF ℕ)
+    (s : GilboaZemelStrategy (paddedNumVars φ) (paddedCNFFin φ).length) :
+    Fin (gilboaZemelCode φ).rows :=
+  let N := paddedNumVars φ
+  have hrows := gilboaZemelCode_rows φ
+  have hlen := paddedCNFFin_length φ
+  match s with
+  | .default => ⟨0, by rw [hrows]; omega⟩
+  | .lit v true => ⟨1 + 2 * v.val, by rw [hrows]; omega⟩
+  | .lit v false => ⟨1 + 2 * v.val + 1, by rw [hrows]; omega⟩
+  | .var v => ⟨1 + 2 * N + v.val, by rw [hrows]; omega⟩
+  | .cl c => ⟨1 + 3 * N + c.val, by rw [hrows, ← hlen]; omega⟩
+
+private theorem gzEquiv_left_inv (φ : CNF ℕ) (i : Fin (gilboaZemelCode φ).rows) :
+    gzEquivInvFun φ (gzEquivToFun φ i) = i := by
+  ext
+  dsimp only [gzEquivToFun, gzEquivInvFun]
+  split_ifs with h0 h1 h2
+  · exact h0.symm
+  · cases hmod : decide ((i.val - 1) % 2 = 0)
+    · have : (i.val - 1) % 2 ≠ 0 := of_decide_eq_false hmod
+      dsimp only
+      omega
+    · have : (i.val - 1) % 2 = 0 := of_decide_eq_true hmod
+      dsimp only
+      omega
+  · dsimp only
+    omega
+  · dsimp only
+    omega
+
+private theorem gzEquiv_right_inv (φ : CNF ℕ)
+    (s : GilboaZemelStrategy (paddedNumVars φ) (paddedCNFFin φ).length) :
+    gzEquivToFun φ (gzEquivInvFun φ s) = s := by
+  dsimp only [gzEquivToFun, gzEquivInvFun]
+  cases s with
+  | default => simp
+  | lit v b =>
+    cases b
+    · have h0 : ¬ (1 + 2 * v.val + 1 = 0) := by omega
+      have h1 : 1 + 2 * v.val + 1 < 1 + 2 * paddedNumVars φ := by omega
+      simp only [h0, ↓reduceDIte, h1, GilboaZemelStrategy.lit.injEq]
+      exact ⟨Fin.ext (by dsimp; omega), decide_eq_false (by omega)⟩
+    · have h0 : ¬ (1 + 2 * v.val = 0) := by omega
+      have h1 : 1 + 2 * v.val < 1 + 2 * paddedNumVars φ := by omega
+      simp only [h0, ↓reduceDIte, h1, GilboaZemelStrategy.lit.injEq]
+      exact ⟨Fin.ext (by dsimp; omega), decide_eq_true (by omega)⟩
+  | var v =>
+    have h0 : ¬ (1 + 2 * paddedNumVars φ + v.val = 0) := by omega
+    have h1 : ¬ (1 + 2 * paddedNumVars φ + v.val < 1 + 2 * paddedNumVars φ) := by omega
+    have h2 : 1 + 2 * paddedNumVars φ + v.val < 1 + 3 * paddedNumVars φ := by omega
+    simp only [h0, ↓reduceDIte, h1, h2, GilboaZemelStrategy.var.injEq]
+    exact Fin.ext (by dsimp; omega)
+  | cl c =>
+    have h0 : ¬ (1 + 3 * paddedNumVars φ + c.val = 0) := by omega
+    have h1 : ¬ (1 + 3 * paddedNumVars φ + c.val < 1 + 2 * paddedNumVars φ) := by omega
+    have h2 : ¬ (1 + 3 * paddedNumVars φ + c.val < 1 + 3 * paddedNumVars φ) := by omega
+    simp only [h0, ↓reduceDIte, h1, h2, GilboaZemelStrategy.cl.injEq]
+    exact Fin.ext (by dsimp; omega)
+
 /-- Equivalence between `Fin (gilboaZemelCode φ).rows` and
 `GilboaZemelStrategy (paddedNumVars φ) (paddedCNFFin φ).length`, sending `0 ↦ default` and
 `1 ↦ lit 0 true`. -/
 private def gzEquiv (φ : CNF ℕ) :
     Fin (gilboaZemelCode φ).rows ≃
       GilboaZemelStrategy (paddedNumVars φ) (paddedCNFFin φ).length where
-  toFun i :=
-    let N := paddedNumVars φ
-    if h0 : i.val = 0 then .default
-    else if h1 : i.val < 1 + 2 * N then
-      .lit ⟨(i.val - 1) / 2, by omega⟩ (decide ((i.val - 1) % 2 = 0))
-    else if h2 : i.val < 1 + 3 * N then
-      .var ⟨i.val - (1 + 2 * N), by omega⟩
-    else
-      .cl ⟨i.val - (1 + 3 * N), by
-        have hi : i.val < 1 + 3 * N + (paddedCNF φ).length := gilboaZemelCode_rows φ ▸ i.isLt
-        rw [paddedCNFFin_length]; omega⟩
-  invFun s :=
-    let N := paddedNumVars φ
-    have hrows := gilboaZemelCode_rows φ
-    have hlen := paddedCNFFin_length φ
-    match s with
-    | .default => ⟨0, by rw [hrows]; omega⟩
-    | .lit v true => ⟨1 + 2 * v.val, by rw [hrows]; omega⟩
-    | .lit v false => ⟨1 + 2 * v.val + 1, by rw [hrows]; omega⟩
-    | .var v => ⟨1 + 2 * N + v.val, by rw [hrows]; omega⟩
-    | .cl c => ⟨1 + 3 * N + c.val, by rw [hrows, ← hlen]; omega⟩
-  left_inv i := by
-    ext
-    dsimp only
-    split_ifs with h0 h1 h2
-    · exact h0.symm
-    · cases hmod : decide ((i.val - 1) % 2 = 0)
-      · have : (i.val - 1) % 2 ≠ 0 := of_decide_eq_false hmod
-        dsimp only; omega
-      · have : (i.val - 1) % 2 = 0 := of_decide_eq_true hmod
-        dsimp only; omega
-    · dsimp only; omega
-    · dsimp only; omega
-  right_inv s := by
-    cases s with
-    | default => simp
-    | lit v b =>
-      cases b
-      · have h0 : ¬ (1 + 2 * v.val + 1 = 0) := by omega
-        have h1 : 1 + 2 * v.val + 1 < 1 + 2 * paddedNumVars φ := by omega
-        simp only [h0, ↓reduceDIte, h1, GilboaZemelStrategy.lit.injEq]
-        exact ⟨Fin.ext (by dsimp; omega), decide_eq_false (by omega)⟩
-      · have h0 : ¬ (1 + 2 * v.val = 0) := by omega
-        have h1 : 1 + 2 * v.val < 1 + 2 * paddedNumVars φ := by omega
-        simp only [h0, ↓reduceDIte, h1, GilboaZemelStrategy.lit.injEq]
-        exact ⟨Fin.ext (by dsimp; omega), decide_eq_true (by omega)⟩
-    | var v =>
-      have h0 : ¬ (1 + 2 * paddedNumVars φ + v.val = 0) := by omega
-      have h1 : ¬ (1 + 2 * paddedNumVars φ + v.val < 1 + 2 * paddedNumVars φ) := by omega
-      have h2 : 1 + 2 * paddedNumVars φ + v.val < 1 + 3 * paddedNumVars φ := by omega
-      simp only [h0, ↓reduceDIte, h1, h2, GilboaZemelStrategy.var.injEq]
-      exact Fin.ext (by dsimp; omega)
-    | cl c =>
-      have h0 : ¬ (1 + 3 * paddedNumVars φ + c.val = 0) := by omega
-      have h1 : ¬ (1 + 3 * paddedNumVars φ + c.val < 1 + 2 * paddedNumVars φ) := by omega
-      have h2 : ¬ (1 + 3 * paddedNumVars φ + c.val < 1 + 3 * paddedNumVars φ) := by omega
-      simp only [h0, ↓reduceDIte, h1, h2, GilboaZemelStrategy.cl.injEq]
-      exact Fin.ext (by dsimp; omega)
+  toFun := gzEquivToFun φ
+  invFun := gzEquivInvFun φ
+  left_inv := gzEquiv_left_inv φ
+  right_inv := gzEquiv_right_inv φ
 
 private theorem gzEquiv_zero (φ : CNF ℕ) :
     gzEquiv φ ⟨0, by rw [gilboaZemelCode_rows]; omega⟩ = .default := by
-  simp [gzEquiv]
+  simp [gzEquiv, gzEquivToFun]
 
 private theorem gzEquiv_one (φ : CNF ℕ) :
     gzEquiv φ ⟨1, by rw [gilboaZemelCode_rows]; have := paddedNumVars_ge_three φ; omega⟩ =
       .lit ⟨0, by have := paddedNumVars_ge_three φ; omega⟩ true := by
   have h1 : 1 < 1 + 2 * paddedNumVars φ := by have := paddedNumVars_ge_three φ; omega
-  simp [gzEquiv, h1]
+  simp [gzEquiv, gzEquivToFun, h1]
 
 private theorem gilboaZemelCode_A_eq (φ : CNF ℕ) (i j : Fin (gilboaZemelCode φ).rows) :
     (gilboaZemelCode φ).toSymGame.A i j =
@@ -1176,7 +1187,7 @@ private theorem gilboaZemelCode_A_eq (φ : CNF ℕ) (i j : Fin (gilboaZemelCode 
     change (((gzMatA (paddedNumVars φ) (paddedCNF φ) _).getD i.val []).getD j.val 0 : ℝ) = _
     rw [gzMatA_getD hi hj]
   rw [hA_lhs]
-  dsimp only [gzEquiv, Equiv.coe_fn_mk, gzEntry]
+  dsimp only [gzEquiv, gzEquivToFun, Equiv.coe_fn_mk, gzEntry]
   by_cases hi0 : i.val = 0
   · simp [hi0]
   · simp only [hi0, ↓reduceIte, ↓reduceDIte]
@@ -1303,14 +1314,13 @@ private theorem gilboaZemelCode_mem_SymGameHasNashPayoffGe_iff (φ : CNF ℕ) :
   rw [mem_SAT, ← satisfiable_paddedCNFFin_iff φ]
   change _ ↔ (gilboaZemelCode φ).IsSymmetric ∧ _
   rw [and_iff_right (gilboaZemelCode_isSymmetric φ)]
-  have hN3 : (3 : ℝ) ≤ (paddedNumVars φ : ℝ) := by exact_mod_cast paddedNumVars_ge_three φ
   constructor
   · rintro ⟨α, hα⟩
     refine ⟨_, _, (isNash_gilboaZemelCode_iff φ).2 (Or.inr ⟨α, hα, rfl, rfl⟩), ?_⟩
     rw [payoff₁_relabel (gzEquiv φ) (gilboaZemelCode_A_eq φ),
       payoff₁_gilboaZemelGame_assignment (by have := paddedNumVars_ge_three φ; omega)]
     norm_num
-    linarith
+    cast_linarith only [paddedNumVars_ge_three φ]
   · rintro ⟨x, y, hNash, hpay⟩
     rcases (isNash_gilboaZemelCode_iff φ).1 hNash with ⟨rfl, rfl⟩ | ⟨α, hα, -, -⟩
     · rw [payoff₁_relabel (gzEquiv φ) (gilboaZemelCode_A_eq φ),
@@ -1325,14 +1335,13 @@ private theorem gilboaZemelCode_mem_SymGameHasNashTotalPayoffGe_iff (φ : CNF �
   change _ ↔ (gilboaZemelCode φ).IsSymmetric ∧ _
   rw [and_iff_right (gilboaZemelCode_isSymmetric φ)]
   have hsym : (gilboaZemelCode φ).toSymGame.IsSymmetric := rfl
-  have hN3 : (3 : ℝ) ≤ (paddedNumVars φ : ℝ) := by exact_mod_cast paddedNumVars_ge_three φ
   constructor
   · rintro ⟨α, hα⟩
     refine ⟨_, _, (isNash_gilboaZemelCode_iff φ).2 (Or.inr ⟨α, hα, rfl, rfl⟩), ?_⟩
     rw [hsym.payoff₂_eq, payoff₁_relabel (gzEquiv φ) (gilboaZemelCode_A_eq φ),
       payoff₁_gilboaZemelGame_assignment (by have := paddedNumVars_ge_three φ; omega)]
     norm_num
-    linarith
+    cast_linarith only [paddedNumVars_ge_three φ]
   · rintro ⟨x, y, hNash, hpay⟩
     rcases (isNash_gilboaZemelCode_iff φ).1 hNash with ⟨rfl, rfl⟩ | ⟨α, hα, -, -⟩
     · rw [hsym.payoff₂_eq, payoff₁_relabel (gzEquiv φ) (gilboaZemelCode_A_eq φ),

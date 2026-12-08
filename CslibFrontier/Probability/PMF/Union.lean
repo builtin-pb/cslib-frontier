@@ -9,6 +9,8 @@ module
 
 public import CslibFrontier.Probability.PMF
 import CslibFrontier.Probability.PMF.Event
+import CslibFrontier.Probability.PMF.UniformPoint
+import CslibFrontier.Tactic.ENNRealToReal
 import Mathlib.Data.Finset.Powerset
 import Mathlib.Probability.ProbabilityMassFunction.Basic
 
@@ -40,6 +42,8 @@ generalizes the disjoint case to events that overlap at most `Q` times.
   finitely many predicates, their probabilities add up to at most `Q`.
 * `Cslib.Probability.PMF.toOuterMeasure_lookup_isSome_le`: the union bound for finding a random
   key in an association list.
+* `Cslib.Probability.PMF.sum_exists_eq_true_bind_le`: finite union bound for Boolean predicates
+  implied pointwise by a family of finite existential witnesses.
 -/
 
 public section
@@ -74,9 +78,7 @@ events is at most the sum of their probabilities. -/
 theorem toOuterMeasure_toReal_biUnion_finset_le {ι : Type*} (p : PMF α) (J : Finset ι)
     (B : ι → Set α) :
     (p.toOuterMeasure (⋃ j ∈ J, B j)).toReal ≤ ∑ j ∈ J, (p.toOuterMeasure (B j)).toReal := by
-  rw [← ENNReal.toReal_sum fun j _ => toOuterMeasure_ne_top p (B j)]
-  exact ENNReal.toReal_mono (ENNReal.sum_ne_top.2 fun j _ => toOuterMeasure_ne_top p (B j))
-    (MeasureTheory.measure_biUnion_finset_le J B)
+  ennreal_to_real using MeasureTheory.measure_biUnion_finset_le (μ := p.toOuterMeasure) J B
 
 /-- **Uniform finite union bound** for real-valued probabilities: if every outcome in `E` belongs
 to some event `B i` (`i ∈ J`) and each `B i` has probability at most `c`, then
@@ -95,11 +97,9 @@ theorem toOuterMeasure_toReal_le_card_mul {ι : Type*} (p : PMF α) (J : Finset 
 `(p.toOuterMeasure E).toReal ≤ (p.toOuterMeasure s).toReal + (p.toOuterMeasure t).toReal`. -/
 theorem toOuterMeasure_toReal_le_add (p : PMF α) {E s t : Set α}
     (hsub : ∀ x ∈ E, x ∈ s ∨ x ∈ t) :
-    (p.toOuterMeasure E).toReal ≤ (p.toOuterMeasure s).toReal + (p.toOuterMeasure t).toReal :=
-  (ENNReal.toReal_mono (toOuterMeasure_ne_top p _)
-    (p.toOuterMeasure.mono (s₁ := E) (s₂ := s ∪ t) hsub)).trans <|
-    ENNReal.toReal_le_add (MeasureTheory.measure_union_le s t)
-      (toOuterMeasure_ne_top p s) (toOuterMeasure_ne_top p t)
+    (p.toOuterMeasure E).toReal ≤ (p.toOuterMeasure s).toReal + (p.toOuterMeasure t).toReal := by
+  ennreal_to_real using (p.toOuterMeasure.mono (s₁ := E) (s₂ := s ∪ t) hsub).trans
+    (MeasureTheory.measure_union_le (μ := p.toOuterMeasure) s t)
 
 /-- If a symmetric event has probability at most `ε` for each pair of distinct elements of
 `s`, it holds for some such pair with probability at most `(s.card.choose 2) * ε`. -/
@@ -194,5 +194,20 @@ theorem toOuterMeasure_lookup_isSome_le {κ V : Type*} [BEq κ] [LawfulBEq κ] (
       (by rw [List.length_map]))
   obtain ⟨e, he, hit⟩ := List.lookup_isSome_iff.mp ha
   exact List.mem_map.mpr ⟨e, he, (eq_of_beq hit).symm⟩
+
+/-- Finite union bound for Boolean predicates: if `f a = true` implies `P a b = true` for some
+witness `b : β`, then `Pr[f a = true] ≤ ∑ b, Pr[P a b = true]`. -/
+theorem sum_exists_eq_true_bind_le {β : Type*} [Fintype β]
+    (μ : PMF α) (P : α → β → Bool) (f : α → Bool)
+    (hf : ∀ a, f a = true → ∃ b, P a b = true) :
+    (μ.bind fun a => _root_.PMF.pure (f a)) true ≤
+      ∑ b : β, (μ.bind fun a => _root_.PMF.pure (P a b)) true := by
+  have hcov : {a | f a = true} ⊆ ⋃ b ∈ (Finset.univ : Finset β), {a | P a b = true} :=
+    fun a ha => let ⟨b, hb⟩ := hf a ha; Set.mem_iUnion₂.mpr ⟨b, Finset.mem_univ b, hb⟩
+  have hle : μ.toOuterMeasure {a | f a = true} ≤
+      ∑ b : β, μ.toOuterMeasure {a | P a b = true} :=
+    (MeasureTheory.measure_mono hcov).trans
+      (MeasureTheory.measure_biUnion_finset_le Finset.univ fun b => {a | P a b = true})
+  simpa only [← bind_pure_decide_apply_true, Bool.decide_eq_true] using hle
 
 end Cslib.Probability.PMF

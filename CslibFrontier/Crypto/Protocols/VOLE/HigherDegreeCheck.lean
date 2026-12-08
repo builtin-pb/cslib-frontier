@@ -26,11 +26,10 @@ import CslibFrontier.Languages.Probabilistic.RandomOracle.Probabilistic
 import CslibFrontier.Probability.LinearCombination
 import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.PMF.Event
-import CslibFrontier.Probability.PMF.EventBind
 import CslibFrontier.Probability.PMF.PolynomialAgreement
 import CslibFrontier.Probability.PMF.Uniform
-import CslibFrontier.Probability.PMF.UniformBound
 import CslibFrontier.Tactic.PMFSwap
+import CslibFrontier.Tactic.SuppCases
 import CslibFrontier.Tactic.UniformRelabel
 import Mathlib.Algebra.MvPolynomial.CommRing
 import Mathlib.Algebra.Polynomial.Roots
@@ -683,10 +682,7 @@ theorem qsMaskedCheckSimulate_accepts {d : ℕ} (hd : 1 ≤ d)
     {view : (F × (Fin (n + (d - 1)) → F)) × Transcript (qsMaskedCheckSpec F ι n d)}
     (hv : view ∈ (ProbComp.eval (qsMaskedCheckSimulate d constraints)).support) :
     QSMaskedCheckAccepts d constraints view.1 view.2 := by
-  simp only [qsMaskedCheckSimulate, ProbComp.eval_bind, ProbComp.eval_uniform,
-    ProbComp.eval_pure, PMF.mem_support_bind_iff, PMF.mem_support_uniformOfFintype,
-    true_and, PMF.mem_support_pure_iff] at hv
-  obtain ⟨delta, q, d_corr, r, hiReply, rfl⟩ := hv
+  supp_cases hv [qsMaskedCheckSimulate] with ⟨delta, q, d_corr, r, hiReply, rfl⟩
   change qsMaskedCheckValue d constraints delta q d_corr r =
     qsPolySum d (qsConsReply d _ hiReply) delta
   rw [qsPolySum_qsConsReply hd]
@@ -1089,9 +1085,7 @@ theorem qsMaskedCheckReceiverSimulate_accepts {Aux View : Type} {d : ℕ} (hd : 
       (ProbComp.eval (qsMaskedCheckReceiverSimulate d constraints V z)).support) :
     QSMaskedCheckAccepts d constraints share transcript := by
   rw [qsMaskedCheckReceiverSimulate_eq] at hv
-  simp only [PMF.monad_bind_eq_bind, PMF.monad_pure_eq_pure,
-    PMF.mem_support_bind_iff, PMF.mem_support_pure_iff, Prod.mk.injEq] at hv
-  rcases hv with ⟨_, _, _, _, _, _, _, _, _, _, ⟨_, _⟩, _, _, _, _, _, _, _, rfl, rfl, -⟩
+  supp_cases hv
   change qsMaskedCheckValue d constraints _ _ _ _ = qsPolySum d (qsConsReply d _ _) _
   rw [qsPolySum_qsConsReply hd]
   ring
@@ -1367,9 +1361,9 @@ theorem toOuterMeasure_qsMaskedCheckValue_le [Fintype F] [DecidableEq F] {C ι :
   refine le_of_eq_of_le (congrArg (PMF.toOuterMeasure · {true}) ?_)
     (toOuterMeasure_qsHomogLinearBatch_le ι_C constraints hdeg w' v_w hfalse
       fun r => (a r).map fun rep => rep - mask)
-  simp only [PMF.monad_bind_eq_bind, PMF.monad_pure_eq_pure, PMF.bind_map, Function.comp_def]
-  exact congrArg _ (funext fun r => congrArg _ (funext fun reply =>
-    congrArg _ (funext fun c => congrArg PMF.pure (decide_eq_decide.mpr (hval r c reply)))))
+  simp only [pmf_norm]
+  pmf_swap with r reply c
+  exact congrArg PMF.pure (decide_eq_decide.mpr (hval r c reply))
 
 /-- Exact bijection between grinding-accepted `λ`-bit challenges
 (`FAEST.Challenge.grindingAccepted`) and `BitString (λ - w_grind)`. -/
@@ -1639,7 +1633,6 @@ private theorem toOuterMeasure_answer_query_le_add_swapped {V : Type}
   classical
   let d : K → PMF V := fun _ => PMF.uniformOfFintype V
   let post : S × (K → V) → PMF Bool := fun sh => distK.bind fun k => body sh.1 k (sh.2 k)
-  have hcomp := congrArg (PMF.bind · post) (run_interpret_answer_complete_prob d M (fun _ => none))
   have heq_eager : (do
         let H ← PMF.uniformOfFintype (K → V)
         let s ← OracleComp.interpret
@@ -1648,22 +1641,16 @@ private theorem toOuterMeasure_answer_query_le_add_swapped {V : Type}
         body s k (H k)) =
       (ProbOracleComp.runWith (memoize d) M []).bind fun sc =>
         distK.bind fun k => (complete d (ofList sc.2)).bind fun H => body sc.1 k (H k) := by
-    have hcomp' : (ProbOracleComp.runWith (answer d) M (fun _ => none)).bind (fun sc =>
-          (complete d sc.2).bind fun H => distK.bind fun k => body sc.1 k (H k)) =
-        (PMF.uniformOfFintype (K → V)).bind fun H =>
-          (OracleComp.interpret
-            (OracleComp.sumHandler ProbComp.unifOracle (fun k => PMF.pure (H k))) M).bind
-            fun s => distK.bind fun k => body s k (H k) := by
-      simpa only [PMF.monad_bind_eq_bind, PMF.bind_bind, PMF.bind_map, Function.comp_def,
-        complete_empty, d, PMF.pi_uniformOfFintype, post] using hcomp
+    have hcomp := congrArg (PMF.bind · post)
+      (run_interpret_answer_complete_prob d M (fun _ => none))
+    simp only [pmf_norm, complete_empty, d, PMF.pi_uniformOfFintype, post] at hcomp
     have hmemo := congrArg
       (PMF.bind · (fun sc : S × Cache (fun _ : K => V) =>
         (complete d sc.2).bind fun H => distK.bind fun k => body sc.1 k (H k)))
       (run_interpret_memoize_prob d M [])
-    simp only [PMF.bind_map, ofList_nil] at hmemo
-    simp only [PMF.monad_bind_eq_bind, ← hcomp', ← hmemo, Function.comp_def]
-    congr 1 with sc : 1
-    exact PMF.bind_comm _ _ _
+    simp only [pmf_norm, ofList_nil, d] at hmemo
+    simp only [PMF.monad_bind_eq_bind, ← hcomp, ← hmemo]
+    pmf_swap
   rw [heq_eager, PMF.toOuterMeasure_apply_singleton]
   refine PMF.bind_apply_le_on_support _ fun sc hsc => ?_
   rcases sc with ⟨s, cache⟩
@@ -1708,7 +1695,8 @@ private theorem toOuterMeasure_answer_query_le_add_swapped {V : Type}
             _ = (T.card : ℝ≥0∞) * δ_K := by rw [Finset.sum_const, nsmul_eq_mul]
             _ ≤ (q : ℝ≥0∞) * δ_K := by gcongr
         · dsimp only [g]
-          rw [← PMF.bind_apply, PMF.bind_comm, ← PMF.toOuterMeasure_apply_singleton]
+          rw [← PMF.bind_apply, ← PMF.toOuterMeasure_apply_singleton]
+          pmf_hoist (PMF.uniformOfFintype V)
           exact hbody s
 
 private theorem toOuterMeasure_domainSeparated_query_le_add_swapped
@@ -1761,10 +1749,9 @@ private theorem toOuterMeasure_domainSeparated_query_le_add_swapped
       _ = ((PMF.uniformOfFintype (K₁ → V)).bind fun H₁ =>
             (PMF.uniformOfFintype (K₂ → V)).map fun H₂ => (H₁, H₂)).bind post := by
           rw [uniform_split_of_disjoint_range ι₁ ι₂ hdisj]
-      _ = (PMF.uniformOfFintype (K₁ → V)).bind fun H₁ =>
-            (PMF.uniformOfFintype (K₂ → V)).bind fun H₂ => post (H₁, H₂) := by
-          simp only [PMF.bind_bind, PMF.bind_map, Function.comp_def]
-      _ = _ := PMF.bind_comm _ _ _
+      _ = _ := by
+          simp only [pmf_norm]
+          pmf_swap
   rw [hfactor, PMF.toOuterMeasure_bind_apply]
   refine PMF.tsum_mul_le_of_forall_le _ fun H₂ => ?_
   let M' : ProbOracleComp (fun _ : K₁ => V) S :=

@@ -219,67 +219,79 @@ theorem validDeclaredInput_toColoringCNF (q : ℕ) (G : Graph) :
   rw [CNF.validDeclaredInput_eq_true_iff, vars_toColoringCNF]
   exact ⟨fun _ hc => length_clause_toColoringCNF_le hc, Finset.Subset.rfl⟩
 
+private theorem coloringDomain_pos_and_div_lt {q : ℕ} {G : Graph}
+    (k : ↥(Finset.range (q * G.distinctVertices.length))) :
+    0 < q ∧ k.val / q < G.distinctVertices.length := by
+  have hk := Finset.mem_range.mp k.property
+  have hq : 0 < q := by
+    by_contra h0
+    have : q = 0 := by omega
+    subst this
+    simp at hk
+  exact ⟨hq, (Nat.div_lt_iff_lt_mul hq).mpr (by simpa only [Nat.mul_comm] using hk)⟩
+
+private theorem coloringDomainEquiv_toFun_mem {q : ℕ} {G : Graph}
+    (p : ↥(G.vertices.toFinset ×ˢ Finset.range q)) :
+    coloringVar q G p.val ∈ Finset.range (q * G.distinctVertices.length) := by
+  have hp := Finset.mem_product.mp p.property
+  have hvG : p.val.1 ∈ G.vertices := List.mem_toFinset.mp hp.1
+  have hc : p.val.2 < q := Finset.mem_range.mp hp.2
+  have hidx : G.distinctVertices.idxOf p.val.1 < G.distinctVertices.length :=
+    List.idxOf_lt_length_iff.mpr (Graph.mem_distinctVertices.mpr hvG)
+  have h1 : q * G.distinctVertices.idxOf p.val.1 + p.val.2 <
+      q * (G.distinctVertices.idxOf p.val.1 + 1) := by
+    rw [Nat.mul_add, Nat.mul_one]
+    omega
+  exact Finset.mem_range.mpr (h1.trans_le (Nat.mul_le_mul_left q (Nat.succ_le_of_lt hidx)))
+
+private theorem coloringDomainEquiv_invFun_mem {q : ℕ} {G : Graph}
+    (k : ↥(Finset.range (q * G.distinctVertices.length))) :
+    (G.distinctVertices[k.val / q]'(coloringDomain_pos_and_div_lt k).2, k.val % q) ∈
+      G.vertices.toFinset ×ˢ Finset.range q := by
+  obtain ⟨hq, hdiv⟩ := coloringDomain_pos_and_div_lt k
+  exact Finset.mem_product.mpr
+    ⟨List.mem_toFinset.mpr (Graph.mem_distinctVertices.mp (List.getElem_mem hdiv)),
+      Finset.mem_range.mpr (Nat.mod_lt k.val hq)⟩
+
+private theorem coloringDomainEquiv_left_inv {q : ℕ} {G : Graph}
+    (p : ↥(G.vertices.toFinset ×ˢ Finset.range q)) :
+    (⟨(G.distinctVertices[coloringVar q G p.val / q]'(coloringDomain_pos_and_div_lt
+        ⟨coloringVar q G p.val, coloringDomainEquiv_toFun_mem p⟩).2,
+        coloringVar q G p.val % q),
+      coloringDomainEquiv_invFun_mem ⟨coloringVar q G p.val, coloringDomainEquiv_toFun_mem p⟩⟩ :
+      ↥(G.vertices.toFinset ×ˢ Finset.range q)) = p := by
+  have hp := Finset.mem_product.mp p.property
+  have hvG : p.val.1 ∈ G.vertices := List.mem_toFinset.mp hp.1
+  have hc : p.val.2 < q := Finset.mem_range.mp hp.2
+  have hq : 0 < q := Nat.zero_lt_of_lt hc
+  have hdiv : (q * G.distinctVertices.idxOf p.val.1 + p.val.2) / q =
+      G.distinctVertices.idxOf p.val.1 := by
+    rw [Nat.add_comm, Nat.add_mul_div_left _ _ hq, Nat.div_eq_of_lt hc, Nat.zero_add]
+  have hmod : (q * G.distinctVertices.idxOf p.val.1 + p.val.2) % q = p.val.2 := by
+    rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hc]
+  refine Subtype.ext (Prod.ext ?_ hmod)
+  simp only [coloringVar, hdiv]
+  exact List.getElem_idxOf (List.idxOf_lt_length_iff.mpr (Graph.mem_distinctVertices.mpr hvG))
+
+private theorem coloringDomainEquiv_right_inv {q : ℕ} {G : Graph}
+    (k : ↥(Finset.range (q * G.distinctVertices.length))) :
+    coloringVar q G
+        (G.distinctVertices[k.val / q]'(coloringDomain_pos_and_div_lt k).2, k.val % q) = k.val := by
+  have hdiv := (coloringDomain_pos_and_div_lt k).2
+  dsimp only [coloringVar]
+  rw [(Graph.nodup_distinctVertices G).idxOf_getElem (k.val / q) hdiv]
+  have := Nat.div_add_mod k.val q
+  omega
+
 /-- Variable-domain bijection `G.1.toFinset ×ˢ Finset.range q ≃ Finset.range (q * |V|)`. -/
 private def coloringDomainEquiv (q : ℕ) (G : Graph) :
     ↥(G.vertices.toFinset ×ˢ Finset.range q) ≃ ↥(Finset.range (q * G.distinctVertices.length)) where
-  toFun p := ⟨coloringVar q G p.val, by
-    have hp := Finset.mem_product.mp p.property
-    have hvG : p.val.1 ∈ G.vertices := List.mem_toFinset.mp hp.1
-    have hc : p.val.2 < q := Finset.mem_range.mp hp.2
-    have hidx : G.distinctVertices.idxOf p.val.1 < G.distinctVertices.length :=
-      List.idxOf_lt_length_iff.mpr (Graph.mem_distinctVertices.mpr hvG)
-    have h1 : q * G.distinctVertices.idxOf p.val.1 + p.val.2 <
-        q * (G.distinctVertices.idxOf p.val.1 + 1) := by
-      rw [Nat.mul_add, Nat.mul_one]
-      omega
-    exact Finset.mem_range.mpr (h1.trans_le (Nat.mul_le_mul_left q (Nat.succ_le_of_lt hidx)))⟩
-  invFun k := ⟨(G.distinctVertices[k.val / q]'(by
-      have hq : 0 < q := by
-        by_contra h0
-        have : q = 0 := by omega
-        have hk := Finset.mem_range.mp k.property
-        subst this
-        simp at hk
-      exact (Nat.div_lt_iff_lt_mul hq).mpr
-        (by simpa only [Nat.mul_comm] using Finset.mem_range.mp k.property)), k.val % q), by
-    have hk := Finset.mem_range.mp k.property
-    have hq : 0 < q := by
-      by_contra h0
-      have : q = 0 := by omega
-      subst this
-      simp at hk
-    have hdiv : k.val / q < G.distinctVertices.length :=
-      (Nat.div_lt_iff_lt_mul hq).mpr (by simpa only [Nat.mul_comm] using hk)
-    exact Finset.mem_product.mpr
-      ⟨List.mem_toFinset.mpr (Graph.mem_distinctVertices.mp (List.getElem_mem hdiv)),
-        Finset.mem_range.mpr (Nat.mod_lt k.val hq)⟩⟩
-  left_inv p := by
-    have hp := Finset.mem_product.mp p.property
-    have hvG : p.val.1 ∈ G.vertices := List.mem_toFinset.mp hp.1
-    have hc : p.val.2 < q := Finset.mem_range.mp hp.2
-    have hq : 0 < q := Nat.zero_lt_of_lt hc
-    have hdiv : (q * G.distinctVertices.idxOf p.val.1 + p.val.2) / q =
-        G.distinctVertices.idxOf p.val.1 := by
-      rw [Nat.add_comm, Nat.add_mul_div_left _ _ hq, Nat.div_eq_of_lt hc, Nat.zero_add]
-    have hmod : (q * G.distinctVertices.idxOf p.val.1 + p.val.2) % q = p.val.2 := by
-      rw [Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hc]
-    refine Subtype.ext (Prod.ext ?_ hmod)
-    simp only [coloringVar, hdiv]
-    exact List.getElem_idxOf (List.idxOf_lt_length_iff.mpr (Graph.mem_distinctVertices.mpr hvG))
-  right_inv k := by
-    have hk := Finset.mem_range.mp k.property
-    have hq : 0 < q := by
-      by_contra h0
-      have : q = 0 := by omega
-      subst this
-      simp at hk
-    have hdiv : k.val / q < G.distinctVertices.length :=
-      (Nat.div_lt_iff_lt_mul hq).mpr (by simpa only [Nat.mul_comm] using hk)
-    refine Subtype.ext ?_
-    dsimp only [coloringVar]
-    rw [(Graph.nodup_distinctVertices G).idxOf_getElem (k.val / q) hdiv]
-    have := Nat.div_add_mod k.val q
-    omega
+  toFun p := ⟨coloringVar q G p.val, coloringDomainEquiv_toFun_mem p⟩
+  invFun k :=
+    ⟨(G.distinctVertices[k.val / q]'(coloringDomain_pos_and_div_lt k).2, k.val % q),
+      coloringDomainEquiv_invFun_mem k⟩
+  left_inv := coloringDomainEquiv_left_inv
+  right_inv k := Subtype.ext (coloringDomainEquiv_right_inv k)
 
 /-- Explicit bijection between satisfying assignments of `G.toColoringCNF q` on
 `Finset.range (q * |V|)` and proper `q`-colourings of `G.induced`. -/
@@ -288,7 +300,7 @@ noncomputable def coloringCNFEquiv (q : ℕ) (G : Graph) :
       (G.toColoringCNF q).eval
         (fun k => if hk : k ∈ Finset.range (q * G.distinctVertices.length) then σ ⟨k, hk⟩
           else false) = true} ≃
-      G.induced.Coloring (Fin q) := by
+      G.induced.Coloring (Fin q) :=
   let eAssign :
       {σ : Finset.range (q * G.distinctVertices.length) → Bool //
         (G.toColoringCNF q).eval
@@ -325,7 +337,7 @@ noncomputable def coloringCNFEquiv (q : ℕ) (G : Graph) :
         congrArg σ.val ((coloringDomainEquiv q G).apply_symm_apply k))
       right_inv := fun σ => Subtype.ext (funext fun p =>
         congrArg σ.val ((coloringDomainEquiv q G).symm_apply_apply p)) }
-  exact eAssign.trans (CNF.coloringCNFEquiv (G := G.induced) fun _ _ =>
+  eAssign.trans (CNF.coloringCNFEquiv (G := G.induced) fun _ _ =>
     Graph.induced_adj.trans Graph.toSimpleGraph_adj)
 
 /-- **Exact model count of `G.toColoringCNF q`**: number of proper `q`-colourings of `G.induced`. -/
@@ -454,7 +466,7 @@ theorem length_clause_toPerfectMatchingCNF {G : Graph} {c : Clause ℕ}
 
 /-- `G.edgeList` has at most `G.2.length` entries. -/
 theorem length_edgeList_le (G : Graph) : G.edgeList.length ≤ G.edges.length :=
-  (List.eraseDupsBy_sublist _).length_le.trans List.filter_sublist.length_le
+  List.eraseDupsBy_sublist.length_le.trans List.filter_sublist.length_le
 
 private theorem mem_perfectMatchingWires_lt (G : Graph) :
     ∀ ws ∈ G.perfectMatchingWires, ∀ w ∈ ws, w < G.edgeList.length := by
@@ -525,6 +537,66 @@ theorem numVars_toPerfectMatchingCNF_le_enc (G : Graph) :
   have h4 := Graph.length_vertices_add_length_edges_le_encGraph G
   omega
 
+private theorem perfectMatchingCircuit_to_positions (G : Graph)
+    (x : Fin G.edgeList.length → Bool)
+    (hx : evalOutput (List.ofFn x) G.perfectMatchingCircuit.gates
+      G.perfectMatchingCircuit.outWire = true) :
+    let S := (Finset.univ.filter fun i : Fin G.edgeList.length => x i = true).map
+      ⟨Fin.val, Fin.val_injective⟩
+    (∀ i ∈ S, i < G.edgeList.length) ∧
+      ∀ v ∈ G.vertices, ∃! i, i < G.edgeList.length ∧
+        Graph.incident (G.edgeList.getD i (0, 0)) v = true ∧ i ∈ S := by
+  dsimp only [perfectMatchingCircuit] at hx
+  have hev := evalOutput_seqExactlyOneAll (x := List.ofFn x)
+    (wss := G.perfectMatchingWires)
+    (by simpa only [List.length_ofFn] using mem_perfectMatchingWires_lt G)
+  simp only [List.length_ofFn] at hev
+  rw [hev, List.all_eq_true] at hx
+  refine ⟨fun i hi => ?_, fun v hv => ?_⟩
+  · obtain ⟨j, _, rfl⟩ := Finset.mem_map.mp hi
+    exact j.isLt
+  · have hv' : v ∈ G.distinctVertices := Graph.mem_distinctVertices.mpr hv
+    let ws := (List.range G.edgeList.length).filter fun i =>
+      Graph.incident (G.edgeList.getD i (0, 0)) v
+    have hws : ws ∈ G.perfectMatchingWires := List.mem_map.mpr ⟨v, hv', rfl⟩
+    have hcnt := of_decide_eq_true (hx ws hws)
+    rw [List.countP_eq_length_filter, List.filter_filter,
+      List.length_filter_range_eq_one_iff] at hcnt
+    obtain ⟨i, ⟨hi, hp⟩, huniq⟩ := hcnt
+    rw [Bool.and_eq_true, List.getD_ofFn_of_lt x hi false] at hp
+    refine ⟨i, ⟨hi, hp.2, Finset.mem_map.mpr
+      ⟨⟨i, hi⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp.1⟩, rfl⟩⟩, ?_⟩
+    intro j ⟨hj, hjinc, hjs⟩
+    obtain ⟨j', hj', rfl⟩ := Finset.mem_map.mp hjs
+    have hjxt := (Finset.mem_filter.mp hj').2
+    refine huniq j'.val ⟨j'.isLt, ?_⟩
+    rw [Bool.and_eq_true, List.getD_ofFn_of_lt x j'.isLt false]
+    exact ⟨hjxt, hjinc⟩
+
+private theorem perfectMatchingCircuit_of_positions (G : Graph) (S : Finset ℕ)
+    (hS : ∀ v ∈ G.vertices, ∃! i, i < G.edgeList.length ∧
+      Graph.incident (G.edgeList.getD i (0, 0)) v = true ∧ i ∈ S) :
+    evalOutput (List.ofFn fun i : Fin G.edgeList.length => decide (i.val ∈ S))
+      G.perfectMatchingCircuit.gates G.perfectMatchingCircuit.outWire = true := by
+  dsimp only [perfectMatchingCircuit]
+  have hev := evalOutput_seqExactlyOneAll
+    (x := List.ofFn fun i : Fin G.edgeList.length => decide (i.val ∈ S))
+    (wss := G.perfectMatchingWires)
+    (by simpa only [List.length_ofFn] using mem_perfectMatchingWires_lt G)
+  simp only [List.length_ofFn] at hev
+  rw [hev, List.all_eq_true]
+  intro ws hws
+  simp only [perfectMatchingWires, List.mem_map, Graph.mem_distinctVertices] at hws
+  obtain ⟨v, hv, rfl⟩ := hws
+  rw [decide_eq_true_eq, List.countP_eq_length_filter, List.filter_filter,
+    List.length_filter_range_eq_one_iff]
+  obtain ⟨i, ⟨hi, hinc, hiS⟩, huniq⟩ := hS v hv
+  refine ⟨i, ⟨hi, ?_⟩, fun j ⟨hj, hjp⟩ => huniq j ⟨hj, ?_⟩⟩
+  · rw [Bool.and_eq_true, List.getD_ofFn_of_lt _ hi false, decide_eq_true_eq]
+    exact ⟨hiS, hinc⟩
+  · rw [Bool.and_eq_true, List.getD_ofFn_of_lt _ hj false, decide_eq_true_eq] at hjp
+    exact ⟨hjp.2, hjp.1⟩
+
 /-- Explicit bijection between declared-range models of `G.toPerfectMatchingCNF` and perfect
 matchings of `G.induced`. -/
 noncomputable def perfectMatchingCNFEquiv (G : Graph) :
@@ -534,7 +606,7 @@ noncomputable def perfectMatchingCNFEquiv (G : Graph) :
           if hw : w ∈ Finset.range (G.edgeList.length + G.perfectMatchingCircuit.gates.length) then
             σ ⟨w, hw⟩
           else false) = true} ≃
-      {M : G.induced.Subgraph // M.IsPerfectMatching} := by
+      {M : G.induced.Subgraph // M.IsPerfectMatching} :=
   have hcode := isCodeFrom_seqExactlyOneAll G.edgeList.length (mem_perfectMatchingWires_lt G)
   have ho := outWire_seqExactlyOneAll_lt G.edgeList.length (mem_perfectMatchingWires_lt G)
   let e1 := (tseitinSatAssignmentEquiv hcode ho).symm
@@ -546,68 +618,19 @@ noncomputable def perfectMatchingCNFEquiv (G : Graph) :
           Graph.incident (G.edgeList.getD i (0, 0)) v = true ∧ i ∈ S} :=
     { toFun := fun x =>
         ⟨(Finset.univ.filter fun i : Fin G.edgeList.length => x.val i = true).map
-            ⟨Fin.val, Fin.val_injective⟩, by
-          have hx := x.property
-          dsimp only [perfectMatchingCircuit] at hx
-          have hev := evalOutput_seqExactlyOneAll (x := List.ofFn x.val)
-            (wss := G.perfectMatchingWires)
-            (by simpa only [List.length_ofFn] using mem_perfectMatchingWires_lt G)
-          simp only [List.length_ofFn] at hev
-          rw [hev, List.all_eq_true] at hx
-          refine ⟨fun i hi => ?_, fun v hv => ?_⟩
-          · obtain ⟨j, _, rfl⟩ := Finset.mem_map.mp hi
-            exact j.isLt
-          · have hv' : v ∈ G.distinctVertices := Graph.mem_distinctVertices.mpr hv
-            let ws := (List.range G.edgeList.length).filter fun i =>
-              Graph.incident (G.edgeList.getD i (0, 0)) v
-            have hws : ws ∈ G.perfectMatchingWires := List.mem_map.mpr ⟨v, hv', rfl⟩
-            have hcnt := of_decide_eq_true (hx ws hws)
-            rw [List.countP_eq_length_filter, List.filter_filter,
-              List.length_filter_range_eq_one_iff] at hcnt
-            obtain ⟨i, ⟨hi, hp⟩, huniq⟩ := hcnt
-            rw [Bool.and_eq_true, List.getD_ofFn_of_lt x.val hi false] at hp
-            refine ⟨i, ⟨hi, hp.2, Finset.mem_map.mpr
-              ⟨⟨i, hi⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hp.1⟩, rfl⟩⟩, ?_⟩
-            intro j ⟨hj, hjinc, hjs⟩
-            obtain ⟨j', hj', rfl⟩ := Finset.mem_map.mp hjs
-            have hjxt := (Finset.mem_filter.mp hj').2
-            refine huniq j'.val ⟨j'.isLt, ?_⟩
-            rw [Bool.and_eq_true, List.getD_ofFn_of_lt x.val j'.isLt false]
-            exact ⟨hjxt, hjinc⟩⟩
-      invFun := fun S => ⟨fun i => decide (i.val ∈ S.val), by
-        dsimp only [perfectMatchingCircuit]
-        have hev := evalOutput_seqExactlyOneAll
-          (x := List.ofFn fun i : Fin G.edgeList.length => decide (i.val ∈ S.val))
-          (wss := G.perfectMatchingWires)
-          (by simpa only [List.length_ofFn] using mem_perfectMatchingWires_lt G)
-        simp only [List.length_ofFn] at hev
-        rw [hev, List.all_eq_true]
-        intro ws hws
-        simp only [perfectMatchingWires, List.mem_map, Graph.mem_distinctVertices] at hws
-        obtain ⟨v, hv, rfl⟩ := hws
-        rw [decide_eq_true_eq, List.countP_eq_length_filter, List.filter_filter,
-          List.length_filter_range_eq_one_iff]
-        obtain ⟨i, ⟨hi, hinc, hiS⟩, huniq⟩ := S.property.2 v hv
-        refine ⟨i, ⟨hi, ?_⟩, fun j ⟨hj, hjp⟩ => huniq j ⟨hj, ?_⟩⟩
-        · rw [Bool.and_eq_true, List.getD_ofFn_of_lt _ hi false, decide_eq_true_eq]
-          exact ⟨hiS, hinc⟩
-        · rw [Bool.and_eq_true, List.getD_ofFn_of_lt _ hj false, decide_eq_true_eq] at hjp
-          exact ⟨hjp.2, hjp.1⟩⟩
-      left_inv := fun x => by
-        obtain ⟨x, hx⟩ := x
-        refine Subtype.ext (funext fun i => ?_)
-        cases hxi : x i <;> simp [hxi]
-      right_inv := fun S => by
-        obtain ⟨S, hS1, hS2⟩ := S
+            ⟨Fin.val, Fin.val_injective⟩,
+          perfectMatchingCircuit_to_positions G x.val x.property⟩
+      invFun := fun S =>
+        ⟨fun i => decide (i.val ∈ S.val),
+          perfectMatchingCircuit_of_positions G S.val S.property.2⟩
+      left_inv := fun ⟨x, _⟩ => Subtype.ext (funext fun i => by cases hxi : x i <;> simp [hxi])
+      right_inv := fun ⟨S, hS1, _⟩ => by
         refine Subtype.ext (Finset.ext fun i => ?_)
         simp only [Finset.mem_map, Finset.mem_filter, Finset.mem_univ, true_and,
           Function.Embedding.coeFn_mk]
-        constructor
-        · rintro ⟨j, hj, rfl⟩
-          exact decide_eq_true_eq.mp hj
-        · intro hi
-          exact ⟨⟨i, hS1 i hi⟩, decide_eq_true hi, rfl⟩ }
-  exact e1.trans (e2.trans (Graph.perfectMatchingPositionsEquiv G).symm)
+        exact ⟨fun ⟨_, hj, h⟩ => h ▸ decide_eq_true_eq.mp hj,
+          fun hi => ⟨⟨i, hS1 i hi⟩, decide_eq_true hi, rfl⟩⟩ }
+  e1.trans (e2.trans (Graph.perfectMatchingPositionsEquiv G).symm)
 
 /-- **Exact model count of `G.toPerfectMatchingCNF` on `Finset.range (|E| + gates)`**:
 equals the number of perfect matchings of `G.induced`. -/

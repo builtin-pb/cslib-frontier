@@ -341,14 +341,14 @@ class CheckOutputTests(unittest.TestCase):
         self.assertTrue(self.page("Cslib.Base").is_file())
         self.assertEqual(
             self.page("Cslib.Base").read_text(),
-            f'<code><a href="{check_docs.MATHLIB_DOCS_URL}Std/FromCslib.html">Std/FromCslib.lean</a></code> '
+            f'<code><a href={check_docs.MATHLIB_DOCS_URL}Std/FromCslib.html>Std/FromCslib.lean</a></code> '
             '<code>Cslib/Unimported.lean</code>',
         )
         self.assertEqual(
             self.page("CslibFrontier").read_text(),
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Std/Linked.html#Std.Linked">linked core</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/Data/List.html#List.map">mathlib decl</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Eq.rec">kernel recursor</a>',
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Std/Linked.html#Std.Linked>linked core</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/Data/List.html#List.map>mathlib decl</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Eq.rec>kernel recursor</a>',
         )
         trimmed = json.loads((self.docs / "declarations/declaration-data.bmp").read_text())
         self.assertEqual(set(trimmed["modules"]), {"CslibFrontier", "CslibFrontier.Current", "Cslib.Base"})
@@ -481,8 +481,8 @@ class CheckOutputTests(unittest.TestCase):
         self.assertEqual(upgraded.get("source"), "published")
         self.assertEqual(
             self.page("CslibFrontier").read_text(),
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/LinearAlgebra/Matrix/Array.html#Matrix.ofArray">ofArray</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/Tactic/TautoSet.html">specialize_all</a>',
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/LinearAlgebra/Matrix/Array.html#Matrix.ofArray>ofArray</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/Tactic/TautoSet.html>specialize_all</a>',
         )
 
     def test_trim_redirects_omitted_recursors_to_the_documented_type(self):
@@ -511,11 +511,11 @@ class CheckOutputTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             check_docs.check_output()
         expected = [
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Init/Core.html#{name}">{name}.{suffix}</a>'
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Init/Core.html#{name}>{name}.{suffix}</a>'
             for _ in prefixes for name in ("Sum", "Prod") for suffix in suffixes
         ]
         expected.append(
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#List">List.casesOn</a>'
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#List>List.casesOn</a>'
         )
         expected_text = "\n".join(expected)
         self.assertEqual(self.page("CslibFrontier").read_text(), expected_text)
@@ -552,7 +552,7 @@ class CheckOutputTests(unittest.TestCase):
         self.write(self.docs / "declarations/declaration-data.bmp", json.dumps(self.index))
         check_docs.trim_output()
         self.assertEqual(self.page("CslibFrontier").read_text(),
-                         f'<a href="{check_docs.MATHLIB_DOCS_URL}Init/Core.html#Sum.rec">rec</a>')
+                         f'<a href={check_docs.MATHLIB_DOCS_URL}Init/Core.html#Sum.rec>rec</a>')
 
     def test_trim_remaps_moved_and_falls_back_for_omitted_published_declarations(self):
         self.index["modules"]["Mathlib.LinearAlgebra.Matrix.Defs"] = {
@@ -604,8 +604,8 @@ class CheckOutputTests(unittest.TestCase):
 
         self.assertEqual(
             self.page("CslibFrontier").read_text(),
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/LinearAlgebra/Matrix/Array.html#Matrix.ofArray">ofArray</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/Tactic/TautoSet.html">specialize_all</a>',
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/LinearAlgebra/Matrix/Array.html#Matrix.ofArray>ofArray</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/Tactic/TautoSet.html>specialize_all</a>',
         )
 
     def test_check_output_rejects_local_only_or_unremapped_published_anchor(self):
@@ -722,15 +722,15 @@ class CheckOutputTests(unittest.TestCase):
             check_docs.check_output()
 
         expected = (
-            f'<code><a href="{check_docs.MATHLIB_DOCS_URL}'
-            'Mathlib/MeasureTheory/VectorMeasure/Integral.html">'
+            f'<code><a href={check_docs.MATHLIB_DOCS_URL}'
+            'Mathlib/MeasureTheory/VectorMeasure/Integral.html>'
             'Mathlib/MeasureTheory/VectorMeasure/Integral.lean</a></code> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}'
+            f'<a href={check_docs.MATHLIB_DOCS_URL}'
             'Mathlib/MeasureTheory/VectorMeasure/Integral.html'
-            '#MeasureTheory.VectorMeasure.integral">integral</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Eq.rec">Eq.rec</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}'
-            'Mathlib/MeasureTheory/VectorMeasure/Integral.html">api-docs</a>'
+            '#MeasureTheory.VectorMeasure.integral>integral</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Eq.rec>Eq.rec</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}'
+            'Mathlib/MeasureTheory/VectorMeasure/Integral.html>api-docs</a>'
         )
         self.assertEqual(self.page(measure).read_text(), expected)
 
@@ -801,11 +801,11 @@ class CheckOutputTests(unittest.TestCase):
         self.assertFalse(self.page("Mathlib.Unlinked").exists())
         expected_current = (
             anchors
-            + '<a href="../Mathlib/GroupTheory/Perm/Support.html">import</a> '
-            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/GroupTheory/Perm/Support/Finset/Basic.html'
-            '#Equiv.Perm.support">moved</a> '
+            + '<a href=../Mathlib/GroupTheory/Perm/Support.html>import</a> '
+            f'<a href={check_docs.MATHLIB_DOCS_URL}Mathlib/GroupTheory/Perm/Support/Finset/Basic.html'
+            '#Equiv.Perm.support>moved</a> '
             '<a href="../Mathlib/GroupTheory/Perm/Support.html?q=1#Equiv.Perm.removed">removed</a> '
-            '<a href="../Mathlib/GroupTheory/Perm/Support.html">absolute</a>'
+            '<a href=../Mathlib/GroupTheory/Perm/Support.html>absolute</a>'
         )
         expected_support = (
             '<div id="Equiv.Perm.support"></div><div id="Equiv.Perm.removed"></div>'
@@ -1300,10 +1300,10 @@ class CompactionAndSubsiteLinkTests(unittest.TestCase):
         compacted = (self.docs / "CslibFrontier/A/Mod.html").read_text()
         self.assertLess(len(compacted), len(sample_page))
         self.assertIn('href="../../style.css"', compacted)
-        self.assertIn('href="Peer.html#Peer.def"', compacted)
-        self.assertIn('href="#My.thm"', compacted)
-        self.assertIn(f'href="{check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Nat"', compacted)
-        self.assertIn('<u class=f>{<u class=f>n</u>', compacted)
+        self.assertIn('href=Peer.html#Peer.def', compacted)
+        self.assertIn('href=#My.thm', compacted)
+        self.assertIn(f'href={check_docs.MATHLIB_DOCS_URL}Init/Prelude.html#Nat', compacted)
+        self.assertIn('<x-i><x-a><x-f>{<x-f>n</x-f>', compacted)
         self.assertIn('id="My.thm"', compacted)
         self.assertIn('class="gh_link"', compacted)
         self.assertNotIn("instances-for-list-EmptyType", compacted)
@@ -1329,6 +1329,21 @@ class CompactionAndSubsiteLinkTests(unittest.TestCase):
             check_docs.trim_output()
         self.assertEqual((self.docs / "CslibFrontier/A/Mod.html").read_text(), compacted)
         self.assertEqual((self.docs / "style.css").read_text(), css_once)
+
+    def test_compact_docgen_page_unquotes_only_safe_urls(self):
+        source = (
+            '<a title=\'a > b with href="./not-a-link"\' href="./Peer.html#decl">Peer</a>'
+            '<img src="./picture.svg"/>'
+            '<img src="./picture.svg" alt="Math"/>'
+            '<a href="./Peer.html?left=1&amp;right=2">Query</a>'
+        )
+        compacted = check_docs.compact_docgen_page("CslibFrontier/Mod.html", source)
+        self.assertEqual(compacted, (
+            '<a title=\'a > b with href="./not-a-link"\' href=Peer.html#decl>Peer</a>'
+            '<img src="picture.svg"/>'
+            '<img src=picture.svg alt="Math"/>'
+            '<a href="Peer.html?left=1&amp;right=2">Query</a>'
+        ))
 
     def test_compact_docgen_page_preserves_parent_dirs_in_search_form_action(self):
         cases = (
@@ -1375,6 +1390,75 @@ class CompactionAndSubsiteLinkTests(unittest.TestCase):
         cfg.assert_called_once_with()
         trim_fn.assert_called_once_with()
         out_fn.assert_not_called()
+
+    def test_rewrite_external_dependency_links_scans_each_local_page_once(self):
+        self.write(
+            self.docs / "Mathlib/Big.html",
+            '<div id="a1"></div><div id="a2"></div>',
+        )
+        self.write(
+            self.docs / "CslibFrontier/Current.html",
+            '<a href="../Mathlib/Big.html#a1">1</a>'
+            '<a href="../Mathlib/Big.html#a2">2</a>'
+            '<a href="../Mathlib/Big.html#a1">1 again</a>'
+            f'<a href="{check_docs.MATHLIB_DOCS_URL}Mathlib/Big.html#a2">2 ext</a>',
+        )
+        # Keep the page out of `published_targets` so local anchor verification runs on every link.
+        self.write(
+            self.docs.parent / check_docs.EXTERNAL_TARGETS_FILE,
+            json.dumps({"source": "published", "pages": [], "anchors": {}, "declarations": {}}),
+        )
+        # Exceed the 200-page preload threshold so scanning happens lazily inside `replace_href`.
+        modules = {"CslibFrontier.Current": {}, "Mathlib.Big": {}}
+        for i in range(205):
+            modules[f"Mathlib.Extra{i}"] = {}
+            self.write(self.docs.parent / "doc-data" / f"declaration-data-Mathlib.Extra{i}.bmp", "{}")
+        index = {"modules": modules, "declarations": {}}
+
+        with patch.object(check_docs, "page_anchors", wraps=check_docs.page_anchors) as scan:
+            kept = check_docs.rewrite_external_dependency_links(
+                self.docs, index, {"Mathlib/Big.html"},
+            )
+        self.assertEqual(kept, {"Mathlib/Big.html"})
+        big_calls = [call for call in scan.call_args_list if call.args[0] == self.docs / "Mathlib/Big.html"]
+        self.assertEqual(len(big_calls), 1)
+
+        # A missing anchor on the already-scanned page is still rejected.
+        self.write(
+            self.docs / "CslibFrontier/Current.html",
+            '<a href="../Mathlib/Big.html#a1">ok</a>'
+            '<a href="../Mathlib/Big.html#missing">bad</a>',
+        )
+        with self.assertRaises(ValueError) as error:
+            check_docs.rewrite_external_dependency_links(self.docs, index, {"Mathlib/Big.html"})
+        self.assertEqual(
+            str(error.exception),
+            "Broken dependency anchor in CslibFrontier/Current.html: Mathlib/Big.html#missing",
+        )
+
+    def test_compact_docgen_page_strips_non_markup_once(self):
+        base_head = (
+            '<html lang="en"><head>'
+            '<script defer="true" src="../.././mathjax-config.js"></script>'
+            '<script defer="true" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>'
+            '<script>const SITE_ROOT="../.././";</script>'
+            '</head><body><a href="./Peer.html#d">Peer</a></body></html>'
+        )
+        math_head = base_head.replace("</body>", "<p>$x + 1$</p></body>")
+        custom_base = base_head.replace("</head>", '<base href="../other/"/></head>')
+
+        for label, raw, expect_mathjax, expect_short in (
+            ("no math", base_head, False, True),
+            ("inline math", math_head, True, True),
+            ("custom base", custom_base, False, False),
+        ):
+            with self.subTest(label=label), patch.object(
+                check_docs, "strip_non_markup", wraps=check_docs.strip_non_markup,
+            ) as strip:
+                out = check_docs.compact_docgen_page("CslibFrontier/Mod.html", raw)
+            self.assertEqual(strip.call_count, 1)
+            self.assertEqual("mathjax-config.js" in out, expect_mathjax)
+            self.assertEqual("href=Peer.html#d" in out, expect_short)
 
 
 class CheckConfigTests(unittest.TestCase):
@@ -1473,6 +1557,26 @@ class CheckConfigTests(unittest.TestCase):
     def test_shared_packages_agree(self):
         self.manifests["guide"][2]["rev"] = "n"
         self.assert_failure("Guide and documentation lockfiles differ for MD4Lean: rev")
+
+    def test_guillemet_package_names_match_across_lockfiles(self):
+        url = "https://example.com/hyphen-dep"
+        self.manifests[""].append({**self.package("«hyphen-dep»", "h1"), "url": url})
+        self.manifests["docbuild"].append({**self.package("hyphen-dep", "h1"), "url": url})
+        self.manifests["guide"].append({**self.package("«hyphen-dep»", "h1"), "url": url})
+        self.check()
+
+        self.manifests["docbuild"][-1]["rev"] = "h2"
+        self.assert_failure(
+            'Documentation lockfile differs for «hyphen-dep»: rev is "h2" in '
+            'docbuild/lake-manifest.json but "h1" in lake-manifest.json; update '
+            "docbuild/lake-manifest.json to match the root pin"
+        )
+
+        self.manifests["docbuild"].pop()
+        self.assert_failure(
+            "Documentation lockfile omits «hyphen-dep»; copy its entry from lake-manifest.json "
+            "into docbuild/lake-manifest.json"
+        )
 
 
 class DocsCachePreparationTests(unittest.TestCase):

@@ -168,11 +168,13 @@ variable {p : δ → ProbOracleComp Memory.Op.Result α} {input : δ ↪ (Fin k 
   {output : α ↪ (Fin l → ℕ)} {safe : ℕ → δ → Memory.State → Prop}
   {time calls : δ → Memory.State → ℕ}
 
-/-- Strengthen the visible domain, and enlarge the time and `rand` budgets on it. The entry word
-and memory bounds may be used. -/
-theorem consequence {safe' : ℕ → δ → Memory.State → Prop} {time' calls' : δ → Memory.State → ℕ}
+/-- Strengthen the visible domain and enlarge the budgets, using besides the entry fits and
+memory well-formedness the admissibility of the client from the entry memory. -/
+theorem consequence_valid {safe' : ℕ → δ → Memory.State → Prop}
+    {time' calls' : δ → Memory.State → ℕ}
     (h : RealizesRand B p input output safe time calls)
-    (hsafe : ∀ w d s, (∀ i, Fits w (input d i)) → Memory.WellFormed w s → safe' w d s →
+    (hsafe : ∀ w d s, (∀ i, Fits w (input d i)) → Memory.WellFormed w s →
+      (Memory.spec w).toRandomized.withCoins.toSpec.DemonicValid s (p d) → safe' w d s →
       safe w d s ∧ time d s ≤ time' d s ∧ calls d s ≤ calls' d s) :
     RealizesRand B p input output safe' time' calls' := by
   obtain ⟨n, C, emit, he⟩ := h
@@ -180,9 +182,18 @@ theorem consequence {safe' : ℕ → δ → Memory.State → Prop} {time' calls'
   obtain ⟨hnw, hrun⟩ := he frontier src tmp hi hd hf hs
   refine ⟨hnw, fun w d x hx hin hsafe' hv => ?_⟩
   obtain ⟨hsafe, htime, hcalls⟩ := hsafe w d _
-    (fun i => congrFun hin i ▸ hx.1 (src i)) (wellFormed_memoryState hx) hsafe'
+    (fun i => congrFun hin i ▸ hx.1 (src i)) (wellFormed_memoryState hx) hv hsafe'
   exact (hrun w d x hx hin hsafe hv).mono (fun _ h => h)
     (Nat.mul_le_mul_left C (Nat.add_le_add_right htime 1)) hcalls
+
+/-- Strengthen the visible domain, and enlarge the time and `rand` budgets on it. The entry word
+and memory bounds may be used. -/
+theorem consequence {safe' : ℕ → δ → Memory.State → Prop} {time' calls' : δ → Memory.State → ℕ}
+    (h : RealizesRand B p input output safe time calls)
+    (hsafe : ∀ w d s, (∀ i, Fits w (input d i)) → Memory.WellFormed w s → safe' w d s →
+      safe w d s ∧ time d s ≤ time' d s ∧ calls d s ≤ calls' d s) :
+    RealizesRand B p input output safe' time' calls' :=
+  h.consequence_valid fun w d s hfit hmem _ hs => hsafe w d s hfit hmem hs
 
 /-- Pointwise equal clients have the same certificates. -/
 theorem congr {p' : δ → ProbOracleComp Memory.Op.Result α}
@@ -401,8 +412,7 @@ theorem exists_init_program (h : RealizesRand .exact p input output safe time ca
   rw [hm] at h₁
   have hT : 2 * k + 5 + C * (time d (Memory.State.init xs) + 1) + 1 ≤
       (C + (2 * k + 5)) * (time d (Memory.State.init xs) + 1) + 1 := by
-    have := Nat.mul_le_mul_left (2 * k + 5) (Nat.le_add_left 1 (time d (Memory.State.init xs)))
-    rw [Nat.add_mul]; omega
+    rw [Nat.add_mul, Nat.mul_add (2 * k + 5), Nat.mul_one]; omega
   obtain ⟨hhalt, hcalls, -, hlaw⟩ :=
     (ExecRandLaw.seq_det ex (h₁.map fun (v, s) => (v i, s))).program
       (tmp (Fin.castAdd (n + 1) i)) hT F fun y _ => hF _ y

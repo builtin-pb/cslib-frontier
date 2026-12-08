@@ -11,9 +11,8 @@ public import CslibFrontier.Crypto.Computational.FuzzyExtractor.Basic
 public import Mathlib.Data.Matrix.Mul
 public import Mathlib.Data.ZMod.Basic
 public import CslibFrontier.Crypto.Computational.LWE.Basic
-import CslibFrontier.Languages.Probabilistic.Norm
-import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.PMF.Uniform
+import CslibFrontier.Tactic.GameHop
 import CslibFrontier.Tactic.PMFSwap
 
 /-!
@@ -67,9 +66,9 @@ recover `s`, and derives the key from `s`.
   challenge. This is Lemma 4.7 (secret-splitting form) composed into the security part of
   Theorem 4.11.
 * `Cslib.Crypto.FuzzyExtractor.realDistribution_decodeThenExtract_add_uniform`,
-  `Cslib.Crypto.FuzzyExtractor.securityAdvantage_decodeThenExtract_add_uniform_eq_zero`: sanity
-  checks for a uniform source and the additive key derivation `ext s x = s + x`, where the real
-  and ideal distributions coincide.
+  `Cslib.Crypto.FuzzyExtractor.securityAdvantage_decodeThenExtract_add_uniform_eq_zero`,
+  `Cslib.Crypto.FuzzyExtractor.realDistribution_lweFuzzyExtractor_uniform`: sanity
+  checks for a uniform source, where the real and ideal distributions coincide.
 
 ## What is not proved
 
@@ -356,6 +355,29 @@ noncomputable def lweFuzzyExtractor (m k l q : ℕ) [NeZero q]
     FuzzyExtractor (Fin m → ZMod q) (Fin k → ZMod q) (DecodeHelper m (k + l) q Unit) :=
   decodeThenExtract m (k + l) q decode fun x _ i => x (Fin.castAdd l i)
 
+/-- On the uniform source `PMF.uniformOfFintype (Fin m → ZMod q)`, `A s + w` masks `w` and leaves
+`s` uniform and independent of `(A, A s + w)`, so the real and ideal distributions of
+`lweFuzzyExtractor` coincide. -/
+theorem realDistribution_lweFuzzyExtractor_uniform (m k l q : ℕ) [NeZero q]
+    (decode : Matrix (Fin m) (Fin (k + l)) (ZMod q) → (Fin m → ZMod q) →
+      ProbComp (Option (Fin (k + l) → ZMod q))) :
+    (lweFuzzyExtractor m k l q decode).realDistribution
+        (PMF.uniformOfFintype (Fin m → ZMod q)) =
+      (lweFuzzyExtractor m k l q decode).idealDistribution
+        (PMF.uniformOfFintype (Fin m → ZMod q)) := by
+  simp only [pmf_norm, realDistribution, idealDistribution, lweFuzzyExtractor, decodeThenExtract,
+    ProbComp.eval_uniform, Probability.PMF.uniformOfFintype_unit]
+  rw [uniform_bind_offset fun A s c =>
+    PMF.pure (fun i => s (Fin.castAdd l i), DecodeHelper.mk A c ())]
+  symm
+  rw [uniform_bind_offset fun A _ c =>
+    (PMF.uniformOfFintype (Fin k → ZMod q)).bind fun u => PMF.pure (u, DecodeHelper.mk A c ())]
+  congr 1 with A : 1
+  symm
+  rw [← Probability.PMF.uniformOfFintype_bind_bind_equiv (Fin.appendEquiv k l)]
+  simp only [Fin.appendEquiv, Equiv.coe_fn_mk, Fin.append_left]
+  pmf_swap
+
 /-- The real-key branch of the reduction behind [FullerMengReyzin2020], Lemma 4.7 (from
 Akavia, Goldwasser, and Vaikuntanathan), as an LWE distinguisher: given a sample `(A₂, c₂)` for
 secret dimension `l`, sample `A₁` and `x₁` itself and run `D x₁ ⟨[A₁ | A₂], A₁ x₁ + c₂, ()⟩`.
@@ -443,8 +465,7 @@ private theorem randomGame_hardcoreKeyReduction
     (Eq.trans ?_ (uniform_bind_offset fun A₁ _ c =>
       (PMF.uniformOfFintype (Fin k → ZMod q)).bind fun r =>
         ProbComp.eval (D r ⟨joinCols A₁ A₂, c, ()⟩)).symm)
-  congr 1 with A₁ : 1
-  rw [PMF.bind_const, PMF.bind_comm]
+  pmf_swap
 
 /-- Security of Construction 4.1 from decisional LWE in dimension `l`
 ([FullerMengReyzin2020], Lemma 4.7 and the security part of Theorem 4.11): for every source `W`
@@ -467,10 +488,8 @@ theorem securityAdvantage_lweFuzzyExtractor_le
       LWE.advantage (PMF.uniformOfFintype (Fin l → ZMod q)) W (hardcoreKeyReduction D) +
         LWE.advantage (PMF.uniformOfFintype (Fin l → ZMod q)) W (hardcoreUniformReduction D) := by
   simp only [LWE.advantage, securityAdvantage]
-  rw [realGame_hardcoreKeyReduction decode, realGame_hardcoreUniformReduction decode,
-    randomGame_hardcoreKeyReduction,
-    Game.advantage_comm ((lweFuzzyExtractor m k l q decode).idealGame W D)]
-  exact Game.advantage_triangle _ _ _
+  rw [realGame_hardcoreKeyReduction decode, realGame_hardcoreUniformReduction decode]
+  game_trans using [le_rfl, randomGame_hardcoreKeyReduction D, le_rfl]
 
 end Hardcore
 

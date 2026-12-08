@@ -10,11 +10,15 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctWhpTickHealProg
 public import CslibFrontier.DataStructure.WordRAM.Randomized.HighProbability
+import CslibFrontier.Computability.WordRAM.Randomized.SymbolicExec
+import CslibFrontier.Computability.WordRAM.SymbolicExec.Frame
 import CslibFrontier.Computability.WordRAM.Width
-import CslibFrontier.Probability.PMF.Bind
+import CslibFrontier.Probability.PMF.Independence
 import CslibFrontier.Probability.PMF.Map
 import CslibFrontier.Probability.PMF.SupportTsum
-import CslibFrontier.Probability.PMF.Uniform
+import CslibFrontier.Tactic.StrideOmega
+import CslibFrontier.Tactic.SuppCases
+import CslibFrontier.Tactic.WramOmega
 
 /-!
 # Fixed-Capacity Succinct Dynamic Dictionary with High-Probability `O_c(1)` Operations
@@ -162,6 +166,9 @@ private noncomputable def scratchWhp : ℕ :=
 `32..131` for `WhpCoreParams` / `WhpParams`, and `132..` for `Realizes` scratch). -/
 noncomputable def rWhp : ℕ :=
   132 + scratchWhp
+
+attribute [local wram_arith] smallSpaceWhp offSmallPres offSmallKeys offSmallVals
+  offQuotWhp offHashFp offHashBkt bktHashWords fpHashWords
 
 private theorem le_rWhp : 132 ≤ rWhp :=
   Nat.le_add_right 132 _
@@ -620,7 +627,7 @@ private theorem input_sReg_eq_false {c U V w n_max : ℕ} {i : Fin 132}
 private theorem thirtyTwo_le_whpSpace (c U V w n_max : ℕ) :
     32 ≤ whpSpace c U V w n_max := by
   unfold whpSpace
-  split_ifs <;> [dsimp only [smallSpaceWhp]; dsimp only [largeSpaceWhp]] <;> omega
+  split_ifs <;> wram_omega
 
 /-! ## Section 4: Execution of `loadVecUpTo`, `allocSpan`, `initSetupCode`, and `opCode` -/
 
@@ -715,49 +722,20 @@ private theorem span_exec_whp {c U V w n_max base : ℕ}
       x₁.regs baseReg = base ∧
       x₁.regs frontierReg = base + whpSpace c U V w n_max ∧
       (∀ j : Fin 0, x₁.regs ((subroutineCode c U V w n_max).initParams j) = Fin.elim0 j) := by
-  let s₁ := x.set baseReg (x.regs frontierReg)
-  let s₂ := s₁.set curReg (whpSpace c U V w n_max)
-  let s₃ := s₂.set frontierReg (base + whpSpace c U V w n_max)
-  have e₁ : ExecWithin (B := .exact) w (.op (.copy baseReg frontierReg)) x s₁ 1 :=
-    ExecWithin.copy
-  have e₂ : ExecWithin (B := .exact) w (.op (.const curReg (whpSpace c U V w n_max))) s₁ s₂ 1 :=
-    ExecWithin.const (hfit.of_le (Nat.le_add_left _ _))
-  have e₃ : ExecWithin (B := .exact) w
-      (.op (.exactBin .add frontierReg frontierReg curReg)) s₂ s₃ 1 := by
-    apply ExecWithin.op
-    rw [Op.eval_exactBin]
-    have hfr₂ : s₂.regs frontierReg = base :=
-      (set_regs_sReg_ne _ (by decide) _).trans ((set_regs_sReg_ne _ (by decide) _).trans hfr)
-    have hcur₂ : s₂.regs curReg = whpSpace c U V w n_max := by
-      simp only [s₂, Data.set_regs, update_sReg, ↓reduceIte]
-    rw [hfr₂, hcur₂]
-    exact Data.put_of_fits hfit
-  refine ⟨s₃, e₁.seq (e₂.seq e₃), rfl, ?_, ?_, fun j => Fin.elim0 j⟩
-  · unfold s₃ s₂ s₁ frontierReg; unfold frontierReg at hfr
-    simp only [Data.set_regs, update_sReg, Fin.reduceEq, ↓reduceIte, hfr]
-  · unfold s₃ frontierReg
-    simp only [Data.set_regs, update_sReg, ↓reduceIte]
+  dsimp only [subroutineCode]
+  wram_exec * [update_sReg]
+  exact ⟨rfl, by wram_simp [update_sReg], by wram_simp [update_sReg], fun j => Fin.elim0 j⟩
 
 private theorem exec_setResampleBaseCode {w base off : ℕ}
     (hfit : Fits w (base + off))
     {x : Data rWhp} (hbase : x.regs baseReg = base) :
     Exec w (setResampleBaseCode off) x (x.set (sReg 0) (base + off)) 2 := by
-  let x₁ := x.set (sReg 0) off
-  have e₁ : Exec (B := .exact) w (.op (.const (sReg 0) off)) x x₁ 1 :=
-    Exec.const (hfit.of_le (Nat.le_add_left _ _))
-  have e₂ : Exec (B := .exact) w (.op (.exactBin .add (sReg 0) baseReg (sReg 0)))
-      x₁ (x.set (sReg 0) (base + off)) 1 := by
-    have hx_set : x₁.set (sReg 0) (base + off) = x.set (sReg 0) (base + off) := by
-      cases x; simp [x₁, Data.set]
-    rw [← hx_set]
-    apply Exec.op
-    rw [Op.eval_exactBin]
-    have hb₁ : x₁.regs baseReg = base := (set_regs_sReg_ne _ (by decide) _).trans hbase
-    have h0₁ : x₁.regs (sReg 0) = off := by
-      simp only [x₁, Data.set_regs, update_sReg, ↓reduceIte]
-    rw [hb₁, h0₁]
-    exact Data.put_of_fits hfit
-  exact e₁.seq e₂
+  have hx_set : (x.set (sReg 0) off).set (sReg 0) (base + off) = x.set (sReg 0) (base + off) := by
+    cases x
+    simp [Data.set]
+  refine WP.Exact.exec ?_
+  wram_exec * [setResampleBaseCode, update_sReg]
+  rw [hx_set]
 
 /-- One seed-resampling stage of `initLargeCode`: point `sReg 0` at `base + off`, then resample
 the double-tabulation seed stored there. -/
@@ -782,7 +760,7 @@ private theorem resampleStage_execRand {w w₀ base off c_tab d b_char M : ℕ} 
   have hr := (BitPackedDoubleTabulation.resampleCode_execRand hw hw₀
     (resampleStage_regs0 y (base + off)) hfit).rename resampleReg_injective
   simpa only [resampleStage, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
-    using (exec_setResampleBaseCode (hfit.of_le (Nat.le_add_right _ _)) hbase).seqRand hr
+    using (exec_setResampleBaseCode (by fits) hbase).seqRand hr
 
 private theorem isQueryBounded_resampleStage {w w₀ base off c_tab d b_char M : ℕ}
     (y : Data rWhp) :
@@ -810,10 +788,9 @@ private theorem mem_support_resampleStage {w w₀ base off c_tab d b_char M : �
       (∀ a, (a < base + off ∨ base + off + BitPackedDoubleTabulation.space w c_tab d b_char M ≤ a) →
         z.1.mem a = y.mem a) ∧
       z.2 = 2 + BitPackedDoubleTabulation.resampleSteps w c_tab d b_char M := by
-  have hya := hy.set (i := sReg 0) (hfit.of_le (Nat.le_add_right _ _))
+  have hya := hy.set (i := sReg 0) (v := base + off) (by fits)
   rw [resampleStage, ← bind_pure_comp] at hz
-  obtain ⟨u, hu, hp⟩ := OracleComp.mem_supportWith_bind_iff.mp hz
-  cases OracleComp.eq_of_mem_supportWith_pure hp
+  supp_cases hz with ⟨u, hu, rfl⟩
   obtain ⟨_, hsr, _, hmem, hu_bdd, hst⟩ := BitPackedDoubleTabulation.mem_support_resampleComp hw
     hw₀ (resampleStage_regs0 y (base + off)) hfit (hya.comap resampleReg) hu
   have hregs (i : Fin 132) (hi : 12 ≤ i.val) (h0 : i ≠ 0) :
@@ -924,19 +901,14 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
       exact (congrArg (· θ) (PMF.map_id _)).le
     refine ⟨m₀, ν₀, hex, hqb, htime, hsnd, hfst, fun p hp => ?_⟩
     obtain ⟨θ, _, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp hp
-    have hend := smallOffsets_eq U V w n_max
-    have hs1 : offSmallPres = 32 := rfl
-    have hs2 : offSmallKeys U w n_max = offSmallPres + packedWords n_max 1 w := rfl
-    have hs3 : offSmallVals U w n_max = offSmallKeys U w n_max + packedWords n_max (keyBits U) w :=
-      rfl
     have hz_in (a : ℕ) (ha1 : base ≤ a) (ha2 : a < base + smallSpaceWhp U V w n_max) :
         x₁'.mem a = 0 :=
       hz a (by simp [Block.mem_footprint, Block.Owns, hsp, ha1, ha2])
     have hsm_rep : SmallMemRep base U V w n_max emptySmallState x₁'.mem :=
-      ⟨hz_in base le_rfl (by omega), fun i hi =>
-        ⟨readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by omega),
-         readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by omega),
-         readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by omega)⟩⟩
+      ⟨hz_in base le_rfl (by wram_omega), fun i hi =>
+        ⟨readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by wram_omega),
+         readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by wram_omega),
+         readPacked_eq_zero_of_zero_range hw hi fun a _ _ => hz_in a (by omega) (by wram_omega)⟩⟩
     have hinit_eq : whpRunPure c U n_max θ [] = .small emptySmallState := ite_eq_left hsm
     have hx₁'_bdd : x₁'.Bounded w := hx₁.set (Nat.two_pow_pos w)
     have hx₁'_fr : x₁'.regs frontierReg = base + whpSpace c U V w n_max :=
@@ -953,15 +925,15 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
     have hell := Dynamic.one_le_logLogFactor n_max
     have hbc_le : bCharWhp n_max ≤ w := ((Nat.div_le_self _ 4).trans_lt hlog_w).le
     have hb_le : bWhp n_max ≤ w := ((Nat.sub_le _ _).trans_lt hlog_w).le
-    have hfp_le : fpBitsWhp n_max ≤ w := by dsimp only [fpBitsWhp]; omega
+    have hfp_le : fpBitsWhp n_max ≤ w := by wram_omega
     have hfit_bkt_end : Fits w ((base + offHashBkt) +
         BitPackedDoubleTabulation.space w (cTabWhp c) (dTabWhp c) (bCharWhp n_max)
-          (bWhp n_max)) :=
-      hfit.of_le (by simp only [hsp, largeSpaceWhp, offHashBkt]; omega)
+          (bWhp n_max)) := by
+      wram_omega
     have hfit_fp_end : Fits w ((base + offHashFp c w n_max) +
         BitPackedDoubleTabulation.space w (cTabWhp c) (dTabWhp c) (bCharWhp n_max)
-          (fpBitsWhp n_max)) :=
-      hfit.of_le (by simp only [hsp, largeSpaceWhp, offHashFp, offHashBkt, bktHashWords]; omega)
+          (fpBitsWhp n_max)) := by
+      wram_omega
     let m₁ := resampleStage w (w0Whp U) base offHashBkt (cTabWhp c) (dTabWhp c) (bCharWhp n_max)
       (bWhp n_max) x₁
     let m₂_of := resampleStage w (w0Whp U) base (offHashFp c w n_max) (cTabWhp c) (dTabWhp c)
@@ -1009,28 +981,18 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
         mem_support_resampleStage hw hw0_le hfit_bkt_end hx₁ hz₁
       obtain ⟨hb₂, hbase₂, hfr₂, hsr₂, hmem₂, hst₂⟩ :=
         mem_support_resampleStage hw hw0_le hfit_fp_end hb₁ hz₂
-      have hl_hb : offHashBkt = 32 := rfl
-      have hl_hf : offHashFp c w n_max =
-          offHashBkt + BitPackedDoubleTabulation.space w (cTabWhp c) (dTabWhp c)
-            (bCharWhp n_max) (bWhp n_max) := rfl
-      have hl_q : offQuotWhp c w n_max =
-          offHashFp c w n_max + BitPackedDoubleTabulation.space w (cTabWhp c) (dTabWhp c)
-            (bCharWhp n_max) (fpBitsWhp n_max) := rfl
-      have hq_le_sp : offQuotWhp c w n_max ≤ largeSpaceWhp c U V w n_max := by
-        dsimp only [largeSpaceWhp, offQuotWhp, offHashFp, offHashBkt, bktHashWords, fpHashWords]
-        omega
       have hsr₁₂ := BitPackedDoubleTabulation.seedRep_congr_mem hw hsr₁
-        (fun a _ ha2 => hmem₂ a (Or.inl (by omega)))
+        (fun a _ ha2 => hmem₂ a (Or.inl (by wram_omega)))
       have hext₁ := BitPackedDoubleTabulation.extractSeed_eq_of_seedRep hsr₁₂
       rw [← hext₁] at hsr₁₂
       refine ⟨Prod.ext hext₁ rfl, ⟨hb₂, hbase₂.trans (hbase₁.trans hbase),
         hfr₂.trans (hfr₁.trans hfr), ⟨hsr₁₂, hsr₂⟩, fun a ha1 ha2 => ?_, fun a ha1 ha2 => ?_⟩,
         fun a ha => ?_, by omega⟩
-      · rw [hmem₂ a (Or.inl (by omega)), hmem₁ a (Or.inl (by omega))]
-        exact hz_in a ha1 (by omega)
-      · rw [hmem₂ a (Or.inr (by omega)), hmem₁ a (Or.inr (by omega))]
+      · rw [hmem₂ a (Or.inl (by wram_omega)), hmem₁ a (Or.inl (by wram_omega))]
+        exact hz_in a ha1 (by wram_omega)
+      · rw [hmem₂ a (Or.inr (by wram_omega)), hmem₁ a (Or.inr (by wram_omega))]
         exact hz_in a (by omega) ha2
-      · rw [hmem₂ a (by omega), hmem₁ a (by omega)]
+      · rw [hmem₂ a (by wram_omega), hmem₁ a (by wram_omega)]
     have hm₁₂_supp : ∀ z₁₂ ∈ m₁₂.support,
         hasInv z₁₂.1 ∧
         (∀ a, (a < base ∨ base + largeSpaceWhp c U V w n_max ≤ a) → z₁₂.1.mem a = x₁.mem a) ∧
@@ -1041,42 +1003,33 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
                 (bCharWhp n_max) (fpBitsWhp n_max) := by
       intro z₁₂ hz₁₂
       dsimp only [m₁₂] at hz₁₂
-      obtain ⟨z₁, hz₁, hrest⟩ := OracleComp.mem_supportWith_bind_iff.mp hz₁₂
-      obtain ⟨z₂, hz₂, hp⟩ := OracleComp.mem_supportWith_bind_iff.mp hrest
-      cases OracleComp.eq_of_mem_supportWith_pure hp
+      supp_cases hz₁₂ with ⟨z₁, hz₁, z₂, hz₂, rfl⟩
       exact (hy₂_pair z₁ hz₁ z₂ hz₂).2
     let tailEx (y₂ : Data rWhp) (hi : hasInv y₂) :=
       exec_initFastTail henv hi.1 hi.2.1 hi.2.2.1 hi.2.2.2.1 hi.2.2.2.2.1 hi.2.2.2.2.2
     let detOut (y₂ : Data rWhp) : Data rWhp × ℕ :=
       if hi : hasInv y₂ then Classical.choose (tailEx y₂ hi) else (y₂, 0)
-    let m_tail (y₂ : Data rWhp) : ProbComp (Data rWhp × ℕ) := pure (detOut y₂)
-    let m₀ : ProbComp (Data rWhp × ℕ) := do
-      let z₁₂ ← m₁₂
-      let z_t ← m_tail z₁₂.1
-      pure (z_t.1, z₁₂.2 + z_t.2)
+    let m₀ : ProbComp (Data rWhp × ℕ) :=
+      (fun z => ((detOut z.1).1, z.2 + (detOut z.1).2)) <$> m₁₂
     let ν₀ : PMF (SeedWhp c U n_max × Data rWhp) :=
       m₁₂.eval.map fun z₁₂ => (extPair z₁₂.1, (detOut z₁₂.1).1)
     have hex_all : ExecRand w (subroutineCode c U V w n_max).initSetup x₁ m₀ := by
       simp only [subroutineCode, initSetupCode, hsm, ↓reduceIte]
-      refine ExecRand.seq hex₁₂ (m₂ := m_tail) fun z₁₂ hz₁₂ => ?_
-      have hi : hasInv z₁₂.1 := (hm₁₂_supp z₁₂ hz₁₂).1
-      dsimp only [m_tail, detOut]
-      rw [dite_eq_left hi]
-      exact (Classical.choose_spec (tailEx z₁₂.1 hi)).2.1.execRand
+      refine hex₁₂.seq_det (f := fun y => (detOut y).1) (n₂ := fun y => (detOut y).2)
+        fun y n hz => ?_
+      have hi := (hm₁₂_supp (y, n) hz).1
+      simpa only [detOut, dite_eq_left hi] using (Classical.choose_spec (tailEx y hi)).2.1
     have hqb : OracleComp.IsQueryBounded m₀ (initSetupRandCalls c w n_max) := by
       unfold initSetupRandCalls
       rw [ite_eq_right hsm]
       have hqb₁₂ : m₁₂.IsQueryBounded _ :=
         (isQueryBounded_resampleStage _).bind fun _ =>
           (isQueryBounded_resampleStage _).bind fun _ => .pure _ 0
-      simpa only [m₀, m_tail, pure_bind, Nat.add_zero] using hqb₁₂.bind fun _ => .pure _ 0
+      simpa only [m₀, OracleComp.IsQueryBounded, OracleComp.isCostBounded_map_iff, Nat.add_zero]
+        using hqb₁₂
     have htime : ∀ z ∈ m₀.support, z.2 ≤ initSetupSteps c w n_max := by
       intro z hz_mem
-      dsimp only [m₀] at hz_mem
-      obtain ⟨z₁₂, hz₁₂, hrest⟩ := OracleComp.mem_supportWith_bind_iff.mp hz_mem
-      obtain ⟨z_t, hz_t, hp⟩ := OracleComp.mem_supportWith_bind_iff.mp hrest
-      cases OracleComp.eq_of_mem_supportWith_pure hz_t
-      cases OracleComp.eq_of_mem_supportWith_pure hp
+      obtain ⟨z₁₂, hz₁₂, rfl⟩ := OracleComp.mem_supportWith_map_iff.mp hz_mem
       obtain ⟨hi, _, hst₁₂⟩ := hm₁₂_supp z₁₂ hz₁₂
       have hle_t : (detOut z₁₂.1).2 ≤
           68 + realizes_initFastGen.factor * (initFastCostWhp n_max + 1) := by
@@ -1084,10 +1037,7 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
       simp only [initSetupSteps, hsm, ↓reduceIte]
       omega
     have hsnd : ν₀.map Prod.snd = (Prod.fst <$> m₀).eval := by
-      have hm₀_eq : (Prod.fst <$> m₀) = (fun z₁₂ => (detOut z₁₂.1).1) <$> m₁₂ := by
-        simp [m₀, m_tail, ← bind_pure_comp, bind_assoc]
-      rw [hm₀_eq, ProbComp.eval_map]
-      simp [ν₀, PMF.map_comp, Function.comp_def]
+      simp only [ν₀, m₀, ProbComp.eval_map, PMF.map_comp, Function.comp_def]
     have hfst : ∀ θ, (ν₀.map Prod.fst) θ ≤ 1 * (seedLawWhp c U n_max) θ := by
       have hmap_fst : ν₀.map Prod.fst = seedLawWhp c U n_max := by
         have hunif {off M : ℕ} (hM : M ≤ w) (y : Data rWhp) :
@@ -1099,28 +1049,17 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
           rw [resampleStage, ProbComp.eval_map, PMF.map_comp]
           exact BitPackedDoubleTabulation.map_extractSeed_eval_resampleComp hw hbc_le hM _
         dsimp only [ν₀, m₁₂]
-        rw [PMF.map_comp, Function.comp_def, ProbComp.eval_bind, PMF.map_bind]
-        have hinner : ∀ z₁ ∈ m₁.eval.support,
-            ((do let z₂ ← m₂_of z₁.1; pure (z₂.1, z₁.2 + z₂.2)).eval).map
-              (fun z₁₂ : Data rWhp × ℕ => extPair z₁₂.1) =
-            (PMF.uniformOfFintype (FpSeed c U n_max)).map
-              (fun θ₂ => (ext₁ z₁.1.mem, θ₂)) := fun z₁ hz₁ => by
+        rw [PMF.map_comp, Function.comp_def, ProbComp.eval_bind]
+        refine (Cslib.Probability.PMF.map_bind_pair_eq_of_fixed_second _ _ _
+          (fun z₁ : Data rWhp × ℕ => ext₁ z₁.1.mem) (PMF.uniformOfFintype (FpSeed c U n_max))
+          ?_).trans ?_
+        · intro z₁ hz₁
           rw [ProbComp.support_eval] at hz₁
           rw [bind_pure_comp, ProbComp.eval_map, PMF.map_comp]
-          have hcongr : (m₂_of z₁.1).eval.map
-              ((fun z₁₂ : Data rWhp × ℕ => extPair z₁₂.1) ∘
-                fun z₂ : Data rWhp × ℕ => (z₂.1, z₁.2 + z₂.2)) =
-              (m₂_of z₁.1).eval.map
-                ((fun θ₂ => (ext₁ z₁.1.mem, θ₂)) ∘ fun z₂ : Data rWhp × ℕ => ext₂ z₂.1.mem) :=
-            Cslib.Probability.PMF.map_congr_on_support _ _ _ fun z₂ hz₂ =>
-              (hy₂_pair z₁ hz₁ z₂ (ProbComp.support_eval _ ▸ hz₂)).1
-          rw [hcongr, ← PMF.map_comp, hunif hfp_le z₁.1]
-        rw [Cslib.Probability.PMF.bind_congr_on_support _ _ _ hinner]
-        refine (PMF.bind_map _ (fun z₁ : Data rWhp × ℕ => ext₁ z₁.1.mem)
-          (fun θ₁ => (PMF.uniformOfFintype (FpSeed c U n_max)).map (fun θ₂ => (θ₁, θ₂)))).symm.trans
-          ?_
-        rw [hunif hb_le x₁]
-        exact PMF.uniformOfFintype_prod _ _
+          rw [← hunif hfp_le z₁.1, PMF.map_comp]
+          exact Cslib.Probability.PMF.map_congr_on_support _ _ _ fun z₂ hz₂ =>
+            (hy₂_pair z₁ hz₁ z₂ (ProbComp.support_eval _ ▸ hz₂)).1
+        · rw [hunif hb_le x₁, PMF.uniformOfFintype_prod]
       exact fun θ => by rw [hmap_fst, one_mul]
     refine ⟨m₀, ν₀, hex_all, hqb, htime, hsnd, hfst, fun p hp => ?_⟩
     obtain ⟨z₁₂, hz₁₂, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp hp
@@ -1140,14 +1079,6 @@ private theorem setup_exec_whp {c U V w n_max base : ℕ}
       whpRunPure_spec hnU _ trivial, rfl, trivial⟩, hmod⟩
 
 /-! ## Section 5: Per-Operation Deterministic Execution (`exec_opCode`) -/
-
-private theorem run_fst_snoc {U V n_max : ℕ} (s : Dictionary.State U)
-    (ops : List (Dynamic.Op U)) (o : Dynamic.Op U) :
-    ((Dynamic.spec U V n_max).run s (ops ++ [o])).1 =
-      (Dynamic.step ((Dynamic.spec U V n_max).run s ops).1 o).1 := by
-  induction ops generalizing s with
-  | nil => rfl
-  | cons op rest ih => exact ih _
 
 private theorem whpRunPure_snoc (c U n_max : ℕ) (θ : SeedWhp c U n_max)
     (ops : List (Dynamic.Op U)) (o : Dynamic.Op U) :
@@ -1244,15 +1175,14 @@ private theorem exec_opCode {c U V w n_max base : ℕ}
   have hvh_snoc : (Dynamic.spec U V n_max).ValidHistory (Dictionary.empty U) (ops ++ [o]) :=
     ((Dynamic.spec U V n_max).validHistory_append _ ops [o]).mpr ⟨hvh, hs_eq ▸ hval_op, trivial⟩
   refine ⟨(y, n₁ + n₂), he₁.seq he₂, hdec, ⟨hy_bdd, hbase_y, hfr_y, ?_, ?_,
-    by rw [run_fst_snoc, ← hs_eq], hvh_snoc⟩, hmod, fun hhit => ?_⟩
+    by rw [StateTransitionSpec.run_fst_append_singleton, ← hs_eq], hvh_snoc⟩, hmod,
+    fun hhit => ?_⟩
   · rwa [whpRunPure_snoc, hmem_y]
   · rwa [whpRunPure_snoc]
   have hmc_le := hfast_mc ops rfl hhit
   dsimp only [d_in, wp, enc] at hn₂
-  have hn₂_le : n₂ ≤ realizes_whpStepPureGen.factor * (whpFastBranchCost c + 1) :=
-    hn₂.trans (Nat.mul_le_mul_left _ (Nat.succ_le_succ hmc_le))
   dsimp only [worstCaseTimeWhp]
-  omega
+  stride_omega
 
 /-! ## Section 6: `HighProbStateTransitionImpl` Packaging and Headline Theorems -/
 
@@ -1284,21 +1214,15 @@ succinct dynamic dictionary (`Dynamic.spec U V n_max`). -/
     (bounded := by exact fun h => h.1)
     (arguments_fit := by
       intro s o hval i hi
-      have h32 := thirtyTwo_le_whpSpace c U V w n_max
-      have hfit2 : Fits w 2 := hfit.of_le (by omega)
-      have hfit1 : Fits w 1 := hfit2.of_le (by decide)
-      have hfit0 : Fits w 0 := hfit2.of_le (by decide)
+      have := thirtyTwo_le_whpSpace c U V w n_max
       rcases of_decide_eq_true hi with rfl | rfl | rfl <;> cases o with
-      | query u =>
-        dsimp only [encode]
-        split_ifs <;> first | exact hfit0 | exact u.isLt.trans hU
       | insert u v =>
+        have := hval.2
         dsimp only [encode]
-        split_ifs <;>
-          first | exact hfit1 | exact u.isLt.trans hU | exact hval.2.trans hV | exact hfit0
-      | delete u =>
+        split_ifs <;> fits
+      | _ =>
         dsimp only [encode]
-        split_ifs <;> first | exact hfit2 | exact u.isLt.trans hU | exact hfit0)
+        split_ifs <;> fits)
     (encode_matches := by
       intro o regs
       cases o <;>
@@ -1414,10 +1338,8 @@ succinct dynamic dictionary (`Dynamic.spec U V n_max`). -/
 private theorem packedWords_le_bits_add_two {N k w : ℕ} (hw : 0 < w) :
     packedWords N k w ≤ N * k + 2 := by
   unfold packedWords
-  have hlt : N * k + w - 1 < w * (N * k + 1) := by
-    have : N * k ≤ N * k * w := Nat.le_mul_of_pos_right _ hw
-    rw [Nat.mul_add_one, Nat.mul_comm w]; omega
-  have hdiv : (N * k + w - 1) / w ≤ N * k := Nat.lt_succ_iff.mp (Nat.div_lt_of_lt_mul hlt)
+  have hmul : N * k ≤ w * (N * k) := Nat.le_mul_of_pos_left _ hw
+  have hdiv : (N * k + w - 1) / w ≤ N * k := (Nat.div_le_iff_le_mul_add_pred hw).2 (by omega)
   omega
 
 /-- Explicit `O(n_max)` deterministic upper bound on fresh initialization instructions:
@@ -1471,8 +1393,7 @@ private theorem execWhpSteps_modifies {B : Basis} {r_ds n_par : ℕ}
   | nil _ => exact hinit
   | @cons o os τ τ_final m_op μ_step hstep _ ih =>
     refine ih fun tr' htr' => ?_
-    obtain ⟨tr, htr, hmap⟩ := (PMF.mem_support_bind_iff _ _ _).mp htr'
-    obtain ⟨p, hp, rfl⟩ := (PMF.mem_support_map_iff _ _ _).mp hmap
+    supp_cases htr' with ⟨tr, htr, p, hp, rfl⟩
     have ht_cur : tr.current ∈ (τ.map WhpSeqOutcome.current).support :=
       (PMF.mem_support_map_iff _ _ _).mpr ⟨tr, htr, rfl⟩
     exact fun a ha => (((hstep tr.current ht_cur).2.2.2.2 p hp).2.2.2.2 a ha).trans

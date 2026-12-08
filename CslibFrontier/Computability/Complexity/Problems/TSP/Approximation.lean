@@ -15,6 +15,8 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Binary
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Prefix
+import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
+import CslibFrontier.Tactic.EncLen
 
 /-!
 # A 2-approximation for metric `TSP`
@@ -307,8 +309,7 @@ private theorem computableInPolyTime_flatKruskalEdges :
       (par := fun _ => false) (step := fun _ s e => scanStep s e) (const false)
       computableInPolyTime_flatSortEdges hinit hstep
       (growth := fun D => 2 * (encList encFlatEdge (flatSortEdges D)).length + 1)
-      (((PolyBounded.const 2).mul computableInPolyTime_flatSortEdges.polyBounded_length).add
-        (PolyBounded.const 1))
+      (by growth_poly [computableInPolyTime_flatSortEdges])
       fun D s e he => ?_
     unfold scanStep
     split_ifs
@@ -316,9 +317,7 @@ private theorem computableInPolyTime_flatKruskalEdges :
     · have hcomp := length_encList_unary_mergeComp_le s.comp e.u e.v
       have helem := SizedListEncoding.length_elem_le (encA := encFlatEdge)
         (encL := encList encFlatEdge) (flatSortEdges D) e he
-      simp only [encScanState_apply, length_encProd, encList_append, encList_cons, encList_nil,
-        List.append_nil, List.length_append, length_delimit]
-      omega
+      enc_len [encScanState_apply, encList_append, List.append_nil]
   exact (by fun_prop :
     ComputableInPolyTime ScanState.forest encScanState (encList encFlatEdge)).comp hfold
 
@@ -455,11 +454,8 @@ private theorem length_encList_unary_flatGrowOnce_le (F : List FlatEdge) (t : Li
   | some e =>
     have he := SizedListEncoding.length_elem_le (encA := encFlatEdge)
       (encL := encList encFlatEdge) F e (List.mem_of_find?_eq_some h)
-    simp only [encFlatEdge_apply, length_encProd, encUnary_apply, List.length_replicate] at he
     simp only [Option.elim_some, flatGrowStep]
-    split_ifs
-    · rw [length_encList_unary_insertAfter]; omega
-    · rw [length_encList_unary_insertAfter]; omega
+    split_ifs <;> enc_len [encFlatEdge_apply, length_encList_unary_insertAfter] at he ⊢
 
 /-- **Polynomial-time computability.** The MST tour `approxTour` is computable in polynomial time
 from a binary-encoded distance matrix. -/
@@ -474,8 +470,7 @@ theorem computableInPolyTime_approxTour :
       (length_list (encList encNat))
       (const [0])
       computableInPolyTime_flatGrowOnce
-      (((PolyBounded.const 2).mul computableInPolyTime_flatKruskalEdges.polyBounded_length).add
-        (PolyBounded.const 1))
+      (by growth_poly [computableInPolyTime_flatKruskalEdges])
       fun D t => length_encList_unary_flatGrowOnce_le (flatKruskalEdges D) t
   have hflat : ComputableInPolyTime flatApproxTour (encList (encList encNat)) (encList encNat) :=
     ite (listIsEmpty' (encList encNat)) (const []) (hgrow.reencodeList unary_to_binary)

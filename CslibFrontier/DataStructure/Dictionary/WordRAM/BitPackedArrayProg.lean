@@ -49,6 +49,7 @@ certificates (`realizesBounded_readPackedGen`, `realizesBounded_writePackedGen`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.clientState_writePackedProg`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.memoryCost_writePackedProg`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.validHistory_writePackedProg`,
+  `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.wellFormed_writePacked`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.wellFormed_clientState_writePackedProg`:
   `Memory.spec` characterization, admissibility, and well-formedness preservation of
   `writePackedProg`.
@@ -61,6 +62,9 @@ certificates (`realizesBounded_readPackedGen`, `realizesBounded_writePackedGen`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.realizes_writePackedGen`: uniform
   parameter-free `RealizesBounded .exact` / `Realizes .exact` certificates for `readPackedGenProg`
   and `writePackedGenProg`.
+* `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.memoryCost_readPackedGen`,
+  `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.memoryCost_writePackedGen`:
+  exact `memoryCost` equations for `readPackedGenProg` and `writePackedGenProg`.
 * `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.framedTriple_readPackedGen`,
   `Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray.framedTriple_writePackedGen`: framed
   correctness-and-cost triples for `readPackedGenProg` and `writePackedGenProg` at arbitrary
@@ -156,6 +160,12 @@ theorem validHistory_writePackedProg {w base offset N k idx val : ℕ} {s : Memo
   valid_prog
   all_goals first | ((try dsimp only); omega) | fits
 
+/-- `writePacked` preserves `Memory.WellFormed w` whenever `k ≤ w`. -/
+theorem wellFormed_writePacked {w base k idx val : ℕ} {s : Memory.State}
+    (hkw : k ≤ w) (hwf : Memory.WellFormed w s) :
+    Memory.WellFormed w ⟨writePacked base k w s.mem idx val, s.frontier⟩ :=
+  ⟨hwf.frontier_fits, writePacked_lt_two_pow hkw hwf.mem_fits idx val⟩
+
 /-- `writePackedProg` preserves `Memory.WellFormed w` at every interpreter width `w'` whenever
 `k ≤ w`. -/
 theorem wellFormed_clientState_writePackedProg {w w' base offset k idx val : ℕ}
@@ -163,7 +173,7 @@ theorem wellFormed_clientState_writePackedProg {w w' base offset k idx val : ℕ
     Memory.WellFormed w
       ((Memory.spec w').clientState s (writePackedProg base offset k w idx val)) := by
   rw [clientState_width, clientState_writePackedProg]
-  exact ⟨hwf.frontier_fits, writePacked_lt_two_pow hkw hwf.mem_fits idx val⟩
+  exact wellFormed_writePacked hkw hwf
 
 /-- `readPackedCode` does not invoke `Op.width`. -/
 theorem readPackedCode_not_readsWidth :
@@ -186,6 +196,18 @@ theorem writePackedCode_not_readsWidth :
 `((((base, offset), (k, w)), idx), val)`. -/
 @[expose] def writePackedGenProg : (((ℕ × ℕ) × (ℕ × ℕ)) × ℕ) × ℕ → Memory.Prog Unit
   | ((((base, offset), (k, w)), idx), val) => writePackedProg base offset k w idx val
+
+/-- Exact `2`-query cost of `readPackedGenProg`. -/
+theorem memoryCost_readPackedGen (d : ((ℕ × ℕ) × (ℕ × ℕ)) × ℕ) (s : Memory.State) :
+    memoryCost (readPackedGenProg d) s = 2 := by
+  rcases d with ⟨⟨⟨base, offset⟩, ⟨k, w⟩⟩, idx⟩
+  rfl
+
+/-- Exact `4`-query cost of `writePackedGenProg`. -/
+theorem memoryCost_writePackedGen (d : (((ℕ × ℕ) × (ℕ × ℕ)) × ℕ) × ℕ) (s : Memory.State) :
+    memoryCost (writePackedGenProg d) s = 4 := by
+  rcases d with ⟨⟨⟨⟨base, offset⟩, ⟨k, w⟩⟩, idx⟩, val⟩
+  rfl
 
 /-- Framed correctness-and-cost triple for `readPackedGenProg` at arbitrary `base + offset`: reads
 `readPacked (base + offset) k w s.mem idx` in at most `2` memory operations with an empty

@@ -11,12 +11,15 @@ public import CslibFrontier.Computability.LocallyDecodable.OneQuery
 public import CslibFrontier.Crypto.Protocols.PIR.Statistical
 public import CslibFrontier.Languages.Probabilistic.Rational
 public import CslibFrontier.Languages.Probabilistic.Vector
+import CslibFrontier.Languages.Probabilistic.Norm
 import CslibFrontier.Languages.Probabilistic.Semantics
 import CslibFrontier.Probability.PMF
 import CslibFrontier.Probability.PMF.Bool
 import CslibFrontier.Probability.PMF.Map
 import CslibFrontier.Probability.PMF.SupportTsum
 import CslibFrontier.Tactic.ENNRealToReal
+import CslibFrontier.Tactic.PMFSwap
+import CslibFrontier.Tactic.SuppCases
 import Mathlib.Tactic.Linarith
 
 /-!
@@ -390,7 +393,7 @@ private theorem toReal_eval_smoothSlotCoins_some (P : Scheme ι S R Q A) [Fintyp
   · have hz : ((PMF.uniformOfFintype (Fin (smoothCopies P i₀ (s, q)))).map embed)
         (some ⟨sq', idx'⟩) = 0 :=
       (PMF.apply_eq_zero_iff _ _).mpr fun h => by
-        obtain ⟨_, _, hu⟩ := (PMF.mem_support_map_iff _ _ _).mp h
+        supp_cases h with ⟨_, hu⟩
         exact hsq (congrArg Sigma.fst (Option.some.inj hu)).symm
     simp [hsq, hz]
 
@@ -417,14 +420,10 @@ private theorem mem_support_smoothSlotCoins_some (P : Scheme ι S R Q A) [Fintyp
     (hj : some j ∈ (ProbComp.eval (smoothSlotCoins P i₀ i s q)).support) :
     j.1 = (s, q) := by
   let _ : Nonempty (Fin (smoothCopies P i₀ (s, q))) := ⟨⟨0, smoothCopies_pos P i₀ (s, q)⟩⟩
-  simp only [smoothSlotCoins, ProbComp.eval_bind, PMF.mem_support_bind_iff] at hj
-  obtain ⟨_ | _, _, hj⟩ := hj
-  · simp only [Bool.false_eq_true, ↓reduceIte, ProbComp.eval_pure, PMF.mem_support_pure_iff,
-      reduceCtorEq] at hj
-  · simp only [↓reduceIte, ProbComp.eval_bind, ProbComp.eval_pure, PMF.mem_support_bind_iff,
-      PMF.mem_support_pure_iff, Option.some.injEq] at hj
-    obtain ⟨_, _, rfl⟩ := hj
-    rfl
+  supp_cases hj [smoothSlotCoins] with ⟨_ | _, _, hj⟩
+  · supp_cases hj [Bool.false_eq_true]
+  · supp_cases hj with ⟨_, h⟩
+    exact congrArg Sigma.fst (Option.some.inj h)
 
 /-- Joint law of the PIR query draw `(r, q) ← P.query i` and the sampled per-server slots `slots`,
 marginalizing out the independent fallback coin `guess`. -/
@@ -459,8 +458,7 @@ private theorem mem_support_smoothJoint_slot (P : Scheme ι S R Q A) [Fintype S]
     (hp : p ∈ (smoothJoint P i₀ i).support) (k : Fin (Fintype.card S)) :
     p.2 k ∈ (ProbComp.eval (smoothSlotCoins P i₀ i ((Fintype.equivFin S).symm k)
       (p.1.2 ((Fintype.equivFin S).symm k)))).support := by
-  simp only [smoothJoint, PMF.mem_support_bind_iff, PMF.mem_support_map_iff] at hp
-  rcases hp with ⟨_, _, _, hslots, rfl⟩
+  supp_cases hp [smoothJoint] with ⟨_, _, _, hslots, rfl⟩
   exact (ProbComp.mem_support_pi_iff _ _).mp hslots k
 
 private theorem smoothCode_get_eq_answer (P : Scheme ι S R Q A) [Fintype S]
@@ -479,12 +477,8 @@ private theorem eval_smoothCoins_eq (P : Scheme ι S R Q A) [Fintype S] [Fintype
     ProbComp.eval (smoothCoins P i₀ i) =
       (smoothJoint P i₀ i).bind fun p =>
         (PMF.uniformOfFintype Bool).map fun g => ⟨p.1.1, g, p.2⟩ := by
-  rw [smoothCoins, smoothJoint]
-  simp only [ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure,
-    PMF.bind_bind, PMF.bind_map]
-  refine congrArg (ProbComp.eval (P.query i)).bind (funext fun rq => ?_)
-  rw [PMF.bind_comm]
-  rfl
+  simp only [smoothCoins, smoothJoint, ProbComp.eval_uniform, pmf_norm]
+  pmf_swap
 
 private theorem decodeLaw_smoothDecoder_eq_bind_smoothJoint (P : Scheme ι S R Q A)
     [Fintype S] [Fintype Q] [DecidableEq Q] (i₀ : ι) (x : ι → Bool) (i : ι) :
@@ -496,8 +490,7 @@ private theorem decodeLaw_smoothDecoder_eq_bind_smoothJoint (P : Scheme ι S R Q
               ((p.2 (Fintype.equivFin S s)).get (h (Fintype.equivFin S s))))
         else
           PMF.uniformOfFintype Bool := by
-  simp only [smoothDecoder, decodeLaw_bind, decodeLaw_sample, eval_smoothCoins_eq,
-    PMF.bind_bind, PMF.bind_map, Function.comp_def]
+  simp only [smoothDecoder, decodeLaw_bind, decodeLaw_sample, eval_smoothCoins_eq, pmf_norm]
   refine congrArg (smoothJoint P i₀ i).bind (funext fun p => ?_)
   by_cases h : ∀ k, (p.2 k).isSome
   · rw [dite_eq_left h]

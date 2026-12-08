@@ -21,6 +21,8 @@ import CslibFrontier.Computability.Circuit.WireNumber
 import CslibFrontier.Foundations.Data.MvPolynomial.HomogeneousComponent
 import CslibFrontier.Foundations.Data.MvPolynomial.LowestComponent
 import CslibFrontier.Foundations.Data.MvPolynomial.Shift
+import CslibFrontier.Foundations.Data.Nat.Factorial
+import CslibFrontier.Tactic.TotalDegree
 import Mathlib.Algebra.MvPolynomial.Equiv
 import Mathlib.Data.Sym.Card
 import Mathlib.FieldTheory.Fixed
@@ -31,6 +33,7 @@ import Mathlib.RingTheory.Localization.FractionRing
 import Mathlib.RingTheory.MvPolynomial.Homogeneous
 import Mathlib.RingTheory.MvPolynomial.Symmetric.FundamentalTheorem
 import Mathlib.RingTheory.Polynomial.Vieta
+import Mathlib.Tactic.ComputeDegree
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -1053,9 +1056,7 @@ private theorem baseSetGraphPiece_le_restrictTotalDegree {K : Type*} [CommRing K
       rw [Polynomial.coeff_monomial_same]
       rcases hg with rfl | ⟨i, rfl⟩
       · simp
-      · rw [X]
-        exact (MvPolynomial.totalDegree_monomial_le (Finsupp.single i 1) (1 : K)).trans_eq
-          (by simp)
+      · total_degree
     · simp [Polynomial.coeff_monomial, hr]
   | algebraMap a =>
     intro r
@@ -1072,18 +1073,7 @@ private theorem baseSetGraphPiece_le_restrictTotalDegree {K : Type*} [CommRing K
   | mul p₁ p₂ _ _ ih1 ih2 =>
     intro r
     rw [Polynomial.coeff_mul]
-    have hsum_deg (s : Finset (ℕ × ℕ)) (f : ℕ × ℕ → MvPolynomial (Fin n) K) :
-        (∑ ab ∈ s, f ab).totalDegree ≤ s.sup fun ab => (f ab).totalDegree := by
-      classical
-      induction s using Finset.induction with
-      | empty => simp
-      | @insert ab s hab ih =>
-        rw [Finset.sum_insert hab, Finset.sup_insert]
-        exact (MvPolynomial.totalDegree_add _ _).trans (sup_le le_sup_left (ih.trans le_sup_right))
-    refine (hsum_deg _ _).trans (Finset.sup_le fun ab hab => ?_)
-    have hsum : ab.1 + ab.2 = r := Finset.mem_antidiagonal.mp hab
-    exact (MvPolynomial.totalDegree_mul _ _).trans
-      ((Nat.add_le_add (ih1 ab.1) (ih2 ab.2)).trans_eq hsum)
+    total_degree
 
 private theorem restrictTotalDegree_finrank_le (K : Type*) [Field K] (n t : ℕ) :
     FiniteDimensional K (MvPolynomial.restrictTotalDegree (Fin n) K t) ∧
@@ -2718,9 +2708,11 @@ private theorem coeff_prod_X_add_C {R ι : Type*} [CommRing R]
   · intro hmem
     exact absurd (Finset.mem_range.mpr (Nat.lt_succ_of_le hk)) hmem
 
-private theorem natDegree_X_add_C_le {R : Type*} [CommRing R] (a : R) :
-    (Polynomial.X + Polynomial.C a).natDegree ≤ 1 :=
-  (Polynomial.natDegree_add_le _ _).trans (max_le Polynomial.natDegree_X_le (by simp))
+private theorem natDegree_prod_X_add_C_le {L : Type*} [CommRing L] {ι : Type*}
+    (s : Finset ι) (f : ι → L) :
+    (∏ u ∈ s, (Polynomial.X + Polynomial.C (f u))).natDegree ≤ s.card :=
+  (Polynomial.natDegree_prod_le _ _).trans
+    ((Finset.sum_le_sum fun _ _ => (by compute_degree! : _ ≤ 1)).trans (by simp))
 
 private theorem pderiv_esymm_eq {R : Type*} [CommRing R] {n k : ℕ} (hk : 1 ≤ k) (i : Fin n) :
     pderiv i (esymm (Fin n) R k) =
@@ -3523,14 +3515,8 @@ private theorem esymm_jacobian_det_ne_zero {L : Type*} [Field L] {m : ℕ}
       exact haev
     simp_rw [hterm]
     let Q := ∏ s ∈ Finset.univ.erase i, (Polynomial.X + Polynomial.C (w s))
-    have hQ_deg : Q.natDegree ≤ m - 1 := by
-      dsimp only [Q]
-      refine (Polynomial.natDegree_prod_le _ _).trans ?_
-      have hle : ∀ s ∈ Finset.univ.erase i, (Polynomial.X + Polynomial.C (w s)).natDegree ≤ 1 :=
-        fun s _ => natDegree_X_add_C_le _
-      refine (Finset.sum_le_sum hle).trans ?_
-      rw [Finset.sum_const, smul_eq_mul, mul_one, Finset.card_erase_of_mem (Finset.mem_univ i),
-        Finset.card_fin]
+    have hQ_deg : Q.natDegree ≤ m - 1 :=
+      (natDegree_prod_X_add_C_le _ _).trans (by simp)
     have hsum_Q : ∑ r : Fin m,
         Q.coeff (m - 1 - r.val) * (-w j) ^ (m - 1 - r.val) = Q.eval (-w j) := by
       let rev : Fin m ≃ Fin m := Fin.revPerm
@@ -3641,12 +3627,6 @@ private theorem prod_fin_shift_eq {R : Type*} [CommMonoid R] {n m0 d : ℕ}
     refine ⟨⟨m0 + u.val, by omega⟩, hsurj u hu, ?_⟩
     ext
     simp
-
-private theorem natDegree_prod_X_add_C_le {L : Type*} [CommRing L] {ι : Type*}
-    (s : Finset ι) (f : ι → L) :
-    (∏ u ∈ s, (Polynomial.X + Polynomial.C (f u))).natDegree ≤ s.card :=
-  (Polynomial.natDegree_prod_le _ _).trans <|
-    (Finset.sum_le_sum fun u _ => natDegree_X_add_C_le (f u)).trans (by simp)
 
 private theorem esymmSpec_prod_head {L : Type*} [Field L] {n k : ℕ} (hk2 : k < n)
     (a : Fin (min k (n - k)) → L) (s : Finset (Fin n))
@@ -4267,22 +4247,6 @@ theorem Circuit.factorial_min_le_two_pow_three_mul_mulCost_of_esymm {K : Type*} 
   (c.factorial_min_le_two_pow_three_mul_nonscalarMulCost_of_esymm hk1 hk2 j hc).trans
     (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left 3 c.nonscalarMulCost_le_mulCost))
 
-private theorem half_pow_half_le_factorial (m : ℕ) : (m / 2) ^ (m / 2) ≤ Nat.factorial m := by
-  have hfact (t : ℕ) : Nat.factorial t = ∏ i ∈ Finset.range t, (i + 1) := by
-    induction t with
-    | zero => simp
-    | succ t iht => rw [Finset.prod_range_succ, ← iht, Nat.factorial_succ, mul_comm]
-  rw [hfact]
-  have hsplit : m = (m - m / 2) + m / 2 := by omega
-  conv_rhs => rw [hsplit, Finset.prod_range_add]
-  have hpos : 1 ≤ ∏ i ∈ Finset.range (m - m / 2), (i + 1) :=
-    Finset.one_le_prod fun i _ => Nat.succ_pos i
-  calc (m / 2) ^ (m / 2)
-      = 1 * ∏ _i ∈ Finset.range (m / 2), (m / 2) := by simp [Finset.prod_const]
-    _ ≤ (∏ i ∈ Finset.range (m - m / 2), (i + 1)) *
-          ∏ i ∈ Finset.range (m / 2), (m - m / 2 + i + 1) := by
-        refine Nat.mul_le_mul hpos (Finset.prod_le_prod fun i _ => by omega)
-
 /-- Asymptotic `Ω(m log m)` nonscalar multiplication lower bound for `esymm (Fin n) K k`:
 `(m / 2) * Nat.log 2 (m / 2) ≤ 3 * c.nonscalarMulCost`, where `m = min k (n - k)`. -/
 theorem Circuit.half_min_mul_log_le_three_mul_nonscalarMulCost_of_esymm {K : Type*} [CommRing K]
@@ -4297,7 +4261,7 @@ theorem Circuit.half_min_mul_log_le_three_mul_nonscalarMulCost_of_esymm {K : Typ
       calc 2 ^ (q * Nat.log 2 q)
           = (2 ^ Nat.log 2 q) ^ q := by rw [mul_comm, pow_mul]
         _ ≤ q ^ q := Nat.pow_le_pow_left (Nat.pow_log_le_self 2 hq) q
-        _ ≤ Nat.factorial (min k (n - k)) := half_pow_half_le_factorial (min k (n - k))
+        _ ≤ Nat.factorial (min k (n - k)) := Nat.half_pow_half_le_factorial (min k (n - k))
         _ ≤ 2 ^ (3 * c.nonscalarMulCost) :=
             c.factorial_min_le_two_pow_three_mul_nonscalarMulCost_of_esymm hk1 hk2 j hc
     exact (Nat.le_log_of_pow_le Nat.one_lt_two hpow).trans_eq (Nat.log_pow Nat.one_lt_two _)

@@ -10,6 +10,7 @@ module
 public import CslibFrontier.Foundations.Geometry.CommonSuppliers
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 import CslibFrontier.Foundations.Geometry.LampGraph
+import CslibFrontier.Tactic.LinarithCast
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
 /-!
@@ -134,7 +135,7 @@ private theorem mem_translate {d : ℕ} [NeZero d] {S : Finset (Fin d)} {h i : F
 lamps, `16 ≤ c₀ B`, `r ≥ 1` digits per lamp, `S = r log₂ d`, a digit budget `b ∈ [1, S]` with
 `b ≤ c₀ log₂ d / 16`, and the Kraft conditions, some cone in the class has unit centered sites `u_i`
 and suppliers `Z_f` with `|Z_f|² ≤ 4 S` and `⟨u_i, Z_f⟩ ≥ √(c₀ log₂ d) / 8` for every `i ∈ S_f`. -/
-theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 ≤ d) {D : Type}
+theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 ≤ d) {D : Type*}
     [Fintype D] (S : D → Finset (Fin d)) (hS0 : ∃ f, (S f).Nonempty) {t : ℕ}
     (hS : ∀ f, (S f).card ≤ t) {B r : ℕ} (hB₀ : M.B₀ ≤ B) (hBc : 16 ≤ M.c₀ * B) (hr : 1 ≤ r)
     {b : ℝ} (hb1 : 1 ≤ b) (hbS : b ≤ r * logb 2 d)
@@ -146,6 +147,7 @@ theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 �
       (∀ f, dist K.tip (Z f) ^ 2 ≤ 4 * (r * logb 2 d)) ∧
       ∀ f, ∀ i ∈ S f, √(M.c₀ * logb 2 d) / 8 ≤ pairing K.tip (u i) (Z f) := by
   classical
+  let eD : D ≃ Fin (Fintype.card D) := Fintype.equivFin D
   set m := logb 2 (d : ℝ) with hm
   set Sb := (r : ℝ) * m with hSb
   have hc₀ := M.c₀_pos
@@ -156,12 +158,13 @@ theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 �
   have hS1 : 1 ≤ Sb := one_le_mul_of_one_le_of_one_le (by exact_mod_cast hr) hm1
   have hB1 : 1 ≤ B := Nat.one_le_iff_ne_zero.2 (by rintro rfl; norm_num at hBc)
   have : NeZero (B * r) := ⟨Nat.mul_ne_zero (by omega) (by omega)⟩
-  -- The translates as labels.
-  set S' : D × Fin d → Finset (Fin d) := fun q => translate (S q.1) q.2 with hS'def
-  have hS't : ∀ q, (S' q).card ≤ t := fun q => (Finset.card_image_le).trans (hS q.1)
+  -- The translates as labels (reindexed onto `Fin (Fintype.card D) : Type`).
+  set S' : Fin (Fintype.card D) × Fin d → Finset (Fin d) :=
+    fun q => translate (S (eD.symm q.1)) q.2 with hS'def
+  have hS't : ∀ q, (S' q).card ≤ t := fun q => (Finset.card_image_le).trans (hS (eD.symm q.1))
   obtain ⟨f₀, a₀, ha₀⟩ := hS0
   have hall : ∀ δ : Fin d, ∃ q, δ ∈ S' q := fun δ =>
-    ⟨(f₀, δ - a₀), by simpa [hS'def, mem_translate] using ha₀⟩
+    ⟨(eD f₀, δ - a₀), by simpa [hS'def, mem_translate] using ha₀⟩
   -- The lamp placement.
   have hlamp : ∀ u v, Lamp.Adj (J := B * r) S' u v → u.1 = v.1 ∨
       (u.2 = v.2 ∧ ∃ l : Fin B, ∀ j, lampOf j ≠ l → u.1 j = v.1 j) := by
@@ -169,17 +172,21 @@ theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 �
     rcases Lamp.adj_lamp S' h with h | ⟨h2, j, hj⟩
     · exact Or.inl h
     · exact Or.inr ⟨h2, lampOf j, fun j' hj' => hj j' fun e => hj' (e ▸ rfl)⟩
-  obtain ⟨Y, _, z, hY, hz, hspread⟩ := M.lampPlacement B r d (D × Fin d) (Lamp.Adj S')
-    (Lamp.budget Sb b) hB₀ hr hd (fun u v h => Lamp.adj_symm S' h) (Lamp.budget_symm Sb b)
-    (Lamp.reflTransGen_adj S' hall)
+  have hk1' : ((Fintype.card (Fin (Fintype.card D) × Fin d) : ℝ) + 1) *
+      (2 : ℝ) ^ (-(r * logb 2 d)) ≤ 1 / 4 := by
+    simpa [Fintype.card_prod] using hk1
+  obtain ⟨Y, _, z, hY, hz, hspread⟩ := M.lampPlacement B r d (Fin (Fintype.card D) × Fin d)
+    (Lamp.Adj S') (Lamp.budget Sb b) hB₀ hr hd (fun u v h => Lamp.adj_symm S' h)
+    (Lamp.budget_symm Sb b) (Lamp.reflTransGen_adj S' hall)
     (fun u v _ => Lamp.budget_mem hS1 hb1 le_rfl hbS u v)
-    hlamp (Lamp.kraft_hold S' Sb b hS't hk1 (by exact_mod_cast hk2))
+    hlamp (Lamp.kraft_hold S' Sb b hS't hk1' (by exact_mod_cast hk2))
   have := M.cat0 Y hY
   -- Common suppliers.
   set nG : ℝ := (Fintype.card (Fin (B * r) → Fin d) : ℝ) with hnG
   have hnG0 : 0 < nG := by rw [hnG]; exact_mod_cast Fintype.card_pos
   have hzrep : ∀ g q, dist (z (g, some q)) (z (g, none)) ^ 2 ≤ Sb := fun g q => by
-    have hadj : Lamp.Adj S' ((g, some q) : Lamp.State d (B * r) (D × Fin d)) (g, none) :=
+    have hadj : Lamp.Adj S' ((g, some q) : Lamp.State d (B * r) (Fin (Fintype.card D) × Fin d))
+        (g, none) :=
       ⟨fun h => Option.some_ne_none q (congrArg Prod.snd h), .inl none, trivial, rfl⟩
     refine (hz (g, some q) (g, none) hadj).trans (le_of_eq ?_)
     simp [Lamp.budget]
@@ -224,15 +231,12 @@ theorem exists_certificate_of_lampSources (M : LampSources) {d : ℕ} (hd : 2 �
   set K := (tc o).cone with hK
   have hCmem : M.Mem (tc o).C := (M.tangent _ hmemPow o).choose_spec
   refine ⟨PiLp 2 (fun _ : Fin d => (tc o).C), inferInstance, K.pi (Fin d),
-    fun i => K.symmetrize fun h => U (i + h), fun f => K.symmetrize fun h => Z' (f, h),
+    fun i => K.symmetrize fun h => U (i + h), fun f => K.symmetrize fun h => Z' (eD f, h),
     M.pow _ (Fin d) hCmem, fun i => K.symmetrize_unit U hUn i, K.centered_symmetrize U hU,
-    fun f => K.symmetrize_norm_sq_le _ fun h => hZ' (f, h), fun f i hi => ?_⟩
-  refine K.le_pairing_symmetrize S U (fun f h => Z' (f, h)) β
-    (fun f h j hj => hβ (f, h) j (by simpa [hS'def, mem_translate] using hj)) ?_ f hi
-  have hd0 : (0 : ℝ) ≤ d := Nat.cast_nonneg d
-  have : √(M.c₀ * m) / 8 ≤ (κ / √((B * r : ℕ) : ℝ) - √b) / 2 := by linarith
-  have := mul_le_mul_of_nonneg_right this hd0
-  linarith
+    fun f => K.symmetrize_norm_sq_le _ fun h => hZ' (eD f, h), fun f i hi => ?_⟩
+  refine K.le_pairing_symmetrize S U (fun f h => Z' (eD f, h)) β
+    (fun f h j hj => hβ (eD f, h) j (by simpa [hS'def, mem_translate] using hj)) ?_ f hi
+  cast_nlinarith
 
 /-! ### The parameters for large `d` -/
 
@@ -272,8 +276,7 @@ private theorem four_mul_le_log {d N : ℕ} {S : ℝ} (hdR : (2 : ℝ) ≤ d) (h
     have := Real.logb_le_logb_of_le one_lt_two (by positivity)
       (show 2 * (d : ℝ) ^ 2 * N ≤ (2 * d * N) ^ 2 by nlinarith)
     rw [Real.logb_pow] at this
-    push_cast at this
-    linarith
+    cast_linarith
   have hlb : logb 2 (2 * d * N) ≤ 2 * log (2 * d * N) := by
     rw [logb, div_le_iff₀ (by linarith)]
     have := Real.log_nonneg h1
@@ -384,9 +387,7 @@ theorem exists_certificate_eventually_of_lampSources (M : LampSources) :
     rw [hm, hQ]
     exact Real.logb_le_logb_of_le one_lt_two (by linarith) (by nlinarith)
   obtain ⟨r, hr1, hSlo, hShi⟩ := exists_digits hm0 hQm
-  have hr1' : (1 : ℝ) ≤ r := by exact_mod_cast hr1
-  have hJR : ((B * r : ℕ) : ℝ) = B * r := by push_cast; ring
-  have hJ1 : (1 : ℝ) ≤ ((B * r : ℕ) : ℝ) := by rw [hJR]; nlinarith
+  have hJ1 : (1 : ℝ) ≤ ((B * r : ℕ) : ℝ) := by cast_nlinarith
   obtain ⟨b, hb⟩ : ∃ b, b = logb 2 (2 * ((B * r : ℕ) : ℝ) * t) + 3 := ⟨_, rfl⟩
   have hJt : (1 : ℝ) ≤ 2 * ((B * r : ℕ) : ℝ) * t := by nlinarith
   have hb1 : 1 ≤ b := by rw [hb]; linarith [Real.logb_nonneg one_lt_two hJt]
@@ -399,8 +400,7 @@ theorem exists_certificate_eventually_of_lampSources (M : LampSources) :
       have hQle : Q ≤ (1 + max Cη 1) * (d : ℝ) ^ η := by
         rw [hQ, Real.logb_mul (by positivity) (by positivity), Real.logb_mul (by norm_num)
           (by positivity), Real.logb_self_eq_one one_lt_two, Real.logb_pow, ← hm]
-        push_cast
-        nlinarith [hN ▸ hD,
+        cast_nlinarith [hN ▸ hD,
           mul_le_mul_of_nonneg_right (le_max_left Cη 1) (by positivity : 0 ≤ (d : ℝ) ^ η)]
       have := Real.logb_le_logb_of_le one_lt_two (by linarith) hQle
       rwa [Real.logb_mul (by positivity) (by positivity),
@@ -408,8 +408,7 @@ theorem exists_certificate_eventually_of_lampSources (M : LampSources) :
     have hlogJ : logb 2 ((B * r : ℕ) : ℝ) ≤ logb 2 (3 * (B : ℝ)) + logb 2 Q := by
       rw [← Real.logb_mul (by positivity) (by linarith)]
       refine Real.logb_le_logb_of_le one_lt_two (by linarith) ?_
-      rw [hJR]
-      nlinarith [mul_le_mul_of_nonneg_left hShi (by linarith : (0 : ℝ) ≤ B),
+      cast_nlinarith [mul_le_mul_of_nonneg_left hShi (by linarith : (0 : ℝ) ≤ B),
         mul_le_mul_of_nonneg_left hm1 (by positivity : (0 : ℝ) ≤ B * r)]
     have hKm : K ≤ c' * m - α * m - η * m := by
       have := (div_le_iff₀ hδ).1 hdK
@@ -418,7 +417,7 @@ theorem exists_certificate_eventually_of_lampSources (M : LampSources) :
       (by positivity), Real.logb_self_eq_one one_lt_two]
     linarith
   -- The certificate.
-  have hbS : b ≤ r * m := by nlinarith [mul_le_mul_of_nonneg_right hr1' hm0.le]
+  have hbS : b ≤ r * m := by cast_nlinarith
   have hgap : b ≤ M.c₀ * m / 16 := by linarith [mul_le_mul_of_nonneg_right hc'c hm0.le]
   have hk1 : ((Fintype.card (D × Fin d) : ℝ) + 1) * (2 : ℝ) ^ (-((r : ℝ) * m)) ≤ 1 / 4 := by
     rw [Fintype.card_prod, Fintype.card_fin, ← hN, Nat.cast_mul]

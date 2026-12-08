@@ -26,10 +26,12 @@ import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Div
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Max
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Option
+import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
 import CslibFrontier.Foundations.Data.BitString.Enumeration
 import CslibFrontier.Foundations.Data.BitString.WordCount
 import CslibFrontier.Foundations.Data.Code.SelfCorrection
 import CslibFrontier.Foundations.Data.List.Lookup
+import CslibFrontier.Foundations.Data.List.ZipSum
 import CslibFrontier.Foundations.Data.Polynomial.LagrangeEval
 import CslibFrontier.Foundations.FieldTheory.Finite.Basic
 import CslibFrontier.Foundations.FieldTheory.Finite.BinaryFieldTable
@@ -220,19 +222,8 @@ private theorem fieldOfBits_bfDot {w n : ℕ} (hw : w ≠ 0) {u v : List (List B
     fieldOfBits (𝔅 hw) (bfDot (fieldTable w) w u v) =
       (fun i : Fin n => fieldOfBits (𝔅 hw) (u.getD i [])) ⬝ᵥ
         (fun i : Fin n => fieldOfBits (𝔅 hw) (v.getD i [])) := by
-  rw [bfDot, fieldOfBits_listXor, List.map_map, dotProduct]
-  have hlen : (u.zip v).length = n := by simp [hu, hv]
-  have hsum : ((u.zip v).map (fieldOfBits (𝔅 hw) ∘ fun p => fieldMul (fieldTable w) p.1 p.2)).sum =
-      ∑ i : Fin n, fieldOfBits (𝔅 hw) (fieldMul (fieldTable w) (u.getD i []) (v.getD i [])) := by
-    rw [← Fin.sum_univ_getElem]
-    have hlen' : ((u.zip v).map
-        (fieldOfBits (𝔅 hw) ∘ fun p => fieldMul (fieldTable w) p.1 p.2)).length = n := by
-      simp [hlen]
-    refine Finset.sum_equiv (finCongr hlen') (fun _ => by simp) fun i _ => ?_
-    simp only [List.getElem_map, Function.comp_apply, List.getElem_zip, finCongr_apply,
-      Fin.val_cast]
-    rw [List.getD_eq_getElem u [] (by omega), List.getD_eq_getElem v [] (by omega)]
-  rw [hsum]
+  rw [bfDot, fieldOfBits_listXor, List.map_map, dotProduct,
+    List.sum_map_zip_eq_sum_fin [] [] hu hv]
   refine Finset.sum_congr rfl fun i _ => ?_
   exact fieldOfBits_fieldMul (isMulTable_fieldTable hw) _ _
 
@@ -2044,10 +2035,6 @@ private theorem computableInPolyTime_bfPow {tab : α → List (List (List Bool))
         fieldMul q.1.1.1 q.1.2 q.1.1.2)
       (encProd (encProd (encProd encTable encBits) encBits) encUnary) encBits := by
     fun_prop
-  have hsz : PolyBounded (fun x => (input x).length) (fun x => w x + (tab x).length) := by
-    have hlen : ComputableInPolyTime (fun x => (tab x).length) input encUnary :=
-      (length_list (encList encBits)).comp htab
-    exact hw.polyBounded.add hlen.polyBounded
   exact (foldlWith_spec (encA := encUnary) (encL := encList encUnary)
     (par := fun x => (tab x, a x)) (list := fun x => List.range (e x))
     (init := fun x => bfOne (w x))
@@ -2056,7 +2043,8 @@ private theorem computableInPolyTime_bfPow {tab : α → List (List (List Bool))
     (fun x _ state => state.length ≤ w x + (tab x).length)
     (fun x => by simp [bfOne])
     (fun x _ _ _ _ _ => by simp [length_fieldMul])
-    hsz (fun x _ state _ h => by simpa only [encBits_apply] using h)).1
+    (size := fun x => w x + (tab x).length) (by growth_poly)
+    (fun x _ state _ h => by simpa only [encBits_apply] using h)).1
 
 /-- Coordinate dot product is polynomial-time. -/
 @[local fun_prop]
@@ -2151,12 +2139,6 @@ private theorem computableInPolyTime_bfKernelBasis {tab : α → List (List (Lis
       (encProd (encProd (encProd (encProd encTable encUnary) encUnary) encTable) (encList encBits))
       encTable := by
     fun_prop
-  have hsz : PolyBounded (fun x => (input x).length)
-      (fun x => n x * (2 * (n x * (2 * w x + 1)) + 1)) := by
-    have h1 := hn.polyBounded
-    have h2 := hw.polyBounded
-    exact h1.mul (((PolyBounded.const 2).mul (h1.mul (((PolyBounded.const 2).mul h2).add
-      (.const 1)))).add (.const 1))
   exact (foldlWith_spec (encA := encList encBits) (encL := encTable)
     (par := fun x => ((tab x, w x), n x)) (list := rows)
     (init := fun x => bfIdentityBasis (w x) (n x))
@@ -2165,7 +2147,8 @@ private theorem computableInPolyTime_bfKernelBasis {tab : α → List (List (Lis
     (fun x _ state => BasisShape (w x) (n x) state)
     (fun x => basisShape_bfIdentityBasis (w x) (n x))
     (fun _ _ _ _ _ h => basisShape_bfKernelStep h _)
-    hsz (fun _ _ _ _ h => length_encTable_of_basisShape h)).1
+    (size := fun x => n x * (2 * (n x * (2 * w x + 1)) + 1)) (by growth_poly)
+    (fun _ _ _ _ h => length_encTable_of_basisShape h)).1
 
 /-- Kernel vector finder is polynomial-time. -/
 @[fun_prop]
@@ -2365,14 +2348,6 @@ private theorem computableInPolyTime_bfHenselFold {par : α → HenselPar} {d : 
       (encProd (encProd encHenselPar (encList encBits)) encUnary) (encList encBits) := by
     unfold bfHenselFoldStep
     fun_prop
-  have htab : ComputableInPolyTime (fun x => (par x).1.1.1.1) input encTable :=
-    (fst _ _).comp ((fst _ _).comp ((fst _ _).comp ((fst _ _).comp hpar)))
-  have hsz : PolyBounded (fun x => (input x).length)
-      (fun x => (d x + 1) * (2 * ((a x).length + (par x).1.1.1.1.length) + 1)) := by
-    have h1 := hd.polyBounded.add (.const 1)
-    have h2 := ((length_bits).comp ha).polyBounded.add
-      ((length_list (encList encBits)).comp htab).polyBounded
-    exact h1.mul (((PolyBounded.const 2).mul h2).add (.const 1))
   exact (foldlWith_spec (encA := encUnary) (encL := encList encUnary)
     (par := par) (list := fun x => List.range (d x)) (init := fun x => [a x])
     (step := bfHenselFoldStep) hpar (by fun_prop) (by fun_prop) hstep
@@ -2385,7 +2360,8 @@ private theorem computableInPolyTime_bfHenselFold {par : α → HenselPar} {d : 
       rcases hu with hu | rfl
       · exact h.2 u hu
       · simp [length_fieldMul])
-    hsz (fun x consumed state hpref h => by
+    (size := fun x => (d x + 1) * (2 * ((a x).length + (par x).1.1.1.1.length) + 1))
+    (by growth_poly) (fun x consumed state hpref h => by
       have hclen : consumed.length ≤ d x := by
         simpa only [List.length_range] using hpref.length_le
       exact (length_encList_le encBits state (b := (a x).length + (par x).1.1.1.1.length)

@@ -35,8 +35,9 @@ import CslibFrontier.Computability.Probabilistic.PPT.Composition
 import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Probabilistic.UniformNat
 import CslibFrontier.Crypto.Game.Hybrid
-import CslibFrontier.Crypto.Negligible
+import CslibFrontier.Tactic.Negligible
 import CslibFrontier.Languages.Probabilistic.Norm
+import CslibFrontier.Probability.Uniform.DyadicSum
 import CslibFrontier.Tactic.EncLen
 import CslibFrontier.Tactic.GameHop
 import CslibFrontier.Tactic.OptionMatch
@@ -1156,33 +1157,19 @@ theorem advantage_hidingGame_unlinkHidingReductionWord_eq
       cases bHide <;> rfl
     · simp only [hlt, ↓reduceIte, wordUnlinkHidingStateDecoder.decode_enc, resumeAfterComWord,
         Bool.false_eq_true, decide_false, PMF.bind_const, pmf_norm]
-  have hUniform (M : ℕ) [NeZero M] (f : Bool → ℕ → Game) :
-      (M : ℝ) * ((Game.succProbability ((PMF.uniformOfFintype (Fin M)).bind
-            fun i => f false i.val) : ℝ) -
-          Game.succProbability ((PMF.uniformOfFintype (Fin M)).bind fun i => f true i.val)) =
-        ∑ i ∈ Finset.range M,
-          ((Game.succProbability (f false i) : ℝ) - Game.succProbability (f true i)) := by
-    have hMne : (M : ℝ) ≠ 0 := by exact_mod_cast NeZero.ne M
-    rw [Game.succProbability_uniform, Game.succProbability_uniform]
-    simp only [NNReal.coe_div, NNReal.coe_sum, NNReal.coe_natCast, Fintype.card_fin, ← sub_div,
-      ← Finset.sum_sub_distrib, mul_div_cancel₀ _ hMne]
-    exact Fin.sum_univ_eq_sum_range (fun i =>
-      (Game.succProbability (f false i) : ℝ) - Game.succProbability (f true i)) _
-  have hdiff (i : ℕ) :
-      (Game.succProbability (if i < N then slotGame false i else PMF.pure false) : ℝ) -
-        Game.succProbability (if i < N then slotGame true i else PMF.pure false) =
-      if i < N then
-        (Game.succProbability (slotGame false i) : ℝ) - Game.succProbability (slotGame true i)
-      else 0 := by
-    split_ifs <;> simp [Game.succProbability]
-  simp only [Experiment.advantage, Game.coe_advantage]
-  rw [← Nat.abs_cast N, ← Nat.abs_cast D, ← abs_mul, ← abs_mul]
-  congr 1
-  rw [hTyped false, hTyped true, hWord false, hWord true,
-    hUniform N slotGame, hUniform D (fun b i => if i < N then slotGame b i else PMF.pure false)]
-  simp only [hdiff]
-  rw [← Finset.sum_range_add_sum_Ico _ hle]
-  simp +contextual [Finset.sum_ite_of_true, Finset.sum_ite_of_false]
+  let f (i : ℕ) : ℝ :=
+    (Game.succProbability (slotGame false i) : ℝ) - Game.succProbability (slotGame true i)
+  have hdiff (i : Fin D) :
+      (Game.succProbability (if i.val < N then slotGame false i.val else PMF.pure false) : ℝ) -
+        Game.succProbability (if i.val < N then slotGame true i.val else PMF.pure false) =
+      if i.val < N then f i.val else 0 := by
+    split_ifs <;> simp [f, Game.succProbability]
+  simp only [Experiment.advantage, Game.coe_advantage, hTyped false, hTyped true, hWord false,
+    hWord true, Game.succProbability_uniform, NNReal.coe_div, NNReal.coe_sum, NNReal.coe_natCast,
+    Fintype.card_fin, ← sub_div, ← Finset.sum_sub_distrib, hdiff]
+  have heq := congrArg abs (mul_uniform_eq_padded_ite N D hNpos hle f)
+  rw [abs_mul, abs_mul, Nat.abs_cast, Nat.abs_cast] at heq
+  simpa only [f] using heq
 
 end HidingReduction
 
@@ -1285,27 +1272,8 @@ theorem negligible_unlinkabilityWordGame_of_wordMultiProofZK
     (unlinkHidingReductionWord Com tag S bound sys nfGen preRounds challengeSpends adv)
     (isPPT_unlinkHidingReductionWord Com tag htag S bound hbound sys nfGen hnfGen preRounds
       challengeSpends hpreRounds hchallengeSpends adv hadv)
-  have hprePoly : PolynomiallyBounded preRounds := by
-    obtain ⟨c, d, h⟩ := hpreRounds.polyBounded_length.exists_le
-    exact polynomiallyBounded_iff_le.mpr ⟨c, d, by
-      simpa only [encUnary_apply, List.length_replicate] using h⟩
-  have hchalPoly : PolynomiallyBounded challengeSpends := by
-    obtain ⟨c, d, h⟩ := hchallengeSpends.polyBounded_length.exists_le
-    exact polynomiallyBounded_iff_le.mpr ⟨c, d, by
-      simpa only [encUnary_apply, List.length_replicate] using h⟩
-  have hdyadPoly :
-      PolynomiallyBounded (fun n => 2 * dyadicSize (2 + preRounds n + challengeSpends n)) := by
-    fun_prop
-  have htwoPoly : PolynomiallyBounded (fun _ : ℕ => 2) := by fun_prop
-  have hdom := (hZK.polynomiallyBounded_mul htwoPoly).add_fun
-    (hHide.polynomiallyBounded_mul hdyadPoly)
-  refine negligible_of_le hdom fun n => ?_
-  rw [← NNReal.coe_le_coe]
-  have hle := unlinkabilityWordGame_advantage_le Com nfGen tag S bound sys proofBound hproofP
-    hproofS hproofMono preRounds challengeSpends adv n
-  refine hle.trans_eq (by
-    simp only [NNReal.coe_add, NNReal.coe_mul, NNReal.coe_natCast, Nat.cast_mul]
-    ring)
+  negligible using fun n => unlinkabilityWordGame_advantage_le Com nfGen tag S bound sys
+    proofBound hproofP hproofS hproofMono preRounds challengeSpends adv n
 
 end WordUnlinkabilityGame
 

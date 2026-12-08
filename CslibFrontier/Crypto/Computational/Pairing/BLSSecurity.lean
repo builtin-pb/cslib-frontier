@@ -27,7 +27,6 @@ import CslibFrontier.Crypto.Computational.DiffieHellman.EncodingBounds
 import CslibFrontier.Crypto.Computational.DiffieHellman.SampleExp
 import CslibFrontier.Crypto.Game.CloseTo
 import CslibFrontier.Crypto.Game.Order
-import CslibFrontier.Crypto.Negligible.Dyadic
 import CslibFrontier.Foundations.Data.List.Lookup
 import CslibFrontier.Foundations.Data.ZMod.NatCast
 import CslibFrontier.Languages.Probabilistic.Oracle.InterpNorm
@@ -281,20 +280,11 @@ private theorem computableInPolyTime_blsBankSelectSample {α : Type} {encIn : α
       (fun a => ((blsBankLookupEntry (st a).table (q a)).map
         fun e => (⟨e.coin, e.exponent⟩ : BLSBankSample)).getD ((st a).remaining.headD ⟨false, 0⟩))
       encIn encBLSBankSample := by
-  have hfound := computableInPolyTime_blsBankLookupEntry
+  have _ := computableInPolyTime_blsBankLookupEntry
     ((by fun_prop : ComputableInPolyTime BLSBankState.table encBLSBankState _).comp hst) hq
-  have hopt : ComputableInPolyTime
-      (fun a => (blsBankLookupEntry (st a).table (q a)).map
-        fun e => (⟨e.coin, e.exponent⟩ : BLSBankSample)) encIn (encSilentOption encBLSBankSample) :=
-    ComputableInPolyTime.optionMapWithInput hfound
-      ((encBLSBankSample_mk_polyTime
-        (by fun_prop : ComputableInPolyTime (fun x : α × BLSBankEntry => x.2.coin)
-          (encProd encIn encBLSBankEntry) encBool)
-        (by fun_prop : ComputableInPolyTime (fun x : α × BLSBankEntry => x.2.exponent)
-          (encProd encIn encBLSBankEntry) encNat)).of_enc_eq fun _ => rfl)
-  have hdef := (ComputableInPolyTime.headD (encA := encBLSBankSample) ⟨false, 0⟩).comp
+  have _ := (ComputableInPolyTime.headD (encA := encBLSBankSample) ⟨false, 0⟩).comp
     ((by fun_prop : ComputableInPolyTime BLSBankState.remaining encBLSBankState _).comp hst)
-  exact ComputableInPolyTime.optionGetDWithInput hopt hdef
+  polytime
 
 private theorem computableInPolyTime_blsBankWordStep (P : PairingGroupFamily) :
     ComputableInPolyTime
@@ -303,37 +293,19 @@ private theorem computableInPolyTime_blsBankWordStep (P : PairingGroupFamily) :
       (encHandlerCall (encBLSBankCaller P) (encFinEnum Bool) encBLSBankState)
       (encProd encBits encBLSBankState) := by
   let E := encHandlerCall (encBLSBankCaller P) (encFinEnum Bool) encBLSBankState
-  have hr : ComputableInPolyTime (fun p : _ => p.2.1) E (encProd (encFinEnum Bool) encBits) := by
-    fun_prop
   have hop : ComputableInPolyTime (fun p : _ => p.2.1.1) E encBool :=
     (ComputableInPolyTime.of_finite (id : Bool → Bool) (encIn := encFinEnum Bool)
-      (encOut := encBool)).comp ((ComputableInPolyTime.fst (encFinEnum Bool) encBits).comp hr)
-  have hword : ComputableInPolyTime (fun p : _ => p.2.1.2) E encBits :=
-    (ComputableInPolyTime.snd (encFinEnum Bool) encBits).comp hr
-  have hst : ComputableInPolyTime (fun p : _ => p.2.2) E encBLSBankState := by fun_prop
-  have htab : ComputableInPolyTime (fun p : _ => p.2.2.table) E (encList encBLSBankEntry) := by
-    fun_prop
-  have hfound := computableInPolyTime_blsBankLookupEntry htab hword
-  have hsample := computableInPolyTime_blsBankSelectSample hst hword
-  have hsc := (by fun_prop : ComputableInPolyTime BLSBankSample.coin encBLSBankSample encBool).comp
-    hsample
-  have hsr := (by fun_prop : ComputableInPolyTime BLSBankSample.exponent encBLSBankSample
-    encNat).comp hsample
-  have hnewEntry := (encBLSBankEntry_mk_polyTime hword hsc hsr).of_enc_eq fun _ => rfl
-  have htable' := ((ComputableInPolyTime.optionIsSome hfound).ite htab
-    ((ComputableInPolyTime.cons encBLSBankEntry).comp (hnewEntry.prod htab))).of_enc_eq fun _ => rfl
-  have haborted' := ComputableInPolyTime.bool_or'
-    (by fun_prop : ComputableInPolyTime (fun p : _ => p.2.2.aborted) E encBool)
-    (ComputableInPolyTime.bool_and' (ComputableInPolyTime.bool_not.comp hop) hsc)
-  have hrem' := (ComputableInPolyTime.listTail encBLSBankSample).comp
-    (by fun_prop : ComputableInPolyTime (fun p : _ => p.2.2.remaining) E _)
-  have hstate' := (encBLSBankState_mk_polyTime htable' haborted' hrem').of_enc_eq fun _ => rfl
-  have hd : ComputableInPolyTime (fun p : _ => p.1.groupParameters) E P.G₀.encDesc := by fun_prop
-  have hu : ComputableInPolyTime (fun p : _ => p.1.leftZeroWord) E encBits := by fun_prop
-  have hv : ComputableInPolyTime (fun p : _ => p.1.rightZeroWord) E encBits := by fun_prop
-  have hreply := (computableInPolyTime_blsBankReplyWord P).comp
-    (hd.prod (hu.prod (hv.prod (hop.prod hsample))))
-  exact (hreply.prod hstate').of_enc_eq fun _ => rfl
+      (encOut := encBool)).comp (by polytime)
+  have _ := computableInPolyTime_blsBankLookupEntry (encIn := E)
+    (tab := fun p : BLSBankCaller P × (Bool × List Bool) × BLSBankState => p.2.2.table)
+    (q := fun p : BLSBankCaller P × (Bool × List Bool) × BLSBankState => p.2.1.2)
+    (by polytime) (by polytime)
+  have _ := computableInPolyTime_blsBankSelectSample (encIn := E)
+    (st := fun p : BLSBankCaller P × (Bool × List Bool) × BLSBankState => p.2.2)
+    (q := fun p : BLSBankCaller P × (Bool × List Bool) × BLSBankState => p.2.1.2)
+    (by polytime) (by polytime)
+  have _ := computableInPolyTime_blsBankReplyWord P
+  polytime [blsBankWordStep]
 
 private theorem computableInPolyTime_blsBankWordFinish (P : DecodablePairingGroupFamily) :
     ComputableInPolyTime
@@ -478,11 +450,8 @@ private theorem isPPTOn_blsBankReplay (P : PairingGroupFamily)
       have hEntry :
           (encBLSBankEntry ⟨request.2, sample.coin, sample.exponent⟩).length ≤
             2 * request.2.length + bankMax caller + 8 := by
-        have hboolS : (encBool sample.coin).length = 1 := by cases sample.coin <;> rfl
-        simp only [encBLSBankSample_apply, length_encProd, hboolS] at hsampleLen
-        simp only [encBLSBankEntry_apply, encBLSBankEntryFields, length_encProd, encBits_apply,
-          hboolS]
-        omega
+        enc_len [encBLSBankSample_apply, encBLSBankEntry_apply, encBLSBankEntryFields]
+          at hsampleLen ⊢
       refine (?_ : _ ≤ (encBLSBankState state).length +
           (8 * request.2.length + 4 * bankMax caller + 64)).trans
         (Nat.add_le_add_left (le_max_right _ _) _)
@@ -579,16 +548,14 @@ theorem isPPT_blsBankedCoCDHAdversary (P : DecodablePairingGroupFamily)
       (hrun.keep_input.bind (computableInPolyTime_blsBankAdversaryFinish P).isPPTOn)))
   refine hcomp.congr fun x => ?_
   dsimp only [blsBankedCoCDHAdversary, blsBankAdversaryCaller]
-  simp only [ProbComp.eval_map, ProbComp.eval_bind, ProbComp.eval_pure, PMF.map_bind,
-    PMF.bind_map, Function.comp_def]
+  simp only [pmf_norm]
   refine PMF.bind_congr_on_support _ _ _ fun s _ =>
     PMF.bind_congr_on_support _ _ _ fun cs _ =>
       PMF.bind_congr_on_support _ _ _ fun rhos _ =>
-        PMF.bind_congr_on_support _ _ _ fun res _ => ?_
-  rw [PMF.pure_map]
-  exact congrArg PMF.pure
-    (P.toDecodableG₀.encode_decode_getD x.groupParameters _
-      (0 : P.G₀.Carrier x.groupParameters)).symm
+        PMF.bind_congr_on_support _ _ _ fun res _ =>
+          congrArg PMF.pure
+            (P.toDecodableG₀.encode_decode_getD x.groupParameters _
+              (0 : P.G₀.Carrier x.groupParameters)).symm
 
 /-! ### Bridging native word forgers to typed BLS and banked co-CDH -/
 
@@ -653,21 +620,17 @@ private theorem interpret_handler_blsNative_eq_decoded (P : DecodablePairingGrou
     rw [PFunctor.FreeM.bind_eq_bind]
     cases q with
     | inl m =>
-      simp only [OracleComp.interpret_bind, OracleComp.interpret_query, StateT.run_bind,
-        OracleComp.interpret_map, handler, blsNativeROMScheme,
-        PairingGroupFamily.blsTypedROMScheme, StateT.run_map, PMF.monad_pure_eq_pure,
-        PMF.monad_bind_eq_bind, PMF.bind_const]
-      dsimp only [StateT.run, OracleComp.sumHandler_inl]
-      simp only [PMF.monad_map_eq_map, PMF.bind_map, Function.comp_def, PMF.bind_bind,
-        PMF.pure_bind]
+      simp only [interp_norm, handler, blsNativeROMScheme, PairingGroupFamily.blsTypedROMScheme,
+        PMF.bind_const, pmf_norm]
+      dsimp only [StateT.run]
+      simp only [pmf_norm]
       refine PMF.bind_congr_on_support _ _ _ fun r _ => ?_
       simpa only [StateT.run, blsNativeROMScheme, PairingGroupFamily.blsTypedROMScheme, hsk,
         P.G₀.smul_encode] using ih (P.G₀.encode d (α • r.1)) (r.2, m :: state.2)
     | inr x =>
-      simp only [OracleComp.interpret_bind, OracleComp.interpret_query, StateT.run_bind, handler,
-        PMF.monad_bind_eq_bind]
-      dsimp only [StateT.run, OracleComp.sumHandler_inr]
-      simp only [PMF.monad_pure_eq_pure, PMF.bind_bind, PMF.pure_bind]
+      simp only [interp_norm, handler, pmf_norm]
+      dsimp only [StateT.run]
+      simp only [pmf_norm]
       exact PMF.bind_congr_on_support _ _ _ fun r _ => ih r.1 (r.2, state.2)
 
 private theorem succProbability_eufCmaGame_blsNativeROMScheme_le
@@ -1058,9 +1021,8 @@ private theorem coCdhExperiment_blsBankedCoCDHAdversary_eq
                 PMF.pure (P.blsBankedOutcome d machine c e keyC keyD n α β s cs
                   fun i => (rhosN i : ZMod (P.G₀.order d))) := by
     dsimp only [coCdhExperiment, blsBankedCoCDHAdversary, blsBankReplay]
-    simp only [ProbComp.eval_bind, ProbComp.eval_uniform, ProbComp.eval_pure, PMF.pure_bind,
-      PMF.bind_bind, BitString.eval_sampleList, ProbComp.eval_replicate_iid, PMF.bind_map,
-      Function.comp_def]
+    simp only [pmf_norm, ProbComp.eval_uniform, BitString.eval_sampleList,
+      ProbComp.eval_replicate_iid]
     refine PMF.bind_congr_on_support _ _ _ fun α _ =>
       PMF.bind_congr_on_support _ _ _ fun β _ =>
         PMF.bind_congr_on_support _ _ _ fun s _ =>
@@ -1097,8 +1059,7 @@ private theorem coCdhExperiment_blsBankedCoCDHAdversary_eq
                 PMF.pure (P.blsBankedOutcome d machine c e keyC keyD n α β s cs
                   fun i => (rhosN i : ZMod (P.G₀.order d))) := by
     dsimp only [PairingGroupFamily.blsBankedReduction, blsDecodedForger, savedCoinForger]
-    simp only [PMF.iid_map, PMF.monad_bind_eq_bind, PMF.monad_pure_eq_pure,
-      PMF.bind_bind, PMF.bind_map, Function.comp_def]
+    simp only [PMF.iid_map, pmf_norm]
     rfl
   exact hEqGame.trans hRHS_eq.symm
 
@@ -1175,51 +1136,51 @@ theorem CoCDH.eufCma_blsNativeROMScheme (P : DecodablePairingGroupFamily)
   let budget := savedCoinBudget c e keyC keyD
   let K (n : ℕ) := budget n + budget n + 1
   have hbudget : PolynomiallyBounded budget := polynomiallyBounded_savedCoinBudget c e keyC keyD
-  have hK : PolynomiallyBounded K := by fun_prop
-  have hKdiv : Negligible (fun n => (K n : ℝ≥0) / 2 ^ n) :=
-    Negligible.polynomiallyBounded_div hK negligible_inv_two_pow
-  have hsum : Negligible (fun n =>
-      ((3 * (2 * (budget n + 1)) : ℕ) : ℝ≥0) *
-        (Game.succProbability
-          (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) +
-          (K n : ℝ≥0) / 2 ^ n) + (1 : ℝ≥0) / 2 ^ n) :=
-    ((hbreak.add hKdiv).polynomiallyBounded_mul (by fun_prop)).add negligible_one_div_two_pow
-  refine negligible_of_le hsum fun n => ?_
-  let d := description n
-  let digestEnc : P.G₀.Carrier d ↪ List Bool := ⟨P.G₀.encode d, P.G₀.encode_injective d⟩
-  let Aword := savedCoinForger machine digestEnc c e keyC keyD n
-  obtain ⟨hcb, heqGame⟩ := hgame n (P.G₀.Carrier d) digestEnc (P.blsNativeROMScheme n d) rfl
-  rw [heqGame, ← NNReal.coe_le_coe]
-  let A := blsDecodedForger P d Aword
-  let coin := ProbComp.eval (ProbComp.sampleDyadicCoin (budget n) 1)
-  have hcoin : (coin true).toReal = (dyadicSize (budget n) : ℝ)⁻¹ := by
-    simp [coin, ProbComp.eval_sampleDyadicCoin_true_toReal,
-      Nat.min_eq_right (dyadicSize_pos (budget n)), one_div]
-  have hcoron := P.toPairingGroupFamily.succProbability_eufCmaGame_blsTypedROMScheme_le_of_expLaw
-    d A (P.callBounded_blsDecodedForger d hcb) coin hcoin
-    (by exact_mod_cast lt_dyadicSize (budget n))
-    ((ProbComp.eval (P.G₀.sampleExp n d)).map (Nat.cast : ℕ → ZMod (P.G₀.order d)))
-    (P.G₀.closeTo_uniform_sampleExp n d)
-  rw [← P.coCdhGame_blsBankedCoCDHAdversary_eq description machine c e keyC keyD n] at hcoron
-  have hK_eq :
-      ((savedCoinBudget c e keyC keyD n + savedCoinBudget c e keyC keyD n + 1 : ℕ) : ℝ) =
-        (K n : ℝ) := by simp [K, budget]
-  rw [hK_eq, NNReal.coe_div, NNReal.coe_one, NNReal.coe_pow, NNReal.coe_ofNat,
-    mul_one_div] at hcoron
-  have hdy : (dyadicSize (budget n) : ℝ) ≤ (2 * (budget n + 1) : ℕ) := by
-    exact_mod_cast dyadicSize_le (budget n)
-  calc (Game.succProbability (eufCmaGame (P.blsNativeROMScheme n d) Aword) : ℝ)
-      ≤ (Game.succProbability (eufCmaGame (P.toPairingGroupFamily.blsTypedROMScheme d) A) : ℝ) +
-          1 / 2 ^ n := P.succProbability_eufCmaGame_blsNativeROMScheme_le n d Aword
-    _ ≤ 2.72 * (dyadicSize (budget n) : ℝ) *
-          ((Game.succProbability
-            (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) : ℝ) +
-            (K n : ℝ) / 2 ^ n) + 1 / 2 ^ n := add_le_add hcoron le_rfl
-    _ ≤ 3 * ((2 * (budget n + 1) : ℕ) : ℝ) *
-          ((Game.succProbability
-            (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) : ℝ) +
-            (K n : ℝ) / 2 ^ n) + 1 / 2 ^ n := by gcongr; norm_num
-    _ = _ := by push_cast; ring
+  have hle (n : ℕ) :
+      (Game.succProbability (ROMSignature.wordEufCmaGame
+        ⟨P.G₀.encode (description n), P.G₀.encode_injective _⟩
+        (P.blsNativeROMScheme n (description n)) (program n)) : ℝ) ≤
+      3 * ((2 * (budget n + 1) : ℕ) : ℝ) *
+        ((Game.succProbability
+          (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) : ℝ) +
+          (K n : ℝ) / 2 ^ n) + 1 / 2 ^ n := by
+    let d := description n
+    let digestEnc : P.G₀.Carrier d ↪ List Bool := ⟨P.G₀.encode d, P.G₀.encode_injective d⟩
+    let Aword := savedCoinForger machine digestEnc c e keyC keyD n
+    obtain ⟨hcb, heqGame⟩ := hgame n (P.G₀.Carrier d) digestEnc (P.blsNativeROMScheme n d) rfl
+    rw [heqGame]
+    let A := blsDecodedForger P d Aword
+    let coin := ProbComp.eval (ProbComp.sampleDyadicCoin (budget n) 1)
+    have hcoin : (coin true).toReal = (dyadicSize (budget n) : ℝ)⁻¹ := by
+      simp [coin, ProbComp.eval_sampleDyadicCoin_true_toReal,
+        Nat.min_eq_right (dyadicSize_pos (budget n)), one_div]
+    have hcoron := P.toPairingGroupFamily.succProbability_eufCmaGame_blsTypedROMScheme_le_of_expLaw
+      d A (P.callBounded_blsDecodedForger d hcb) coin hcoin
+      (by exact_mod_cast lt_dyadicSize (budget n))
+      ((ProbComp.eval (P.G₀.sampleExp n d)).map (Nat.cast : ℕ → ZMod (P.G₀.order d)))
+      (P.G₀.closeTo_uniform_sampleExp n d)
+    rw [← P.coCdhGame_blsBankedCoCDHAdversary_eq description machine c e keyC keyD n] at hcoron
+    have hK_eq :
+        ((savedCoinBudget c e keyC keyD n + savedCoinBudget c e keyC keyD n + 1 : ℕ) : ℝ) =
+          (K n : ℝ) := by simp [K, budget]
+    rw [hK_eq, NNReal.coe_div, NNReal.coe_one, NNReal.coe_pow, NNReal.coe_ofNat,
+      mul_one_div] at hcoron
+    have hdy : (dyadicSize (budget n) : ℝ) ≤ (2 * (budget n + 1) : ℕ) := by
+      exact_mod_cast dyadicSize_le (budget n)
+    calc (Game.succProbability (eufCmaGame (P.blsNativeROMScheme n d) Aword) : ℝ)
+        ≤ (Game.succProbability (eufCmaGame (P.toPairingGroupFamily.blsTypedROMScheme d) A) : ℝ) +
+            1 / 2 ^ n := P.succProbability_eufCmaGame_blsNativeROMScheme_le n d Aword
+      _ ≤ 2.72 * (dyadicSize (budget n) : ℝ) *
+            ((Game.succProbability
+              (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) : ℝ) +
+              (K n : ℝ) / 2 ^ n) + 1 / 2 ^ n := add_le_add hcoron le_rfl
+      _ ≤ 3 * ((2 * (budget n + 1) : ℕ) : ℝ) *
+            ((Game.succProbability
+              (P.G₀.coCdhGame P.G₁ (fun m => PMF.pure (description m)) adv n) : ℝ) +
+              (K n : ℝ) / 2 ^ n) + 1 / 2 ^ n := by
+            gcongr
+            norm_num
+  negligible using hle
 
 /-- **Asymptotic SUF-CMA security of native BLS signatures from co-CDH** (`[BonehShoup2023]`,
 Section 15.5.1, Theorem 15.1, pp. 627–629): strong existential unforgeability follows directly from

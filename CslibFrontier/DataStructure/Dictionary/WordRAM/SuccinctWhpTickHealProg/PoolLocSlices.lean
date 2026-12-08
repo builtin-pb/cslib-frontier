@@ -10,8 +10,11 @@ module
 public import CslibFrontier.Init
 public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctWhpTickHealProg.HealRt
 import CslibFrontier.Computability.WordRAM.Realization.ProgFrame
+import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctStepSpec
 import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctWhpFastBaseProg.Internal
 import CslibFrontier.Tactic.Realize
+import CslibFrontier.Tactic.StrideOmega
+import CslibFrontier.Tactic.WramOmega
 
 /-!
 # Pool Ownership, Free-Stack, `locState`, and Slice-Reset Loops for `csrToFastGenProg`
@@ -56,6 +59,8 @@ open Cslib.DataStructure.Dictionary.SuccinctBucket
 open Cslib.DataStructure.Dictionary.SuccinctWhp
 open Cslib.DataStructure.Dictionary.WordRAM.BitPackedArray
 open Cslib.DataStructure.Dictionary.WordRAM.Succinct
+
+attribute [local wram_arith] offPoolOwner offPoolFreeStack offBackAux offBackPtr
 
 /-! ## Phase D1: `fillPoolOwnerLoopProg` (populate `offPoolOwner[poolIdx]`) -/
 
@@ -234,7 +239,7 @@ theorem fillPoolOwnerLoop_spec {c U V w n_max base : ℕ} {fbStart : ℕ → ℕ
       packedWords (16 * M) (globalPtrBits n_max) w ≤ offPoolOwner c U V w n_max := by
     have h1 : offFbStart c U V w n_max =
       offBktMeta c U V w n_max + packedWords (16 * M) (globalPtrBits n_max) w := rfl
-    unfold offPoolOwner offPoolFreeStack offBackAux offBackPtr; omega
+    wram_omega
   obtain ⟨hbp0, hbp_adj, _, _⟩ := backPrefix_spec M cf fbStart
   have hbp_le_step : ∀ b < M, bp b ≤ bp (b + 1) := fun b hb => by
     have h1 : bp (b + 1) = bp b + ((fbStart (b + 1) - fbStart b) - cf) := hbp_adj b hb
@@ -272,8 +277,7 @@ theorem fillPoolOwnerLoop_spec {c U V w n_max base : ℕ} {fbStart : ℕ → ℕ
             have h2 : (fbStart (csrBucketOfIdx bp p M + 1) - fbStart (csrBucketOfIdx bp p M)) - cf <
                 cb := hback_cb _ hb_i
             change buildBackPrefix M cf fbStart (csrBucketOfIdx bp p M) ≤ p at hlo_i
-            dsimp only [bp, cf, cb] at h1 h2 hlo_i hhi_i ⊢
-            omega
+            wram_omega
           rw [ite_eq_left hlt]
           exact lt_two_pow_globalPtrBits_of_le_n_max
             ((mul_add_lt_mul_bound hb_i hk_cb).le.trans hMcb)
@@ -299,8 +303,7 @@ theorem fillPoolOwnerLoop_spec {c U V w n_max base : ℕ} {fbStart : ℕ → ℕ
             have h2 : (fbStart (b_i + 1) - fbStart b_i) - cf < cb := hback_cb b_i hb_i
             have hlo' : bp b_i ≤ p := hlo_i
             have hhi' : p < bp (b_i + 1) := hhi_i
-            dsimp only [b_i, bp, cf, cb] at h1 h2 hlo' hhi' ⊢
-            omega
+            wram_omega
           have h2bi : 2 * b_i < 16 * M :=
             (Nat.mul_lt_mul_of_pos_left hb_i two_pos).trans_le (Nat.mul_le_mul_right _ (by decide))
           have hown_eq : findOwner p = b_i * cb + (p - bp b_i) := ite_eq_left hlt
@@ -319,8 +322,8 @@ theorem fillPoolOwnerLoop_spec {c U V w n_max base : ℕ} {fbStart : ℕ → ℕ
           simp only [hlt, ↓reduceIte]
           dsimp only [m1]; rw [hown0]
           exact (StepSpec.writePackedGen hw hgk hp_lt hpo_b).bind (StepSpec.pure _ _)
-      refine ⟨trivial, hs1.2.2, ?_⟩
-      rw [hs1.1, hs1.2.1]
+      refine ⟨trivial, hs1.valid, ?_⟩
+      rw [hs1.state_eq, hs1.result_eq]
       refine ⟨by omega, fun idx hidx => ?_, fun a ha => ?_, hfr⟩
       · dsimp only [m1]
         rcases Nat.lt_succ_iff_lt_or_eq.mp hidx with hlt | rfl
@@ -485,15 +488,15 @@ theorem fillFreeStackLoop_spec {c U V w n_max base totalBack : ℕ}
         simp only [pure_bind]
         by_cases hjf : j < freeTop
         · have h1 : totalBack ≤ n_max := htb_le.trans hps_le
-          have h2 : j ≤ n_max - totalBack := by dsimp only [freeTop, ps] at hjf hps_le; omega
+          have h2 : j ≤ n_max - totalBack := by omega
           simp only [hjf, h1, h2, ↓reduceIte]
           dsimp only [m1, vVal]; simp only [hjf, ↓reduceIte]
           exact (StepSpec.writePackedGen hw hgk hj_lt hps_b).bind (StepSpec.pure _ _)
         · simp only [hjf, ↓reduceIte]
           dsimp only [m1, vVal]; simp only [hjf, ↓reduceIte]
           exact (StepSpec.writePackedGen hw hgk hj_lt hps_b).bind (StepSpec.pure _ _)
-      refine ⟨trivial, hs1.2.2, ?_⟩
-      rw [hs1.1, hs1.2.1]
+      refine ⟨trivial, hs1.valid, ?_⟩
+      rw [hs1.state_eq, hs1.result_eq]
       refine ⟨by omega, fun idx hidx => ?_, fun a ha => ?_, hfr⟩
       · dsimp only [m1]
         rcases Nat.lt_succ_iff_lt_or_eq.mp hidx with hlt | rfl
@@ -625,9 +628,7 @@ private theorem fillLocStateInnerLoop_spec {c U V w n_max base b cnt : ℕ}
   have hw := henv.2.1
   have hls_end : offLocState c U V w n_max +
       packedWords (M * totalLoc) 2 w = offBktMeta c U V w n_max := rfl
-  have hbase_lt : base < base + largeSpaceWhp c U V w n_max := by
-    have : 32 ≤ largeSpaceWhp c U V w n_max := by dsimp only [largeSpaceWhp]; omega
-    omega
+  have hbase_lt : base < base + largeSpaceWhp c U V w n_max := by wram_omega
   unfold fillLocStateInnerLoopProg
   obtain ⟨-, hvp, hl_eq, hprev', hoth', hout', hfr'⟩ := validProg_iterate_of_inv (w := w)
     (F := base + largeSpaceWhp c U V w n_max) (body := fillLocStateInnerStepProg)
@@ -666,22 +667,15 @@ private theorem fillLocStateInnerLoop_spec {c U V w n_max base b cnt : ℕ}
           dsimp only [vVal] at hwl_step
           simp only [hlc, ↓reduceIte] at hwl_step
           exact hwl_step.bind (StepSpec.pure _ _))
-      refine ⟨trivial, hs1.2.2, ?_⟩
-      rw [hs1.1, hs1.2.1]
+      refine ⟨trivial, hs1.valid, ?_⟩
+      rw [hs1.state_eq, hs1.result_eq]
       refine ⟨by omega, fun loc hloc => ?_, fun b' hb' hne loc hloc => ?_, fun a ha => ?_, hfr⟩
       · dsimp only [m1]
         rcases Nat.lt_succ_iff_lt_or_eq.mp hloc with hlt | rfl
         · rw [readPacked_writePacked_of_ne hw _ (by omega)]; exact hprev loc hlt
         · exact readPacked_writePacked_self _ _ _ _ _ hv_pow
       · rw [← hoth b' hb' hne loc hloc]
-        have hne_idx : b' * totalLoc + loc ≠ b * totalLoc + l := by
-          intro heq
-          have htl_pos : 0 < totalLoc := by omega
-          have hd1 : (b' * totalLoc + loc) / totalLoc = b' := by
-            rw [mul_comm, Nat.mul_add_div htl_pos, Nat.div_eq_of_lt hloc, Nat.add_zero]
-          have hd2 : (b * totalLoc + l) / totalLoc = b := by
-            rw [mul_comm, Nat.mul_add_div htl_pos, Nat.div_eq_of_lt hl_lt, Nat.add_zero]
-          exact hne (by rw [← hd1, heq, hd2])
+        have hne_idx : b' * totalLoc + loc ≠ b * totalLoc + l := by stride_omega
         exact readPacked_writePacked_of_ne hw _ hne_idx _
       · rw [← hout a ha]
         dsimp only [M, totalLoc] at hidx hls_end
@@ -845,8 +839,8 @@ theorem fillLocStateOuterLoop_spec {c U V w n_max base : ℕ} {fbStart : ℕ →
         refine (StepSpec.readPackedGen_eq hw (by omega) hfb_b (hfb_s (b + 1) hb_lt)).bind ?_
         simp only [hlo_hi, ↓reduceIte]
         exact hin_step.bind (StepSpec.pure _ _)
-      refine ⟨trivial, hs1.2.2, ?_⟩
-      rw [hs1.1, hs1.2.1]
+      refine ⟨trivial, hs1.valid, ?_⟩
+      rw [hs1.state_eq, hs1.result_eq]
       refine ⟨by omega, fun b' hb' loc hloc => ?_, fun a ha => (hin_out a ha).trans (hout a ha),
         hin_f.trans hfr⟩
       rcases Nat.lt_succ_iff_lt_or_eq.mp hb' with hlt | rfl
@@ -982,8 +976,8 @@ theorem resetAllSlicesLoop_spec {c U V w n_max base : ℕ}
           ((Memory.spec 0).clientState t (resetBTreeSliceGenProg ((cp, base), i))) (i + 1) := by
         unfold resetAllSlicesStepProg; simp only [pure_bind]
         exact StepSpec.bind ⟨rfl, rfl, hvp1⟩ (StepSpec.pure _ _)
-      refine ⟨trivial, hs1.2.2, ?_⟩
-      rw [hs1.1, hs1.2.1]
+      refine ⟨trivial, hs1.valid, ?_⟩
+      rw [hs1.state_eq, hs1.result_eq]
       have hrole : i % 3 < 3 := Nat.mod_lt _ (by decide)
       refine ⟨by omega, fun sIdx hsIdx => ?_,
         fun idx hidx hmod => (hbm1 idx hidx (by omega) (by omega)).trans (hbm idx hidx hmod),

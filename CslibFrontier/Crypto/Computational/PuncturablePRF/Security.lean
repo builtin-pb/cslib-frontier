@@ -13,17 +13,12 @@ public import CslibFrontier.Crypto.Computational.PseudorandomGenerator
 public import CslibFrontier.Crypto.Computational.TwoStage
 public import CslibFrontier.Languages.Probabilistic.Repeat
 public import CslibFrontier.Probability.UniformNat
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Eq
-import CslibFrontier.Computability.Probabilistic.PPT.Capture
-import CslibFrontier.Computability.Probabilistic.Repeat
-import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Probabilistic.UniformNat
 import CslibFrontier.Crypto.Game.Hybrid
 import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Tactic.Negligible
-import CslibFrontier.Tactic.PolyTime.Init
+import CslibFrontier.Tactic.PMFSwap
+import CslibFrontier.Tactic.RealizePPT
 
 /-!
 # Selective punctured-point pseudorandomness for word-level GGM PPRFs
@@ -234,144 +229,6 @@ noncomputable def pprfHopDistinguisher {σ : Type}
   else
     pure false
 
-private structure PprfFromPairInput (σ : Type) where
-  n : ℕ
-  depth : ℕ
-  xStar : List Bool
-  state : σ
-  front : List (List Bool)
-  sib : List Bool
-  next : List Bool
-
-private enc_structure encPprfFromPairInput (σ : Type) (encσ : σ ↪ List Bool) :
-    PprfFromPairInput σ where
-  n : encUnary,
-  depth : encUnary,
-  xStar : encBits,
-  state : encσ,
-  front : (encList encBits),
-  sib : encBits,
-  next : encBits
-
-private structure PprfHopState (σ : Type) where
-  n : ℕ
-  challenge : List Bool
-  depth : ℕ
-  xStar : List Bool
-  state : σ
-
-private enc_structure encPprfHopState (σ : Type) (encσ : σ ↪ List Bool) :
-    PprfHopState σ where
-  n : encUnary,
-  challenge : encBits,
-  depth : encUnary,
-  xStar : encBits,
-  state : encσ
-
-private structure PprfHopInput where
-  n : ℕ
-  challenge : List Bool
-  depth : ℕ
-
-private enc_structure encPprfHopInput : PprfHopInput where
-  n : encUnary,
-  challenge : encBits,
-  depth : encUnary
-
-private structure PprfHopQuery where
-  n : ℕ
-  challenge : List Bool
-
-private enc_structure encPprfHopQuery : PprfHopQuery where
-  n : encUnary,
-  challenge : encBits
-
-private theorem isPPTOn_pprfFromPair {σ : Type} {encσ : σ ↪ List Bool}
-    {generator : List Bool → List Bool}
-    (hgenerator : ComputableInPolyTime generator encBits encBits)
-    {adversary : ℕ → TwoStage Unit (List Bool) PuncturedChallenge Bool σ}
-    (hA : TwoStage.IsPPT encUnit encBits encPuncturedChallenge encBool encσ adversary)
-    (idealLeaf : Bool) :
-    IsPPTOn (encPprfFromPairInput σ encσ) encBool
-      (fun q => pprfFromPair generator idealLeaf (adversary q.n) q.n
-        q.xStar q.state q.depth q.front q.sib q.next) := by
-  have hguess : IsPPTOn (encProd (encPprfFromPairInput σ encσ) encBits) encBool
-      (fun p => (adversary p.1.n).guess p.1.state
-        ⟨PuncturedKeyWord.mk p.1.xStar (p.1.front ++ p.1.sib ::
-          (ggmPunctureWord generator p.1.next (p.1.xStar.drop (p.1.depth + 1))).copath),
-          p.2⟩) :=
-    hA.guess.preprocess
-      (prepare := fun p : PprfFromPairInput σ × List Bool =>
-        (p.1.n, (p.1.state, ⟨PuncturedKeyWord.mk p.1.xStar (p.1.front ++ p.1.sib ::
-          (ggmPunctureWord generator p.1.next (p.1.xStar.drop (p.1.depth + 1))).copath),
-          p.2⟩)))
-      (by fun_prop)
-  cases idealLeaf
-  · simpa only [pprfFromPair, Bool.false_eq_true, ↓reduceIte, pure_bind] using
-      hguess.preprocess
-        (prepare := fun q : PprfFromPairInput σ =>
-          (q, eval generator q.next (q.xStar.drop (q.depth + 1))))
-        (by have := computableInPolyTime_eval hgenerator; fun_prop)
-  · have hy : IsPPTOn (encPprfFromPairInput σ encσ) encBits
-        (fun q => BitString.sampleList q.n) :=
-      isPPTOn_sampleList.preprocess
-        (prepare := fun q : PprfFromPairInput σ => q.n) (by fun_prop)
-    simpa only [pprfFromPair, ↓reduceIte] using hy.bind_with hguess
-
-private theorem isPPTOn_pprfHopStep {σ : Type} {encσ : σ ↪ List Bool}
-    {generator : List Bool → List Bool} {inLen : ℕ → ℕ}
-    (hgenerator : ComputableInPolyTime generator encBits encBits)
-    (hinLen : ComputableInPolyTime inLen encUnary encUnary)
-    {adversary : ℕ → TwoStage Unit (List Bool) PuncturedChallenge Bool σ}
-    (hA : TwoStage.IsPPT encUnit encBits encPuncturedChallenge encBool encσ adversary)
-    (idealLeaf : Bool) :
-    IsPPTOn (encPprfHopState σ encσ) encBool
-      (fun s =>
-        if s.xStar.length = inLen s.n then do
-          let front ← OracleComp.replicate s.depth (BitString.sampleList s.n)
-          let bit := s.xStar.getD s.depth false
-          pprfFromPair generator idealLeaf (adversary s.n) s.n s.xStar s.state s.depth front
-            (selectChild s.n s.challenge (!bit)) (selectChild s.n s.challenge bit)
-        else
-          pure false) := by
-  have hfront : IsPPTOn (encPprfHopState σ encσ) (encList encBits)
-      (fun s => OracleComp.replicate s.depth (BitString.sampleList s.n)) :=
-    (isPPTOn_sampleList.preprocess
-      (prepare := fun s : PprfHopState σ => s.n) (by fun_prop)).replicate
-      (hcount := show ComputableInPolyTime
-          (fun s : PprfHopState σ => s.depth) _ encUnary by fun_prop)
-  have hpost := (isPPTOn_pprfFromPair hgenerator hA idealLeaf).preprocess
-    (input := encProd (encPprfHopState σ encσ) (encList encBits))
-    (prepare := fun p : PprfHopState σ × List (List Bool) =>
-      PprfFromPairInput.mk p.1.n p.1.depth p.1.xStar p.1.state p.2
-        (selectChild p.1.n p.1.challenge (!(p.1.xStar.getD p.1.depth false)))
-        (selectChild p.1.n p.1.challenge (p.1.xStar.getD p.1.depth false)))
-    (by fun_prop)
-  have hcond : ComputableInPolyTime
-      (fun s : PprfHopState σ => decide (s.xStar.length = inLen s.n))
-      (encPprfHopState σ encσ) encBool := by fun_prop
-  simpa only [Function.comp_def] using IsPPTOn.ite hcond (hfront.bind_with hpost)
-    (ComputableInPolyTime.const (encIn := encPprfHopState σ encσ) false).isPPTOn
-
-private theorem isPPTOn_pprfHopAt {σ : Type} {encσ : σ ↪ List Bool}
-    {generator : List Bool → List Bool} {inLen : ℕ → ℕ}
-    (hgenerator : ComputableInPolyTime generator encBits encBits)
-    (hinLen : ComputableInPolyTime inLen encUnary encUnary)
-    {adversary : ℕ → TwoStage Unit (List Bool) PuncturedChallenge Bool σ}
-    (hA : TwoStage.IsPPT encUnit encBits encPuncturedChallenge encBool encσ adversary)
-    (idealLeaf : Bool) :
-    IsPPTOn encPprfHopInput encBool
-      (fun r => pprfHopAt generator inLen idealLeaf adversary r.n r.depth r.challenge) := by
-  have hchoose : IsPPTOn encPprfHopInput (encProd encBits encσ)
-      (fun r => (adversary r.n).choose ()) :=
-    hA.choose.preprocess (prepare := fun r : PprfHopInput => (r.n, ())) (by fun_prop)
-  have hcont := (isPPTOn_pprfHopStep hgenerator hinLen hA idealLeaf).preprocess
-    (input := encProd encPprfHopInput (encProd encBits encσ))
-    (prepare := fun p : PprfHopInput × (List Bool × σ) =>
-      PprfHopState.mk p.1.n p.1.challenge p.1.depth p.2.1 p.2.2)
-    (by fun_prop)
-  simpa only [pprfHopAt, Function.comp_def] using hchoose.bind_with hcont
-
 /-- `pprfHopDistinguisher` is uniform strict PPT whenever `generator` and `inLen` are
 deterministic polynomial time and `adversary` is a uniform strict-PPT two-stage adversary. -/
 @[program_certificate]
@@ -383,24 +240,12 @@ theorem isPPT_pprfHopDistinguisher {σ : Type} {encσ : σ ↪ List Bool}
     {adversary : ℕ → TwoStage Unit (List Bool) PuncturedChallenge Bool σ}
     (hA : TwoStage.IsPPT encUnit encBits encPuncturedChallenge encBool encσ adversary) :
     IsPPT encBool (pprfHopDistinguisher generator inLen idealLeaf adversary) := by
-  have hdepth : IsPPTOn encPprfHopQuery encUnary
-      (fun q : PprfHopQuery => ProbComp.sampleDyadicIndex (inLen q.n)) :=
-    Probability.isPPTOn_sampleDyadicIndex (by fun_prop)
-  have hcond : ComputableInPolyTime
-      (fun p : PprfHopQuery × ℕ => decide (p.2 < inLen p.1.n))
-      (encProd encPprfHopQuery encUnary) encBool := by fun_prop
-  have hhop := (isPPTOn_pprfHopAt hgenerator hinLen hA idealLeaf).preprocess
-    (input := encProd encPprfHopQuery encUnary)
-    (prepare := fun p : PprfHopQuery × ℕ => PprfHopInput.mk p.1.n p.1.challenge p.2)
-    (by fun_prop)
-  have hbranch := IsPPTOn.ite hcond hhop
-    (ComputableInPolyTime.const (encIn := encProd encPprfHopQuery encUnary) false).isPPTOn
-  have hd : IsPPTOn encPprfHopQuery encBool
-      (fun q => pprfHopDistinguisher generator inLen idealLeaf adversary q.n q.challenge) := by
-    simpa only [pprfHopDistinguisher, Function.comp_def] using hdepth.bind_with hbranch
-  change IsPPTOn (encProd encUnary encBits) encBool
-    (fun p => pprfHopDistinguisher generator inLen idealLeaf adversary p.1 p.2)
-  exact hd.preprocess (prepare := fun p : ℕ × List Bool => PprfHopQuery.mk p.1 p.2) (by fun_prop)
+  have _ := computableInPolyTime_eval hgenerator
+  have _ : IsPPTOn encUnary encUnary (fun n => ProbComp.sampleDyadicIndex (inLen n)) :=
+    Probability.isPPTOn_sampleDyadicIndex hinLen
+  have _ := hA.choose
+  have _ := hA.guess
+  cases idealLeaf <;> realize_ppt [pprfHopDistinguisher, pprfHopAt, pprfFromPair]
 
 /-! ### Hybrid endpoint and single-hop equivalence proofs -/
 
@@ -496,11 +341,9 @@ private theorem eval_pprfFromPair_uniform {σ : Type}
         pprfFromPair generator idealLeaf A n xStar state depth front
           (selectChild n ch (!bit)) (selectChild n ch bit))) =
       ProbComp.eval (pprfHybridAt generator idealLeaf A n xStar state (depth + 1)) := by
-  simp only [ProbComp.eval_bind, pprfHybridAt, OracleComp.replicate_snoc, ProbComp.eval_map,
-    BitString.eval_sampleList, PMF.bind_bind, PMF.bind_map, Function.comp_def,
+  simp only [pmf_norm, pprfHybridAt, OracleComp.replicate_snoc, BitString.eval_sampleList,
     List.append_assoc, List.cons_append, List.nil_append]
-  rw [PMF.bind_comm]
-  refine congrArg _ (funext fun front => ?_)
+  pmf_swap with front
   rw [eval_uniformList_selectChild_pair n (xStar.getD depth false)
     (fun sib next => ProbComp.eval
       (pprfFromPair generator idealLeaf A n xStar state depth front sib next))]
@@ -514,18 +357,14 @@ private theorem eval_prgReal_pprfHopAt {σ : Type}
     ProbComp.eval ((generator <$> BitString.sampleList n) >>=
         pprfHopAt generator inLen idealLeaf adversary n depth) =
       ProbComp.eval (pprfHybridGame generator inLen idealLeaf adversary n depth) := by
-  simp only [ProbComp.eval_bind, ProbComp.eval_map, BitString.eval_sampleList, PMF.bind_map,
-    Function.comp_def, pprfHopAt]
-  rw [PMF.bind_comm]
-  simp only [pprfHybridGame, ProbComp.eval_bind]
-  refine congrArg _ (funext fun ⟨xStar, state⟩ => ?_)
+  simp only [pmf_norm, BitString.eval_sampleList, pprfHopAt, pprfHybridGame]
+  pmf_swap with x
+  rcases x with ⟨xStar, state⟩
   by_cases hlen : xStar.length = inLen n
-  · simp only [hlen, ↓reduceIte, ProbComp.eval_bind]
-    rw [PMF.bind_comm]
-    have hd := hlen.symm ▸ hdepth
-    simp only [pprfHybridAt, ProbComp.eval_bind, BitString.eval_sampleList]
-    exact congrArg _ (funext fun front =>
-      eval_pprfFromPair_generated idealLeaf (adversary n) n depth xStar hd state front)
+  · simp only [hlen, ↓reduceIte, pprfHybridAt, BitString.eval_sampleList, pmf_norm]
+    pmf_swap with front
+    exact eval_pprfFromPair_generated idealLeaf (adversary n) n depth xStar (hlen.symm ▸ hdepth)
+      state front
   · simp [hlen, PMF.bind_const]
 
 private theorem eval_prgIdeal_pprfHopAt {σ : Type}
@@ -535,10 +374,9 @@ private theorem eval_prgIdeal_pprfHopAt {σ : Type}
     ProbComp.eval (BitString.sampleList (2 * n) >>=
         pprfHopAt generator inLen idealLeaf adversary n depth) =
       ProbComp.eval (pprfHybridGame generator inLen idealLeaf adversary n (depth + 1)) := by
-  simp only [ProbComp.eval_bind, BitString.eval_sampleList, pprfHopAt]
-  rw [PMF.bind_comm]
-  simp only [pprfHybridGame, ProbComp.eval_bind]
-  refine congrArg _ (funext fun ⟨xStar, state⟩ => ?_)
+  simp only [pmf_norm, BitString.eval_sampleList, pprfHopAt, pprfHybridGame]
+  pmf_swap with x
+  rcases x with ⟨xStar, state⟩
   by_cases hlen : xStar.length = inLen n
   · simp only [hlen, ↓reduceIte]
     exact eval_pprfFromPair_uniform generator idealLeaf (adversary n) n depth xStar state
@@ -652,8 +490,6 @@ theorem selectivePuncturedSecure_of_indistinguishable {generator : List Bool →
     {inLen : ℕ → ℕ} (hinLen : ComputableInPolyTime inLen encUnary encUnary) :
     SelectivePuncturedSecure generator inLen := by
   intro σ encσ adversary hA
-  have hloss : PolynomiallyBounded fun n => dyadicSize (inLen n) :=
-    dyadicSize_polynomiallyBounded.comp hinLen.polynomiallyBounded
   have hadv (idealLeaf : Bool) : Negligible fun n =>
       Game.advantage
         (ProbComp.eval (prgRealGame generator
@@ -662,8 +498,7 @@ theorem selectivePuncturedSecure_of_indistinguishable {generator : List Bool →
           (pprfHopDistinguisher generator inLen idealLeaf adversary) n)) := by
     have hD := isPPT_pprfHopDistinguisher hgenerator hinLen idealLeaf hA
     simpa only [eval_prgRealGame, eval_prgIdealGame] using hsecure _ hD
-  exact negligible_of_le (((hadv false).add (hadv true)).polynomiallyBounded_mul hloss)
-    (advantage_pprfSelective_le generator inLen adversary)
+  negligible using advantage_pprfSelective_le generator inLen adversary
 
 /-! ### Punctured keys look like uniform co-path seeds (Claim B.2 of [GhoshalZhouShiPeng2025]) -/
 

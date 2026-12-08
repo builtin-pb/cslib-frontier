@@ -19,6 +19,7 @@ import CslibFrontier.Crypto.Game.Statistical
 import CslibFrontier.Computability.Probabilistic.PPT.Capture
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeListMap
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeListToBits
+import CslibFrontier.Tactic.GameHop
 import CslibFrontier.Tactic.PolyTime.Init
 
 /-!
@@ -198,15 +199,9 @@ theorem extractLabels_sequence_gap_of_extraction_le {Observation Label Seed Outp
       (Game.advantage (ProbComp.eval (OracleComp.replicate count original >>= reduced))
         (ProbComp.eval (OracleComp.replicate count comparison >>= reduced)) : ℝ) := by
   dsimp only
-  have hreal := NNReal.coe_le_coe.mpr (Game.advantage_triangle
-    (ProbComp.eval (OracleComp.replicate count original >>=
-      fun samples => extractLabels seed hash samples >>= test))
-    ((ProbComp.eval (extractLabelsReal comparison count seed hash)).bind
-      (fun output => ProbComp.eval (test output)))
-    (ideal.bind (fun output => ProbComp.eval (test output))))
-  rw [NNReal.coe_add] at hreal
-  simpa only [ProbComp.eval_bind, PMF.bind_bind] using
-    sub_le_iff_le_add.mpr (hreal.trans (add_le_add le_rfl hclose))
+  rw [sub_le_iff_le_add]
+  simp only [ProbComp.eval_bind, PMF.bind_bind] at hclose ⊢
+  game_trans using [le_rfl, hclose]
 
 /-- The list-based extractor inherits the conditional Shannon-entropy bound for repeated
 samples against every randomized finite-output test. The test receives all observations and
@@ -290,7 +285,7 @@ theorem extractLabels_indistinguishable {Observation Label Seed : ℕ → Type}
   apply negligible_of_eventually_le ExtractionSchedule.error_negligible
   filter_upwards [hbudget] with n hn
   apply NNReal.coe_le_coe.mp
-  rw [Game.advantage_eq_nndist, coe_nndist]
+  rw [Game.advantage_eq_nnDist, coe_nnDist]
   rcases hn with hzero | hbudget
   · have : Subsingleton (BitString (outputBits n)) := by rw [hzero]; infer_instance
     rw [eval_extractLabels_of_subsingleton, dist_self]
