@@ -12,6 +12,7 @@ import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Log
+import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Exponential
 import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Log
 
 set_option linter.privateModule false
@@ -24,10 +25,11 @@ it as a client.
 
 1. **A satisfying instance of the parameter hypotheses.** The schedule has `2 ^ (⌊log₂ λ⌋ + 1)`
    bins, between `λ` and `2 λ`, and `2 ^ (3 (⌊log₂ λ⌋ + 1))` balls, between `λ³` and `8 λ³`.
-   Both counts are polynomially bounded with logarithms computable in polynomial time, and the
-   number of balls is `ω(n · log λ)` for `n` bins. These are all the hypotheses on `binBits`
-   and `ballBits` of the efficiency, correctness and pseudorandomness theorems, which therefore
-   apply to every secure length-doubling generator; the generator stays a hypothesis.
+   Both counts are polynomially bounded, so that `binBits λ ≤ λ` for all large `λ`, with
+   logarithms computable in polynomial time, and the number of balls is `ω(n · log λ)` for `n`
+   bins. These give all the hypotheses on `binBits` and `ballBits` of the efficiency, correctness
+   and pseudorandomness theorems, which therefore apply to every secure length-doubling generator;
+   the generator stays a hypothesis.
 2. **Small instances.** `padTo`, `leafBin`, `shiftBin`, `smallDomainEval` and `smallDomainPEval`
    on concrete words. The toy generator `s ↦ s ++ s` is not pseudorandom: every GGM leaf equals
    the key, so all balls land in one bin.
@@ -76,28 +78,32 @@ private theorem many (c : ℕ) :
         simp only [binBits, ballBits]
         ring
 
-/-- Theorem 5.1, correctness, applies with about `λ` bins and `λ³` balls to every secure
-length-doubling generator. -/
+/-- Programming correctness (toward Theorem 5.1) applies with about `λ` bins and `λ³` balls to
+every secure length-doubling generator. -/
 example {generator : List Bool → List Bool} {length : ℕ → ℕ}
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n) :
     (GGM.smallDomainPRF generator binBits ballBits).ProgrammingCorrect :=
   hgenerator.smallDomainPRF_programmingCorrect hdouble computableInPolyTime_binBits
-    computableInPolyTime_ballBits polynomiallyBounded_bins polynomiallyBounded_balls many
+    computableInPolyTime_ballBits polynomiallyBounded_balls many
 
 /-- Figure 2 on GGM is strict PPT for the schedule. -/
 example {generator : List Bool → List Bool} {length : ℕ → ℕ}
     (hgenerator : PseudorandomGenerator generator length) :
     (GGM.smallDomainPRF generator binBits ballBits).IsPPT GGM.encSmallDomainKey
       GGM.encSmallDomainProgKey :=
-  hgenerator.smallDomainPRF_isPPT computableInPolyTime_binBits computableInPolyTime_ballBits
-    polynomiallyBounded_balls
+  GGM.smallDomainPRF_isPPT hgenerator.polyTime computableInPolyTime_binBits
+    computableInPolyTime_ballBits polynomiallyBounded_balls
 
-/-- Theorem 5.1, pseudorandomness, applies to the schedule. -/
+/-- Pseudorandomness (toward Theorem 5.1) applies to the schedule: `binBits λ ≤ λ` for all large
+`λ` because the number of bins is polynomially bounded. -/
 example {generator : List Bool → List Bool} {length : ℕ → ℕ}
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n) :
     (GGM.smallDomainPRF generator binBits ballBits).Pseudorandom :=
   hgenerator.smallDomainPRF_pseudorandom hdouble computableInPolyTime_binBits
-    computableInPolyTime_ballBits polynomiallyBounded_bins polynomiallyBounded_balls
+    computableInPolyTime_ballBits
+    ((PolynomiallyBounded.eventually_lt_two_pow polynomiallyBounded_bins).mono fun _ hn =>
+      ((Nat.pow_lt_pow_iff_right one_lt_two).1 hn).le)
+    polynomiallyBounded_balls
 
 /-- The key sizes for the schedule, for every generator. -/
 example (generator : List Bool → List Bool) :

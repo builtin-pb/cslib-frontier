@@ -9,18 +9,20 @@ module
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomain
 public import CslibFrontier.Crypto.Computational.PseudorandomFunction.ToPRG
-public import CslibFrontier.Crypto.Computational.GGM.Security
-public import CslibFrontier.Probability.BitString.List
+import CslibFrontier.Crypto.Computational.GGM.Security
+import CslibFrontier.Probability.BitString.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString.BinaryWord
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List.Range
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Binary
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Max
-import CslibFrontier.Crypto.Negligible.Dyadic
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 import CslibFrontier.Probability.PMF.Map
 import CslibFrontier.Probability.Product
 import CslibFrontier.Probability.UniformNat
+import CslibFrontier.Tactic.PolyTime
+import CslibFrontier.Tactic.RealizePPT
 
 /-!
 # The GGM leaves of all balls, as a pseudorandom generator
@@ -40,8 +42,8 @@ indistinguishable from a uniform word, whose rows give a uniform function from b
 * **Padded balls.** As in `smallDomainPRF`, the balls are padded to `n`-bit GGM inputs. The
   statistics read `statBallBits ballBits n = min (ballBits n) n` ball bits, so that padded balls
   stay distinct `n`-bit words; this is `ballBits n` for all large `n` when `2 ^ ballBits n` is
-  polynomially bounded (`eventually_le_of_polynomiallyBounded_two_pow`), and the remaining finitely
-  many `n` are absorbed into negligible bounds.
+  polynomially bounded (`Cslib.PolynomiallyBounded.eventually_lt_two_pow`), and the remaining
+  finitely many `n` are absorbed into negligible bounds.
 
 ## Main definitions
 
@@ -56,8 +58,6 @@ indistinguishable from a uniform word, whose rows give a uniform function from b
   word form a uniform function from balls to bins.
 * `Cslib.Crypto.PseudorandomGenerator.indistinguishable_ballLeaves`: `ballLeaves` is
   computationally indistinguishable from a uniform word.
-* `Cslib.Crypto.GGM.eventually_le_of_polynomiallyBounded_two_pow`: a polynomially bounded power
-  of two has exponent at most the security parameter from some point on.
 * `Cslib.Crypto.computableInPolyTime_two_pow_statBallBits`: the number of balls read by the
   statistics is computable in unary.
 
@@ -81,24 +81,11 @@ variable (generator : List Bool → List Bool) (ballBits : ℕ → ℕ)
 is `ballBits n` from some point on and keeps the padded balls distinct `n`-bit words. -/
 def statBallBits (n : ℕ) : ℕ := min (ballBits n) n
 
-/-- The statistics read at most `n` ball bits. -/
-theorem statBallBits_le (n : ℕ) : statBallBits ballBits n ≤ n := min_le_right _ _
-
-/-- Padding a word of at most `n` bits gives `n` bits. -/
-theorem length_padTo {n : ℕ} {w : List Bool} (hw : w.length ≤ n) : (padTo n w).length = n := by
-  simp only [padTo, List.length_append, List.length_replicate]
-  omega
-
-/-- Padding is injective on words of one length. -/
-theorem padTo_injective_of_length_eq {n : ℕ} {u v : List Bool} (hlen : u.length = v.length)
-    (h : padTo n u = padTo n v) : u = v :=
-  (List.append_inj h hlen).1
-
 /-- The `i`-th ball (`binaryWord` of `i`), padded to `n` bits, as a query point of the GGM tree. -/
 noncomputable def ballPoint (n : ℕ) : Fin (2 ^ statBallBits ballBits n) ↪ BitString n where
   toFun i := BitString.ofList n (padTo n (binaryWord (statBallBits ballBits n) i))
   inj' i j h := by
-    have hk := statBallBits_le ballBits n
+    have hk : statBallBits ballBits n ≤ n := min_le_right _ _
     have hi := length_binaryWord i.isLt
     have hj := length_binaryWord j.isLt
     have h' := congrArg List.ofFn h
@@ -109,9 +96,9 @@ noncomputable def ballPoint (n : ℕ) : Fin (2 ^ statBallBits ballBits n) ↪ Bi
       congrArg binaryValue (padTo_injective_of_length_eq (hi.trans hj.symm) h')
 
 /-- The `i`-th padded ball, as a word: `binaryWord` of `i`, padded to `n` bits. -/
-theorem ofFn_ballPoint (n : ℕ) (i : Fin (2 ^ statBallBits ballBits n)) :
+private theorem ofFn_ballPoint (n : ℕ) (i : Fin (2 ^ statBallBits ballBits n)) :
     List.ofFn (ballPoint ballBits n i) = padTo n (binaryWord (statBallBits ballBits n) i) :=
-  ofFn_ofList (length_padTo ((length_binaryWord i.isLt).trans_le (statBallBits_le ballBits n)))
+  ofFn_ofList (length_padTo ((length_binaryWord i.isLt).trans_le (min_le_right _ _)))
 
 /-- The concatenated GGM leaves of all `2 ^ statBallBits ballBits n` padded balls, for a seed of
 `n` bits. -/
@@ -174,26 +161,13 @@ theorem uniformList_map_listRows_leafBin {a b n : ℕ} (hb : b ≤ n) :
         rw [← Probability.PMF.pi_uniformOfFintype, ← Probability.PMF.pi_map, hbin,
           Probability.PMF.pi_uniformOfFintype]
 
-/-- From some point on, a polynomially bounded power of two `2 ^ f n` has `f n ≤ n`. -/
-theorem eventually_le_of_polynomiallyBounded_two_pow {f : ℕ → ℕ}
-    (h : PolynomiallyBounded fun n => 2 ^ f n) : ∀ᶠ n in atTop, f n ≤ n := by
-  obtain ⟨d, hd⟩ := h
-  obtain ⟨m, hm⟩ := (negligible_iff _).1 negligible_one_div_two_pow d 1 one_pos
-  filter_upwards [hd, eventually_ge_atTop m] with n hn hnm
-  have hn' : ((2 ^ f n : ℕ) : ℝ≥0) ≤ ((n ^ d : ℕ) : ℝ≥0) := Nat.cast_le.2 hn
-  push_cast at hn'
-  by_contra hlt
-  have hsmall : (n : ℝ≥0) ^ d < 2 ^ n := by
-    have := hm n hnm
-    rwa [mul_one_div, div_lt_one (by positivity)] at this
-  exact absurd (hsmall.trans_le ((pow_le_pow_right₀ (by norm_num) (not_le.1 hlt).le).trans hn'))
-    (lt_irrefl _)
-
 end Cslib.Crypto.GGM
 
 namespace Cslib.Crypto
 
 open Probability Turing.MultiTapeTM GGM
+
+attribute [local fun_prop] Cslib.Complexity.binaryWord_polyTime
 
 /-- The number of balls read by the statistics, `2 ^ statBallBits ballBits n`, is computable in
 unary in polynomial time from unary `n`, when `ballBits` is and `2 ^ ballBits n` is polynomially
@@ -201,13 +175,9 @@ bounded. -/
 theorem computableInPolyTime_two_pow_statBallBits {ballBits : ℕ → ℕ}
     (hballBits : ComputableInPolyTime ballBits encUnary encUnary)
     (hballs : PolynomiallyBounded fun n => 2 ^ ballBits n) :
-    ComputableInPolyTime (fun n => 2 ^ statBallBits ballBits n) encUnary encUnary := by
-  obtain ⟨c, d, hcd⟩ := polynomiallyBounded_iff_le.mp hballs
-  exact ComputableInPolyTime.binary_to_unary_bounded
-    (ComputableInPolyTime.binary_two_pow.comp
-      (ComputableInPolyTime.unary_min' hballBits ComputableInPolyTime.id'))
-    (bound := fun n => c * (n + 1) ^ d) (by fun_prop)
-    fun n => (Nat.pow_le_pow_right two_pos (min_le_left _ _)).trans (hcd n)
+    ComputableInPolyTime (fun n => 2 ^ statBallBits ballBits n) encUnary encUnary :=
+  computableInPolyTime_two_pow_unary (by polytime [statBallBits])
+    (hballs.mono (.of_forall fun _ => Nat.pow_le_pow_right two_pos (min_le_left _ _)))
 
 /-- The padded balls are listed in polynomial time from unary `n`, when `ballBits` is computable
 in polynomial time and `2 ^ ballBits n` is polynomially bounded. -/
@@ -217,26 +187,17 @@ private theorem computableInPolyTime_ballPoints {ballBits : ℕ → ℕ}
     ComputableInPolyTime
       (fun n => List.ofFn fun i : Fin (2 ^ statBallBits ballBits n) =>
         List.ofFn (ballPoint ballBits n i)) encUnary (encList encBits) := by
-  have hk : ComputableInPolyTime (statBallBits ballBits) encUnary encUnary :=
-    ComputableInPolyTime.unary_min' hballBits ComputableInPolyTime.id'
   have hcount := computableInPolyTime_two_pow_statBallBits hballBits hballs
-  have hword := Cslib.Complexity.binaryWord_polyTime
-    (hk.comp (ComputableInPolyTime.fst encUnary encNat)) (ComputableInPolyTime.snd encUnary encNat)
-  have hpoint : ComputableInPolyTime
-      (fun p : ℕ × ℕ => padTo p.1 (BitString.binaryWord (statBallBits ballBits p.1) p.2))
-      (encProd encUnary encNat) encBits :=
-    hword.bitsAppend ((ComputableInPolyTime.bitsReplicate false).comp
-      (ComputableInPolyTime.unary_sub' (ComputableInPolyTime.fst encUnary encNat)
-        (ComputableInPolyTime.length_bits.comp hword)))
-  have hlist := ComputableInPolyTime.mapWithInput
-    (f := fun n a => padTo n (BitString.binaryWord (statBallBits ballBits n) a))
-    (ComputableInPolyTime.range_binary.comp hcount) hpoint
+  have hlist : ComputableInPolyTime (fun n => (List.range (2 ^ statBallBits ballBits n)).map
+      fun i => padTo n (BitString.binaryWord (statBallBits ballBits n) i)) encUnary
+      (encList encBits) := by
+    simp only [statBallBits] at hcount ⊢
+    realize_ppt
   convert hlist using 1
   funext n
   apply List.ext_getElem (by simp)
   intro i h₁ h₂
-  simp only [List.getElem_ofFn, Function.comp_apply, List.getElem_map, List.getElem_range,
-    ofFn_ballPoint]
+  simp only [List.getElem_ofFn, List.getElem_map, List.getElem_range, ofFn_ballPoint]
 
 /-- The concatenated GGM leaves of all padded balls are computationally indistinguishable from a
 uniform word, for a secure length-doubling generator and a polynomially bounded number of balls
