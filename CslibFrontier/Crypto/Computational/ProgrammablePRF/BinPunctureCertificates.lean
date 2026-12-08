@@ -55,18 +55,10 @@ theorem computableInPolyTime_offsetFor {binBits target : α → ℕ} {leaf : α 
   unfold offsetFor
   realize_ppt
 
-/-- A sum over `Finset.range N` is the sum of the list of values over `List.range N`. -/
-private theorem sum_range_eq_sum_map_range (N : ℕ) (f : ℕ → ℕ) :
-    ∑ c ∈ Finset.range N, f c = ((List.range N).map f).sum := by
-  induction N with
-  | zero => rfl
-  | succ N ih => rw [Finset.sum_range_succ, ih, List.range_succ, List.map_append, List.sum_append,
-      List.map_singleton, List.sum_singleton]
-
 /-- `deficitCount` as the sum of a list over the bins. -/
 private theorem deficitCount_eq_sum (b a : ℕ) (bins : List ℕ) :
     deficitCount b a bins = ((List.range (2 ^ b)).map fun c => 2 ^ a - 2 ^ b * bins.count c).sum :=
-  sum_range_eq_sum_map_range _ _
+  rfl
 
 end Cslib.Crypto.GGM
 

@@ -32,12 +32,10 @@ Appendix B.1 proves the corollary under the name "Theorem 5.2".
   the paper's `√(n/m)` and is below one exactly when `m > n/4`.
 * **"A random string of appropriate length".** The simulated key is read as uniform components of
   fixed lengths: the ball is padded with zeros, because the GGM tree has depth `λ` rather than
-  `log m`, and the encoded key also carries the encoding's field framing, so it is not a uniform
-  bit string. The simulator outputs a key, which the ideal experiment hands to the adversary as
-  `some sk`.
-* **Model.** Adversaries are uniform strict PPT, and the co-path claim used (Claim B.2,
-  `Cslib.Crypto.PseudorandomGenerator.ggmCopathSecure`) is its selective form, with the punctured
-  point chosen before the key.
+  `log m` once `m ≤ 2 ^ λ` (for all large `λ`; the negligible term covers the others), and
+  the encoded key also carries the encoding's field framing, so it is not a uniform bit string.
+  The simulator outputs a key, which the ideal experiment hands to the adversary as `some sk`.
+* **Model.** Adversaries are uniform strict PPT, where the paper's are non-uniform.
 
 ## Main definitions
 
@@ -196,10 +194,10 @@ strict-PPT certificate for that simulator.
 
 Compared with the paper: the error is half the paper's `√(n/m)` and `m = ω(n log λ)` is not used,
 as in `PseudorandomGenerator.smallDomainPRF_xorFunctionalProgPrivate`; the ball in the simulated
-key is padded with zeros, because the GGM tree has depth `λ` rather than `log m`. "A random string
-of appropriate length" is read as uniform components of fixed lengths: the encoded key also carries
-field framing and those zeros. The simulator outputs a key, which the ideal experiment hands to the
-adversary as `some sk`.
+key is padded with zeros, because the GGM tree has depth `λ` rather than `log m` once
+`m ≤ 2 ^ λ`. "A random string of appropriate length" is read as uniform components of fixed
+lengths: the encoded key also carries field framing and those zeros. The simulator outputs a key,
+which the ideal experiment hands to the adversary as `some sk`.
 
 Lengths and error are those of `PseudorandomGenerator.smallDomainPRF_xorFunctionalProgPrivate`:
 `binBits λ`-bit points other than the all-ones word, `outLen λ = 1`, and the error `√(n/m)/2`,
