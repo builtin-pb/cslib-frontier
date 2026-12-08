@@ -128,6 +128,10 @@ theorem length_of_mem_allWords {k : ℕ} {w : List Bool} (hw : w ∈ allWords k)
 /-- The bin of a leaf before the offset: the number written by its first `binBits` bits. -/
 def leafBin (binBits : ℕ) (leaf : List Bool) : ℕ := binaryValue (leaf.take binBits)
 
+/-- A bin index has `binBits` bits. -/
+theorem leafBin_lt (binBits : ℕ) (leaf : List Bool) : leafBin binBits leaf < 2 ^ binBits :=
+  (binaryValue_lt_two_pow _).trans_le (Nat.pow_le_pow_right two_pos (List.length_take_le _ _))
+
 /-- Shift a bin by the number written by `offset`, modulo `2 ^ binBits`. -/
 def shiftBin (binBits bin : ℕ) (offset : List Bool) : ℕ := (bin + binaryValue offset) % 2 ^ binBits
 

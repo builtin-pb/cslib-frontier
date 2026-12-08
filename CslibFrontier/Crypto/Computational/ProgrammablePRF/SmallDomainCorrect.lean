@@ -286,10 +286,6 @@ private noncomputable def emptyBinTest : Distinguisher := fun n word => do
   pure ((listRows (2 ^ statBallBits ballBits n) n word).all fun row =>
     !decide (row.take (binBits n) = bin))
 
-/-- A bin index has `b` bits. -/
-private theorem leafBin_lt (b : ℕ) (y : List Bool) : leafBin b y < 2 ^ b :=
-  (binaryValue_lt_two_pow _).trans_le (Nat.pow_le_pow_right two_pos (List.length_take_le _ _))
-
 /-- Shifting `ℓ` by `j` modulo `2 ^ b` gives `t` exactly when `ℓ` is `t - j` in `Fin (2 ^ b)`. -/
 private theorem add_mod_eq_iff {b ℓ t : ℕ} (hℓ : ℓ < 2 ^ b) (ht : t < 2 ^ b) (j : Fin (2 ^ b)) :
     (ℓ + j) % 2 ^ b = t ↔ ℓ = ((⟨t, ht⟩ : Fin (2 ^ b)) - j : Fin (2 ^ b)) := by
