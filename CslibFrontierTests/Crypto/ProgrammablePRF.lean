@@ -26,9 +26,11 @@ them is vacuous.
 The one-bit scheme `pointBit` has the one-point domain `{[]}`. Its master key is a uniform one-bit
 word and is also its output; programming returns the target value as the programmed key. It is
 strict PPT, perfectly correct, and has `0`-XOR functional programming privacy: the programmed
-key `Eval(msk, []) ⊕ Δ` is uniform. It is the truth-table scheme of the `Basic` module docstring
-on a one-point domain, and both of its keys have one bit. Both privacy experiments reject an
-invalid programming point.
+key `Eval(msk, []) ⊕ Δ` is uniform. It also has `0`-general functional programming privacy: for
+the member `f` the adversary chooses, the programmed key is `f(U)` for a uniform bit `U`, so the
+privacy adversary is a random-to-random distinguisher that chooses its member at run time. It
+is the truth-table scheme of the `Basic` module docstring on a one-point domain, and both of its
+keys have one bit. Both privacy experiments reject an invalid programming point.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRF
@@ -95,6 +97,48 @@ private theorem pointBit_xorPrivate : pointBit.XorFunctionalProgPrivate encBits 
     · simp only [hx, Bool.false_eq_true, ↓reduceIte]
   rw [h, Game.advantage_self]
   simp
+
+/-- A privacy adversary against `pointBit` as a random-to-random distinguisher: it passes the
+chosen member on, keeps the point, and at a valid point guesses on the word it receives. -/
+private noncomputable def pointBitReduction {Index σ : Type}
+    (adversary : ℕ → TwoStage Unit (List Bool × Index) (List Bool) Bool σ) :
+    ℕ → TwoStage Unit Index (List Bool) Bool (σ × List Bool) := fun n =>
+  { choose := fun _ => do
+      let ((x, i), state) ← (adversary n).choose ()
+      pure (i, (state, x))
+    guess := fun s y => if s.2.isEmpty then (adversary n).guess s.1 y else pure false }
+
+/-- `pointBit` has `0`-general functional programming privacy, with the uniform one-bit word as
+simulator: both privacy experiments are random-to-random experiments of `pointBitReduction`. -/
+private theorem pointBit_generalPrivate : pointBit.GeneralFunctionalProgPrivate encBits 0 := by
+  intro Index encIndex F δ' _ _ hrtr
+  refine ⟨fun _ => BitString.sampleList 1, by ppt, fun {σ} encσ adversary hA => ?_⟩
+  have hB : TwoStage.IsPPT encUnit encIndex encBits encBool (encProd encσ encBits)
+      (pointBitReduction adversary) := by
+    refine ⟨?_, ?_⟩
+    · ppt [pointBitReduction]
+    · ppt [pointBitReduction]
+  obtain ⟨ν, hν, h⟩ := hrtr (encProd encσ encBits) (pointBitReduction adversary) hB
+  refine ⟨ν, hν, fun n => ?_⟩
+  have hreal : ProbComp.eval (pointBit.progPrivRealGame F adversary n) =
+      ProbComp.eval (F.randomToRandomRealGame pointBit.outLen (pointBitReduction adversary) n) := by
+    simp only [progPrivRealGame, FunctionFamily.randomToRandomRealGame, pointBitReduction,
+      bind_assoc, pure_bind, ProbComp.eval_bind]
+    refine congrArg _ (funext fun ⟨⟨x, i⟩, state⟩ => ?_)
+    by_cases hx : x.isEmpty = true
+    · simp [pointBit, hx]
+    · simp [pointBit, hx]
+  have hideal : ProbComp.eval (pointBit.progPrivIdealGame (fun _ => BitString.sampleList 1)
+      adversary n) = ProbComp.eval (FunctionFamily.randomToRandomIdealGame pointBit.outLen
+        (pointBitReduction adversary) n) := by
+    simp only [progPrivIdealGame, FunctionFamily.randomToRandomIdealGame, pointBitReduction,
+      bind_assoc, pure_bind, ProbComp.eval_bind]
+    refine congrArg _ (funext fun ⟨⟨x, i⟩, state⟩ => ?_)
+    by_cases hx : x.isEmpty = true
+    · simp [pointBit, hx]
+    · simp [pointBit, hx]
+  rw [hreal, hideal, zero_add]
+  exact h n
 
 /-- Both keys of `pointBit` have one bit. -/
 private theorem pointBit_keySizeBounded :
