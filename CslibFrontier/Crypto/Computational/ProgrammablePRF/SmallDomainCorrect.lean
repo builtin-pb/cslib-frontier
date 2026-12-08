@@ -311,6 +311,26 @@ private theorem uniformList_bind_binaryValue (b : ℕ) (P : ℕ → Bool) :
     uniformList_binaryValue, PMF.bind_map]
   rfl
 
+/-- Whether no row of `n`-bit words starts with a uniform `b`-bit word is whether no row's bin
+(`leafBin b`) is a uniform number below `2 ^ b`. -/
+private theorem uniformList_bind_all_take {b n : ℕ} (hb : b ≤ n) (rows : List (List Bool))
+    (hrows : ∀ row ∈ rows, row.length = n) :
+    ((uniformList b).bind fun bin => PMF.pure (rows.all fun row => !decide (row.take b = bin))) =
+      (PMF.uniformOfFintype (Fin (2 ^ b))).bind fun j => PMF.pure
+        ((rows.map (leafBin b)).all fun y => !decide (y = j)) := by
+  refine Eq.trans ?_ (uniformList_bind_binaryValue b fun c =>
+    (rows.map (leafBin b)).all fun y => !decide (y = c))
+  refine PMF.bind_congr_on_support _ _ _ fun bin hbin => ?_
+  have hbinlen := length_of_mem_support_uniformList hbin
+  rw [List.all_map, List.all_eq, List.all_eq]
+  congr 1
+  refine decide_eq_decide.2 (forall₂_congr fun row hrow => ?_)
+  have hiff : row.take b = bin ↔ binaryValue (row.take b) = binaryValue bin :=
+    ⟨fun h => congrArg binaryValue h, fun h => binaryValue_injective_of_length_eq
+      (by simp [hrows row hrow, hb, hbinlen]) h⟩
+  simp only [Function.comp_apply, leafBin, hiff, Bool.not_eq_true', decide_eq_false_iff_not]
+  exact (@decide_eq_false_iff_not _ _).symm
+
 /-- **Real side of the PRF hop.** For a generator with two full labels and from the point where
 `binBits n ≤ n` and `ballBits n ≤ n`, bin `t` is empty under a fresh master key exactly with the
 probability that `emptyBinTest` accepts the GGM leaves of the balls. -/
@@ -366,20 +386,9 @@ private theorem emptyProb_eq_real
         conv_rhs => rw [← hσ]
         rw [PMF.bind_map]
         rfl
-    _ = (uniformList (binBits key.length)).bind fun bin => PMF.pure (decide
-        (∀ w ∈ allWords (ballBits key.length), ℓ w ≠ binaryValue bin)) :=
-        (uniformList_bind_binaryValue _ fun c =>
-          decide (∀ w ∈ allWords (ballBits key.length), ℓ w ≠ c)).symm
     _ = _ := by
-        refine PMF.bind_congr_on_support _ _ _ fun bin hbin' => ?_
-        have hbinlen := length_of_mem_support_uniformList hbin'
-        rw [List.all_map, List.all_eq]
-        congr 1
-        refine decide_eq_decide.2 (forall₂_congr fun w _ => ?_)
-        have hy := length_eval hlength key (padTo key.length w)
-        simp only [Function.comp_apply, Bool.not_eq_true', decide_eq_false_iff_not, hℓ, leafBin]
-        exact not_congr ⟨fun h => binaryValue_injective_of_length_eq
-          (by simp [hy, hbin, hbinlen]) h, fun h => congrArg binaryValue h⟩
+        rw [uniformList_bind_all_take hbin _ (by simp [length_eval hlength])]
+        simp [List.all_eq, hℓ]
 
 /-- The probability `((N - 1) / N) ^ M` that a uniform function from `M = 2 ^ ballBits n` balls to
 `N = 2 ^ binBits n` bins misses a given bin. -/
@@ -395,25 +404,8 @@ private theorem ideal_eq {n : ℕ} (hbin : binBits n ≤ n) (hball : ballBits n 
     BitString.eval_sampleList, PMF.monad_bind_eq_bind]
   rw [show statBallBits ballBits n = ballBits n from min_eq_left hball]
   -- Read each row's bin, and the sampled bin as a number.
-  have hinner (w : List Bool) : ((uniformList (binBits n)).bind fun bin => PMF.pure
-      ((listRows (2 ^ ballBits n) n w).all fun row => !decide (row.take (binBits n) = bin))) =
-      (PMF.uniformOfFintype (Fin (2 ^ binBits n))).bind fun j => PMF.pure
-        (((listRows (2 ^ ballBits n) n w).map (leafBin (binBits n))).all fun y =>
-          !decide (y = j)) := by
-    refine Eq.trans ?_ (uniformList_bind_binaryValue (binBits n) fun c =>
-      ((listRows (2 ^ ballBits n) n w).map (leafBin (binBits n))).all fun y => !decide (y = c))
-    refine PMF.bind_congr_on_support _ _ _ fun bin hbin' => ?_
-    have hbinlen := length_of_mem_support_uniformList hbin'
-    rw [List.all_map, List.all_eq, List.all_eq]
-    congr 1
-    refine decide_eq_decide.2 (forall₂_congr fun row hrow => ?_)
-    have hiff : row.take (binBits n) = bin ↔
-        binaryValue (row.take (binBits n)) = binaryValue bin :=
-      ⟨fun h => congrArg binaryValue h, fun h => binaryValue_injective_of_length_eq
-        (by simp [length_of_mem_listRows hrow, hbin, hbinlen]) h⟩
-    simp only [Function.comp_apply, leafBin, hiff, Bool.not_eq_true', decide_eq_false_iff_not]
-    exact (@decide_eq_false_iff_not _ _).symm
-  simp only [hinner]
+  simp only [fun w => uniformList_bind_all_take hbin (listRows (2 ^ ballBits n) n w)
+    fun _ => length_of_mem_listRows]
   -- The bins of a uniform word are a uniform function from balls to bins.
   have hbins := PMF.bind_map (uniformList (2 ^ ballBits n * n))
     (fun w => (listRows (2 ^ ballBits n) n w).map (leafBin (binBits n)))
