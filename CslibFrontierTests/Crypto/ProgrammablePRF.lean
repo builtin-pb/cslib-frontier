@@ -27,7 +27,8 @@ The one-bit scheme `pointBit` has the one-point domain `{[]}`. Its master key is
 word and is also its output; programming returns the target value as the programmed key. It is
 strict PPT, perfectly correct, and has `0`-XOR functional programming privacy: the programmed
 key `Eval(msk, []) ⊕ Δ` is uniform. It is the truth-table scheme of the `Basic` module docstring
-on a one-point domain, and both of its keys have one bit.
+on a one-point domain, and both of its keys have one bit. Both privacy experiments reject an
+invalid programming point.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRF
@@ -45,6 +46,9 @@ private noncomputable def pointBit : ProgrammablePRF (List Bool) (List Bool) whe
   eval _ msk _ := msk
   prog _ _ _ v := pure v
   peval _ sk _ := sk
+  eval_length _ _ hmsk _ _ := by
+    simp only [BitString.eval_sampleList] at hmsk
+    exact BitString.length_of_mem_support_uniformList hmsk
 
 private theorem pointBit_isPPT : pointBit.IsPPT encBits encBits where
   valid := by
@@ -103,8 +107,17 @@ private theorem pointBit_keySizeBounded :
     subst hsk
     simpa [encBits_apply, pointBit] using hv.le
 
-/-- The XOR family is `0`-random-to-random for every output length. -/
-example (outLen : ℕ → ℕ) : (xorFamily outLen).RandomToRandom encBits outLen 0 :=
-  xorFamily_randomToRandom outLen
+/-- An adversary that programs the invalid point `[true]` and always accepts. -/
+private noncomputable def invalidPointAdversary :
+    ℕ → TwoStage Unit (List Bool × List Bool) (List Bool) Bool Unit := fun _ =>
+  ⟨fun _ => pure (([true], []), ()), fun _ _ => pure true⟩
+
+/-- At an invalid programming point both privacy experiments output `false`, although the
+adversary's second stage always accepts. -/
+example (sim : ℕ → ProbComp (List Bool)) (n : ℕ) :
+    ProbComp.eval (pointBit.progPrivRealGame (xorFamily pointBit.outLen) invalidPointAdversary n) =
+        PMF.pure false ∧
+      ProbComp.eval (pointBit.progPrivIdealGame sim invalidPointAdversary n) = PMF.pure false := by
+  constructor <;> simp [progPrivRealGame, progPrivIdealGame, invalidPointAdversary, pointBit]
 
 end CslibFrontierTests.Crypto.ProgrammablePRF

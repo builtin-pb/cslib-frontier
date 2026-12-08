@@ -35,10 +35,9 @@ Exercises `CslibFrontier.Crypto.Computational.PuncturablePRF.Scheme` and
 5. **Positive PRG client instantiation:** any uniform strict-PPT `PseudorandomGenerator` with
    `2 * n ≤ length n` satisfies `GGM.SelectivePuncturedSecure` for `id` and `fun n => 2 * n + 1`,
    and explicit hybrid reduction bounds match `pprfHopDistinguisher`.
-6. **Co-path pseudorandomness client instantiation:** the same generators make a key punctured at
-   a selectively chosen point indistinguishable from uniform co-path seeds
-   (`PseudorandomGenerator.ggmCopathSecure`, Claim B.2 of Ghoshal, Zhou, Shi and Peng) for `id`
-   and `fun n => 2 * n + 1`.
+6. **Co-path boundary:** `pprfCopathRealGame` and `pprfCopathIdealGame` (Claim B.2 of Ghoshal, Zhou,
+   Shi and Peng) both output `false` at a point of the wrong length, even when the second stage
+   would accept.
 -/
 
 namespace CslibFrontierTests.Crypto.PuncturablePRFSecurity
@@ -321,14 +320,20 @@ private theorem pprfHopDistinguisher_zeroDoubler_nonZero {n : ℕ} (hn : 1 ≤ n
   have hpos : (1 / 2 : ℝ≥0) ≤ 0 := hge.trans hle
   norm_num at hpos
 
-/-! ### 6. Co-path pseudorandomness client instantiation -/
+/-! ### 6. Co-path experiments reject a wrong-length point -/
 
-/-- A pseudorandom generator with `2 * n ≤ length n` makes punctured GGM keys pseudorandom at
-depths `n` and `2 * n + 1`. -/
-example {generator : List Bool → List Bool} {length : ℕ → ℕ}
-    (hprg : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n) :
-    GGM.CopathSecure generator id ∧ GGM.CopathSecure generator (fun n => 2 * n + 1) :=
-  ⟨hprg.ggmCopathSecure hdouble ComputableInPolyTime.id',
-    hprg.ggmCopathSecure hdouble (by fun_prop)⟩
+/-- An adversary that chooses the empty point and always accepts. -/
+private noncomputable def badLenCopathAdversary :
+    ℕ → TwoStage Unit (List Bool) PuncturedKeyWord Bool Unit := fun _ =>
+  ⟨fun _ => pure ([], ()), fun _ _ => pure true⟩
+
+/-- Both co-path experiments output `false` at a point of the wrong length, although the second
+stage always accepts. -/
+example (generator : List Bool → List Bool) (n : ℕ) :
+    ProbComp.eval (pprfCopathRealGame generator (fun m => m + 1) badLenCopathAdversary n) =
+        PMF.pure false ∧
+      ProbComp.eval (pprfCopathIdealGame (fun m => m + 1) badLenCopathAdversary n) =
+        PMF.pure false := by
+  constructor <;> simp [pprfCopathRealGame, pprfCopathIdealGame, badLenCopathAdversary]
 
 end CslibFrontierTests.Crypto.PuncturablePRFSecurity

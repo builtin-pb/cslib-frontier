@@ -89,7 +89,7 @@ noncomputable def ballFirst [Nonempty R] (bin : R → C) : PMF (Option (R × C))
   (PMF.uniformOfFintype R).map fun r => some (r, bin r)
 
 omit [Fintype C] in
-theorem load_eq_zero_iff (bin : R → C) (c : C) :
+private theorem load_eq_zero_iff (bin : R → C) (c : C) :
     load bin c = 0 ↔ ¬ (univ.filter fun r => bin r = c).Nonempty := by
   rw [load, Finset.card_eq_zero, Finset.not_nonempty_iff_eq_empty]
 

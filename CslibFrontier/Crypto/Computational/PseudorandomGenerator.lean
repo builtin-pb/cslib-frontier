@@ -203,6 +203,20 @@ theorem PseudorandomGenerator.indistinguishable
       (fun n => BitString.uniformList (length n)) :=
   (PRG.wordFamily_secure_iff h.length_eq).mp h.secure
 
+/-- A generator supplying two full `n`-bit labels (`2 * n ≤ length n`), truncated to them, is
+computationally indistinguishable from uniform `2 * n`-bit words. GGM and its punctured keys use
+the two labels as the children of a node. -/
+theorem PseudorandomGenerator.indistinguishable_take_double
+    {generator : List Bool → List Bool} {length : ℕ → ℕ}
+    (h : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n) :
+    ComputationallyIndistinguishable
+      (generatorEnsemble (fun seed => (generator seed).take (2 * seed.length)))
+      (fun n => BitString.uniformList (2 * n)) := by
+  have hpoly := h.polyTime
+  have hsecure := h.indistinguishable.map (f := fun n word => word.take (2 * n)) (by fun_prop)
+  simpa only [← generatorEnsemble_postprocess generator (fun n word => word.take (2 * n)),
+    BitString.uniformList_take (hdouble _)] using hsecure
+
 /-- Compute the expansion length by evaluating the generator on a canonical seed. No separate
 efficiency or security assumption on the length function is needed. -/
 theorem PRG.polyTime_length

@@ -69,7 +69,7 @@ evaluations are revealed (selective single-point security); adaptive puncturing 
 * `Cslib.Crypto.PseudorandomGenerator.ggmSelectivePuncturedSecure`: selective punctured-point
   pseudorandomness from any `PseudorandomGenerator` with `∀ n, 2 * n ≤ length n` (surplus bits
   are truncated to `2 * seed.length`, matching `PseudorandomGenerator.ggm`).
-* `Cslib.Crypto.GGM.advantage_pprfCopath_eq`,
+* `Cslib.Crypto.GGM.copathSecure_of_indistinguishable`,
   `Cslib.Crypto.PseudorandomGenerator.ggmCopathSecure`: co-path pseudorandomness (Claim B.2 of
   [GhoshalZhouShiPeng2025]), a key punctured at a selectively chosen point is indistinguishable
   from the point with uniform co-path seeds (`Cslib.Crypto.GGM.CopathSecure`), by the
@@ -708,7 +708,7 @@ distinguishing the GGM key punctured at `x*` from `x*` with uniform co-path seed
           (ProbComp.eval (pprfCopathIdealGame inLen adversary n))
 
 /-- The selective punctured-point adversary that ignores the challenge value. -/
-@[expose] noncomputable def ignoreValue {σ : Type}
+private noncomputable def ignoreValue {σ : Type}
     (adversary : ℕ → TwoStage Unit (List Bool) PuncturedKeyWord Bool σ) (n : ℕ) :
     TwoStage Unit (List Bool) PuncturedChallenge Bool σ where
   choose := (adversary n).choose
@@ -740,7 +740,7 @@ private theorem eval_pprfHybridGame_ignoreValue_self {σ : Type}
 /-- **Concrete co-path bound** (Claim B.2 of [GhoshalZhouShiPeng2025]): the co-path advantage of
 any two-stage adversary equals `dyadicSize (inLen n)` times the PRG advantage of the hop
 distinguisher `pprfHopDistinguisher … false` run on the adversary that ignores the value. -/
-theorem advantage_pprfCopath_eq {σ : Type}
+private theorem advantage_pprfCopath_eq {σ : Type}
     (generator : List Bool → List Bool) (inLen : ℕ → ℕ)
     (adversary : ℕ → TwoStage Unit (List Bool) PuncturedKeyWord Bool σ) (n : ℕ) :
     Game.advantage
@@ -785,23 +785,6 @@ namespace Cslib.Crypto
 
 open Probability Turing.MultiTapeTM
 
-/-- A `PseudorandomGenerator` supplying two full `n`-bit child labels, truncated to them, is
-deterministic polynomial time and its ensemble is computationally indistinguishable from uniform
-`2 * n`-bit words. -/
-private theorem truncate_computationallyIndistinguishable
-    {generator : List Bool → List Bool} {length : ℕ → ℕ}
-    (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n) :
-    ComputableInPolyTime (fun seed => (generator seed).take (2 * seed.length)) encBits encBits ∧
-      ComputationallyIndistinguishable
-        (generatorEnsemble (fun seed => (generator seed).take (2 * seed.length)))
-        (fun n => BitString.uniformList (2 * n)) := by
-  have hpoly := hgenerator.polyTime
-  refine ⟨by fun_prop, ?_⟩
-  have hsecure := hgenerator.indistinguishable.map
-    (f := fun n word => word.take (2 * n)) (by fun_prop)
-  simpa only [← generatorEnsemble_postprocess generator (fun n word => word.take (2 * n)),
-    BitString.uniformList_take (hdouble _)] using hsecure
-
 /-- **Selective punctured-point pseudorandomness of GGM PPRF from any PRG**: every uniform
 strict-PPT `PseudorandomGenerator` supplying at least two full `n`-bit child labels
 (`2 * n ≤ length n`) yields uniform strict-PPT selective punctured-point pseudorandomness
@@ -813,10 +796,11 @@ theorem PseudorandomGenerator.ggmSelectivePuncturedSecure
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n)
     {inLen : ℕ → ℕ} (hinLen : ComputableInPolyTime inLen encUnary encUnary) :
     GGM.SelectivePuncturedSecure generator inLen := by
-  obtain ⟨hpoly, htruncated⟩ := truncate_computationallyIndistinguishable hgenerator hdouble
+  have hpoly := hgenerator.polyTime
   have hsec :
       GGM.SelectivePuncturedSecure (fun seed => (generator seed).take (2 * seed.length)) inLen :=
-    GGM.selectivePuncturedSecure_of_indistinguishable hpoly htruncated hinLen
+    GGM.selectivePuncturedSecure_of_indistinguishable (by fun_prop)
+      (hgenerator.indistinguishable_take_double hdouble) hinLen
   intro σ encσ adversary hA
   simpa only [GGM.pprfSelectiveRealGame_truncate, GGM.pprfSelectiveIdealGame_truncate] using
     hsec encσ adversary hA
@@ -832,9 +816,10 @@ theorem PseudorandomGenerator.ggmCopathSecure
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n)
     {inLen : ℕ → ℕ} (hinLen : ComputableInPolyTime inLen encUnary encUnary) :
     GGM.CopathSecure generator inLen := by
-  obtain ⟨hpoly, htruncated⟩ := truncate_computationallyIndistinguishable hgenerator hdouble
+  have hpoly := hgenerator.polyTime
   have hsec : GGM.CopathSecure (fun seed => (generator seed).take (2 * seed.length)) inLen :=
-    GGM.copathSecure_of_indistinguishable hpoly htruncated hinLen
+    GGM.copathSecure_of_indistinguishable (by fun_prop)
+      (hgenerator.indistinguishable_take_double hdouble) hinLen
   intro σ encσ adversary hA
   simpa only [GGM.pprfCopathRealGame_truncate] using hsec encσ adversary hA
 

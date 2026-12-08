@@ -8,8 +8,8 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Computational.TwoStage
-public import CslibFrontier.Crypto.Computational.PseudorandomGenerator
 public import CslibFrontier.Foundations.Data.BitString.List.Operations
+public import CslibFrontier.Languages.Probabilistic.BitString
 import CslibFrontier.Probability.BitString.List
 
 /-!
@@ -21,8 +21,12 @@ Eurocrypt 2025), stated for uniform strict-PPT adversaries on bit words.
 * `Cslib.Crypto.ProgrammablePRF`: the syntax `(Gen, Eval, Prog, PEval)` of Section 4.1, with an
   explicit input domain `valid n` (the paper's `{0,1}^ℓin`, or a subset of it such as the
   `{0, …, 2^ℓin − 2}` of Figure 2) and output length `outLen n`. Every algorithm receives the
-  security parameter `n` (the paper's `1^λ`). `Prog` returns a programmed key of an arbitrary type,
-  so a construction whose `Prog` can fail (output `⊥`) uses an `Option` type.
+  security parameter `n` (the paper's `1^λ`). Evaluation under a master key that `gen` can output
+  returns `outLen n` bits at valid points (`eval_length`); programmed evaluation is constrained
+  only through correctness. `Prog` returns a programmed key of an arbitrary type, so a
+  construction whose `Prog` can fail (output `⊥`) uses an `Option` type; the correctness
+  experiment then counts a failure as an error, since `peval` of the failure value sees neither
+  the master key nor the target value.
 * `Cslib.Crypto.ProgrammablePRF.ProgrammingCorrect`: programming correctness of Section 4.1:
   there is one negligible `ν` such that for every `n`, every valid `x` and every `v` of
   `outLen n` bits, `PEval(sk, x) = v` and `PEval(sk, x') = Eval(msk, x')` for all valid
@@ -32,8 +36,11 @@ Eurocrypt 2025), stated for uniform strict-PPT adversaries on bit words.
   PPT function `f ∈ F`"; here it outputs an index, so admissibility (`f ∈ F` with probability one)
   holds by construction, and `FunctionFamily.IsPPT` says one strict-PPT machine evaluates every
   member from its index.
+* `Cslib.Crypto.FunctionFamily.PreservesLength`: every member maps `outLen n`-bit words to
+  `outLen n`-bit words, as the paper's families map `{0,1}^ℓout` to `{0,1}^ℓout`.
 * `Cslib.Crypto.FunctionFamily.RandomToRandom`: δ-random-to-random families (Definition 4.1).
-* `Cslib.Crypto.xorFamily`: the XOR family `f_Δ(v) = v ⊕ Δ` of Definition 4.2, indexed by `Δ`.
+* `Cslib.Crypto.xorFamily`: the XOR family `f_Δ(v) = v ⊕ Δ` of Definition 4.2, indexed by `Δ`;
+  it preserves length (`xorFamily_preservesLength`) and is `0`-random-to-random.
 * `Cslib.Crypto.ProgrammablePRF.FunctionalProgPrivate`: functional programming privacy
   (Definition 4.2 and Figure 1) with a total error `ε`; the paper's δ-privacy with respect to a
   δ′-random-to-random family is the case `ε = δ + δ′`. `FunctionalProgPrivateWith` fixes the
@@ -54,9 +61,10 @@ finitely many parameters. The case `δ = 0` is the library's `Game.Indistinguish
 ## Key size
 
 Like Section 4.1, these definitions bound neither the size of keys nor running times beyond strict
-PPT, so on a domain of polynomial size they are met by the *truth-table scheme*: the master key is
-a uniform table of `outLen n`-bit values, one per valid point, `eval` and `peval` read the table,
-and `prog` replaces entry `x` by `v`. It is strict PPT and perfectly correct, and the simulator
+PPT, so they are met by the *truth-table scheme* whenever the valid points can be listed in
+polynomial time and `outLen n` is polynomial: the master key is a uniform table of `outLen n`-bit
+values, one per valid point, `eval` and `peval` read the table, and `prog` replaces entry `x` by
+`v`. It is strict PPT and perfectly correct, and the simulator
 that outputs a fresh uniform table makes it XOR-private with error `0` and generally private with
 total error `δ′` against a δ′-random-to-random family. What makes a construction such as Figure 2
 interesting is the size of its keys, which `Cslib.Crypto.ProgrammablePRF.KeySizeBounded`
@@ -105,7 +113,8 @@ open scoped NNReal
 /-- The syntax of a programmable PRF ([GhoshalZhouShiPeng2025], Section 4.1): key generation
 `gen n` (the paper's `Gen(1^λ, ℓin, ℓout)`), evaluation `eval n msk x`, programming
 `prog n msk x v`, which returns a programmed key, and programmed evaluation `peval n sk x`. The
-input domain at parameter `n` is `valid n` and outputs have `outLen n` bits. -/
+input domain at parameter `n` is `valid n`, and `eval_length` makes evaluation return `outLen n`
+bits there. -/
 structure ProgrammablePRF (MasterKey ProgKey : Type) where
   /-- The input domain at security parameter `n`. -/
   valid : ℕ → List Bool → Bool
@@ -119,6 +128,10 @@ structure ProgrammablePRF (MasterKey ProgKey : Type) where
   prog : ℕ → MasterKey → List Bool → List Bool → ProbComp ProgKey
   /-- Evaluate under a programmed key. -/
   peval : ℕ → ProgKey → List Bool → List Bool
+  /-- Evaluation returns `outLen n` bits at every valid point, under every master key that
+  `gen n` can output (Section 4.1: `Eval(msk, x) ∈ {0,1}^ℓout`). -/
+  eval_length : ∀ n, ∀ msk ∈ (ProbComp.eval (gen n)).support, ∀ x, valid n x = true →
+    (eval n msk x).length = outLen n
 
 namespace ProgrammablePRF
 
@@ -180,6 +193,13 @@ from its index, the unary security parameter and the argument. -/
 def IsPPT (encIndex : Index ↪ List Bool) (F : FunctionFamily Index) : Prop :=
   IsPPTOn (encProd encUnary (encProd encIndex encBits)) encBits fun ⟨n, i, v⟩ => F.apply n i v
 
+/-- Every member maps `outLen n`-bit words to `outLen n`-bit words: on an argument of `outLen n`
+bits, every output that `apply n i` can return has `outLen n` bits ([GhoshalZhouShiPeng2025],
+Definition 4.1: `f : {0,1}^ℓout → {0,1}^ℓout`). -/
+def PreservesLength (F : FunctionFamily Index) (outLen : ℕ → ℕ) : Prop :=
+  ∀ n i v, v.length = outLen n → ∀ w ∈ (ProbComp.eval (F.apply n i v)).support,
+    w.length = outLen n
+
 /-- The random-to-random experiment with the function applied: the adversary chooses a member
 `i`, receives `f_i(u)` for a uniform `u` of `outLen n` bits, and guesses. -/
 noncomputable def randomToRandomRealGame {σ : Type} (F : FunctionFamily Index)
@@ -219,6 +239,12 @@ end FunctionFamily
 `f_Δ'` with `Δ' ∈ {0,1}^outLen n` and every such member has an index. -/
 def xorFamily (outLen : ℕ → ℕ) : FunctionFamily (List Bool) where
   apply n Δ v := pure (BitString.listXor (outLen n) [v, Δ])
+
+/-- Every member of the XOR family returns `outLen n` bits. -/
+theorem xorFamily_preservesLength (outLen : ℕ → ℕ) : (xorFamily outLen).PreservesLength outLen := by
+  intro n Δ v _ w hw
+  simp only [xorFamily, ProbComp.eval_pure, PMF.support_pure, Set.mem_singleton_iff] at hw
+  simp [hw]
 
 /-- The XOR family is random-to-random with error `0`: `v ⊕ Δ` is uniform when `v` is. -/
 theorem xorFamily_randomToRandom (outLen : ℕ → ℕ) :
@@ -301,23 +327,25 @@ def FunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
 
 /-- **δ-XOR functional programming privacy** ([GhoshalZhouShiPeng2025], Definition 4.2): functional
 programming privacy with respect to the XOR family `xorFamily P.outLen`, which is
-`0`-random-to-random (`xorFamily_randomToRandom`), so the total error is `δ`. On a domain of
-polynomial size the truth-table scheme of the module docstring satisfies this with `δ = 0`, so a
-result about a construction is informative together with a key-size bound (`KeySizeBounded`). -/
+`0`-random-to-random (`xorFamily_randomToRandom`), so the total error is `δ`. When the valid points
+can be listed in polynomial time and `outLen` is polynomial, the truth-table scheme of the module
+docstring satisfies this with `δ = 0`, so a result about a construction is informative together
+with a key-size bound (`KeySizeBounded`). -/
 def XorFunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
     (P : ProgrammablePRF MasterKey ProgKey) (δ : ℕ → ℝ≥0) : Prop :=
   P.FunctionalProgPrivate encProgKey encBits (xorFamily P.outLen) δ
 
 /-- **δ-general functional programming privacy** ([GhoshalZhouShiPeng2025], Definition 4.2): for
-every `δ′` and every δ′-random-to-random family of PPT functions on `outLen n`-bit words,
-functional programming privacy with total error `δ + δ′`. As in Definition 4.2, the simulator may
-depend on the family. On a domain of polynomial size the truth-table scheme of the module
-docstring satisfies this with `δ = 0`, so a result about a construction is informative together
-with a key-size bound (`KeySizeBounded`). -/
+every `δ′` and every δ′-random-to-random family of PPT functions from `outLen n`-bit words to
+`outLen n`-bit words, functional programming privacy with total error `δ + δ′`. As in
+Definition 4.2, the simulator may depend on the family. When the valid points can be listed in
+polynomial time and `outLen` is polynomial, the truth-table scheme of the module docstring
+satisfies this with `δ = 0`, so a result about a construction is informative together with a
+key-size bound (`KeySizeBounded`). -/
 def GeneralFunctionalProgPrivate (encProgKey : ProgKey ↪ List Bool)
     (P : ProgrammablePRF MasterKey ProgKey) (δ : ℕ → ℝ≥0) : Prop :=
   ∀ {Index : Type} (encIndex : Index ↪ List Bool) (F : FunctionFamily Index) (δ' : ℕ → ℝ≥0),
-    F.IsPPT encIndex → F.RandomToRandom encIndex P.outLen δ' →
+    F.IsPPT encIndex → F.PreservesLength P.outLen → F.RandomToRandom encIndex P.outLen δ' →
       P.FunctionalProgPrivate encProgKey encIndex F (δ + δ')
 
 end ProgrammablePRF

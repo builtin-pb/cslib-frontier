@@ -16,7 +16,8 @@ set_option linter.privateModule false
 
 Exercises `CslibFrontier.Probability.BallsIntoBins` as a client: a balanced map has load deficit
 zero, so choosing a uniform bin and then a uniform ball in it is exactly choosing a uniform ball;
-and for eight balls in two bins the averaged load deficit is at most `√(2/8)/2 = 1/4`.
+a map with an empty bin sends that bin's mass to `none` when the bin is chosen first; and for eight
+balls in two bins the averaged load deficit is at most `√(2/8)/2 = 1/4`.
 -/
 
 namespace CslibFrontierTests.Probability.BallsIntoBins
@@ -37,6 +38,14 @@ private theorem loadDeficit_parity : loadDeficit parity = 0 := by
 /-- With a balanced map the two ways of choosing a ball coincide. -/
 example : CloseTo (binFirst parity) (ballFirst parity) 0 := by
   simpa [loadDeficit_parity] using closeTo_binFirst_ballFirst parity
+
+/-- Both balls into bin `0`: bin `1` is empty, so choosing a bin first gives `none` with probability
+`1/2`, the mass of the empty bin, while choosing a ball first never does. -/
+example : binFirst (fun _ : Fin 2 => (0 : Fin 2)) none = 2⁻¹ ∧
+    ballFirst (fun _ : Fin 2 => (0 : Fin 2)) none = 0 := by
+  refine ⟨?_, ballFirst_none _⟩
+  rw [binFirst_none, Fin.sum_univ_two]
+  simp [load]
 
 /-- Eight balls into two bins: averaged over the `2 ^ 8` maps, the load deficit is at most
 `√(2/8)/2 = 1/4`. -/

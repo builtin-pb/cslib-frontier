@@ -25,6 +25,12 @@ key the algorithms can output.
   `prog n msk x v`, for such a master key, a valid point `x` and a value `v` of `outLen n` bits,
   has encoded length at most `progBound n`.
 
+## Main results
+
+* `Cslib.Crypto.ProgrammablePRF.KeySizeBounded.programmed_of_family`: for a family that preserves
+  length, the bound covers every programmed key of the real privacy experiment, since the value
+  `f_i(Eval(msk, x))` has `outLen n` bits.
+
 Section 4.1 of the paper puts no size condition on keys, and without one its definitions are met
 on domains of polynomial size by a truth table (see the module docstring of
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`); the constructions of Section 5 are
@@ -63,5 +69,20 @@ structure KeySizeBounded (encMasterKey : MasterKey ↪ List Bool) (encProgKey : 
   programmed : ∀ n, ∀ msk ∈ (ProbComp.eval (P.gen n)).support, ∀ x v, P.valid n x = true →
     v.length = P.outLen n → ∀ sk ∈ (ProbComp.eval (P.prog n msk x v)).support,
       (encProgKey sk).length ≤ progBound n
+
+/-- **The key-size bound covers the real privacy experiment.** For a family `F` that preserves
+length, every programmed key that `progPrivRealGame` can hand to the adversary has encoded length
+at most `progBound n`: the value `v ← f_i(Eval(msk, x))` has `outLen n` bits, because evaluation
+does (`ProgrammablePRF.eval_length`) and `F` preserves it. -/
+theorem KeySizeBounded.programmed_of_family {encMasterKey : MasterKey ↪ List Bool}
+    {encProgKey : ProgKey ↪ List Bool} {P : ProgrammablePRF MasterKey ProgKey}
+    {masterBound progBound : ℕ → ℕ}
+    (h : P.KeySizeBounded encMasterKey encProgKey masterBound progBound) {Index : Type}
+    {F : FunctionFamily Index} (hF : F.PreservesLength P.outLen) {n : ℕ} {msk : MasterKey}
+    (hmsk : msk ∈ (ProbComp.eval (P.gen n)).support) {x : List Bool} (hx : P.valid n x = true)
+    {i : Index} {v : List Bool} (hv : v ∈ (ProbComp.eval (F.apply n i (P.eval n msk x))).support)
+    {sk : ProgKey} (hsk : sk ∈ (ProbComp.eval (P.prog n msk x v)).support) :
+    (encProgKey sk).length ≤ progBound n :=
+  h.programmed n msk hmsk x v hx (hF n i _ (P.eval_length n msk hmsk x hx) v hv) sk hsk
 
 end Cslib.Crypto.ProgrammablePRF
