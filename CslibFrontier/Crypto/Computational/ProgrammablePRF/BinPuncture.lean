@@ -584,11 +584,7 @@ private theorem deficitTest_true (b a : ℕ) (bins : List ℕ) :
 /-- The number of balls of a function to bins in a bin, counted in the list of its values. -/
 private theorem count_ofFn_val {M N : ℕ} (F : Fin M → Fin N) (c : Fin N) :
     (List.ofFn fun i => (F i : ℕ)).count (c : ℕ) = load F c := by
-  rw [show (List.ofFn fun i => (F i : ℕ)) = (List.ofFn F).map Fin.val by rw [List.map_ofFn]; rfl,
-    List.count_map_of_injective _ _ Fin.val_injective, ← Multiset.coe_count, ← Fin.univ_val_map,
-    Multiset.count_map, load, Finset.card_def, Finset.filter_val]
-  congr 1
-  exact Multiset.filter_congr fun i _ => eq_comm
+  simp [List.count_ofFn, load, Fin.val_inj]
 
 /-- `deficitCount` of the values of a function to bins is `2 ^ binBits * 2 ^ ballBits` times its
 load deficit. -/
