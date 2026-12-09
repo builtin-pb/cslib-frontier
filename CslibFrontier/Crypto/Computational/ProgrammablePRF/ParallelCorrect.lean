@@ -26,7 +26,8 @@ correct, so is the construction, for every polynomially bounded number of output
 the correctness claim of Theorem 5.3. Its privacy claim,
 `parallel_functionalProgPrivate_of_nonuniformRandomToRandom`, is in
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy`, whose module docstring lists
-the theorem's deviations; the results entry `parallel-pprf` registers both.
+the theorem's deviations. The results entry `parallel-pprf` registers the privacy claim and
+lists correctness among its corollaries.
 
 ## Main results
 

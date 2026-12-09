@@ -67,8 +67,13 @@ random-to-random property.
   `parallel_generalFunctionalProgPrivate` assume the chosen-member form
   `FunctionFamily.RandomToRandom`, which the per-member form implies and which, against uniform
   distinguishers, is a stronger hypothesis on `F`.
-* **Adversaries.** The privacy adversaries are uniform strict PPT, as everywhere in the library,
-  where the paper's are non-uniform.
+* **Adversaries.** The adversaries of the δ-XOR privacy assumed of `P` and of the privacy concluded
+  are uniform strict PPT, as everywhere in the library, where the paper's are non-uniform; the
+  distinguishers of Definition 4.1 for the family have polynomially bounded advice.
+* **Setting.** The deviations of the definitions in
+  `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` apply: evaluation is deterministic, the
+  lengths are fixed before the simulator, which may depend on them, and the adversary names the
+  member of `F` by its index.
 * **Domain.** The valid points are those of `P`, where Figure 7 assumes `{0, …, n − 2}` (module
   docstring of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`).
 * **Performance bounds.** Theorem 5.3's key sizes are stated only as a transfer from the one-bit
@@ -218,12 +223,15 @@ proof composes `parallel_generalFunctionalProgPrivate`, which asks the chosen-me
 
 The theorem's other claims are programming correctness (`parallel_programmingCorrect`) and its
 performance bounds, which are stated only as a key-size transfer from `P`
-(`parallel_keySizeBounded`) and as strict PPT (`parallel_isPPT`). Deviations: the privacy
-adversaries are uniform strict PPT, where the paper's are non-uniform; the number of output bits is
-computable in polynomial time from the unary security parameter, where the paper asks only that it
-be polynomially bounded; the valid points are those of `P`, where Figure 7 assumes
-`{0, …, n − 2}`; and one strict-PPT machine evaluates every member of `F` from its index
-(`FunctionFamily.IsPPT`).
+(`parallel_keySizeBounded`) and as strict PPT (`parallel_isPPT`). Deviations: the adversaries of the
+δ-XOR privacy assumed of `P` and of the privacy concluded are uniform strict PPT, where the paper's
+are non-uniform, while the distinguishers of Definition 4.1 have advice; the number of output bits
+is computable in polynomial time from the unary security parameter, where the paper asks only that
+it be polynomially bounded; the valid points are those of `P`, where Figure 7 assumes
+`{0, …, n − 2}`; one strict-PPT machine evaluates every member of `F` from its index
+(`FunctionFamily.IsPPT`); and the setting deviations of
+`CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` apply (deterministic evaluation, lengths
+fixed before the simulator, members named by their index).
 
 Lengths and error: the valid points of `P`, `outLen n` output bits (polynomially many), and the
 error `outLen n · δ n + δ′ n`, which is below one only if `δ n < 1 / outLen n`; the hypotheses do

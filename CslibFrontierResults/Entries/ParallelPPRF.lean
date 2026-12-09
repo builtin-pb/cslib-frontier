@@ -38,29 +38,36 @@ register_result "parallel-pprf" where
   review := .recorded
   scope := "Figure 7, as in the paper, for any programmable PRF P with one output bit: ℓout = \
     outLen(λ) independent copies of P whose bits are XORed with a uniform ℓout-bit pad. The \
-    hypotheses are the paper's: P is strict PPT, satisfies programming correctness and has δ-XOR \
-    functional programming privacy, for an arbitrary δ. Privacy: for every δ′ and every family F \
-    of PPT functions on ℓout-bit words that is δ′-random-to-random in the sense of Definition \
-    4.1, the advantage of every uniform strict-PPT adversary is at most ℓout(λ)·δ(λ) + δ′(λ) plus \
-    a negligible function chosen after the adversary, the paper's δ′ + ℓout·δ; the error is below \
-    one only if δ < 1/ℓout, which is not assumed. Definition 4.1 is read member by member against \
-    the library's non-uniform distinguishers (FunctionFamily.NonuniformRandomToRandom): for every \
-    sequence of members with polynomially bounded indices, uniform strict-PPT tests with \
-    polynomially bounded advice; the bridge \
+    hypotheses on P are the paper's, programming correctness and δ-XOR functional programming \
+    privacy for an arbitrary δ, with P strict PPT, which the reductions need. Privacy: for every \
+    δ′ and every family F of PPT functions on ℓout-bit words that is δ′-random-to-random in the \
+    sense of Definition 4.1, the advantage of every uniform strict-PPT adversary is at most \
+    ℓout(λ)·δ(λ) + δ′(λ) plus a negligible function chosen after the adversary, the paper's δ′ + \
+    ℓout·δ; the error is below one only if δ < 1/ℓout, which is not assumed. Definition 4.1 is \
+    read member by member against the library's non-uniform distinguishers \
+    (FunctionFamily.NonuniformRandomToRandom): for every sequence of members with polynomially \
+    bounded indices, uniform strict-PPT tests with polynomially bounded advice; the bridge \
     FunctionFamily.NonuniformRandomToRandom.randomToRandom derives the chosen-member form \
     FunctionFamily.RandomToRandom that the proof uses (its step Hyb4 → Hyb5), with the same δ′. \
     Programming correctness holds with a negligible error for every polynomially bounded ℓout. \
     Remaining deviations from Theorem 5.3: the performance bounds are a key-size transfer from P \
     (keys of P of at most k encoded bits give keys of at most ℓout·(4k + 3) + 1; the paper's \
-    O(ℓout·λ) and O(λ·ℓout·log n) refer to Figure 2 on GGM) and strict PPT in place of the \
-    running time O(ℓout·n·log n/δ²)·T_PRG(λ); the privacy adversaries are uniform strict PPT, \
-    where the paper's are non-uniform; the domain is that of P, where Figure 7 assumes {0, …, \
-    n−2}; for privacy, outLen is computable in unary polynomial time, where the paper asks only \
-    that ℓout be polynomially bounded; one strict-PPT machine evaluates every member of F from \
-    its index (FunctionFamily.IsPPT). Programming outputs ⊥ when the programming of some copy \
-    does, a case Figure 7 leaves implicit, and a programming point outside the domain makes both \
-    privacy experiments output false. The corollaries are programming correctness, the \
-    chosen-member forms of privacy (with the simulator named, F need not preserve length), the \
-    bridge, strict PPT, the key-size transfer and pseudorandomness, which the paper asserts only \
-    by calling Figure 7 a PRF (its caption and Corollary 5.4) and does not prove; in the proof \
-    the advantage is at most ℓout times that of a reduction against P plus 2^-λ."
+    O(ℓout·λ) and O(λ·ℓout·log n) are read as ℓout times the key sizes of Figure 2 on GGM, and \
+    Figure 2 as formalized has programmed keys quadratic in λ (entry small-domain-pprf), so with \
+    it the transfer gives programmed keys of ℓout times a quadratic in λ, instead of O(λ·ℓout·log \
+    n)) and strict PPT in place of the running time O(ℓout·n·log n/δ²)·T_PRG(λ); the adversaries \
+    of the δ-XOR privacy assumed of P and of the privacy concluded are uniform strict PPT, where \
+    the paper's are non-uniform, while the distinguishers of Definition 4.1 have polynomially \
+    bounded advice; the domain is that of P, where Figure 7 assumes {0, …, n−2}; for privacy, \
+    outLen is computable in unary polynomial time, where the paper asks only that ℓout be \
+    polynomially bounded; one strict-PPT machine evaluates every member of F from its index \
+    (FunctionFamily.IsPPT); the setting deviations of ProgrammablePRF.Basic apply (deterministic \
+    evaluation, lengths fixed before the simulator, members named by their index). Programming \
+    outputs ⊥ when the programming of some copy does, a case Figure 7 leaves implicit, and a \
+    programming point outside the domain makes both privacy experiments output false. The \
+    registered theorem is the privacy claim; the corollaries are programming correctness, which \
+    Theorem 5.3 also claims, the chosen-member forms of privacy (with the simulator named, F need \
+    not preserve length), the bridge, strict PPT, the key-size transfer and pseudorandomness, \
+    which the paper asserts only by calling Figure 7 a PRF (its caption and Corollary 5.4) and \
+    does not prove; in the proof the advantage is at most ℓout times that of a reduction against \
+    P plus 2^-λ."
