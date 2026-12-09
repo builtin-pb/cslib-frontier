@@ -8,8 +8,8 @@ module
 -- upstream: local-only (test)
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
-import CslibFrontier.Tactic.RealizePPT
 import CslibFrontierTests.Crypto.NonuniformRandomToRandom
 import CslibFrontierTests.Crypto.ProgrammablePRF
 
@@ -78,7 +78,7 @@ example (outLen : ℕ → ℕ) (houtLen : ComputableInPolyTime outLen encUnary e
       (xorFamily outLen) 0 := by
   have h := parallel_functionalProgPrivate_of_nonuniformRandomToRandom pointBit outLen
     pointBit_isPPT (fun _ => rfl) pointBit_programmingCorrect pointBit_xorPrivate houtLen encBits
-    (xorFamily outLen) (by realize_ppt [FunctionFamily.IsPPT, xorFamily])
+    (xorFamily outLen) (xorFamily_isPPT houtLen)
     (xorFamily_preservesLength outLen)
     (CslibFrontierTests.Crypto.NonuniformRandomToRandom.xorFamily_nonuniformRandomToRandom outLen)
   have hzero : (fun n => (outLen n : ℝ≥0) * (0 : ℕ → ℝ≥0) n + (0 : ℕ → ℝ≥0) n) = 0 :=
