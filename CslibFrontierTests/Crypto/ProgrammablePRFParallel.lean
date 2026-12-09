@@ -20,13 +20,14 @@ Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`,
 `…ParallelCorrect` and `…ParallelPrivacy` as a client with a satisfying instance of every
 hypothesis of `parallel_programmingCorrect` and `parallel_generalFunctionalProgPrivate`.
 
-The one-bit scheme `pointBit` and its efficiency, correctness and privacy proofs are those of
+The one-bit scheme `pointBit` and its correctness and privacy proofs are those of
 `CslibFrontierTests.Crypto.ProgrammablePRF`, where they are private; they are repeated here only
-as the instance of Theorem 5.3's hypotheses. Theorem 5.3 then gives `parallel pointBit outLen`
-programming correctness and general functional programming privacy with δ-loss `0` for every
-polynomial-time `outLen`. The scheme `failAtFalse` of the same test, whose `Prog` fails at the
-target value `[false]`, shows that programming Figure 7 fails exactly when programming a copy
-does.
+as the instance of Theorem 5.3's hypotheses, with the efficiency certificates by `realize_ppt`.
+Theorem 5.3 then gives `parallel pointBit outLen` programming correctness and general functional
+programming privacy with δ-loss `0` for every polynomial-time `outLen`. The scheme `failAtFalse`
+of the same test, whose `Prog` fails at the target value `[false]`, illustrates by evaluation, at
+one master key, that programming Figure 7 fails when programming a copy does and succeeds when
+none does.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRFParallel
