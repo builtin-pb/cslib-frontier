@@ -118,15 +118,15 @@ theorem parallel_functionalProgPrivateWith (P : ProgrammablePRF MasterKey ProgKe
   refine ⟨fun n => (outLen n : ℝ≥0) * (2 * νc n) + ((outLen n : ℝ≥0) * νB n +
       ((2 : ℝ≥0) ^ n)⁻¹) + νC n, by negligible, fun n => ?_⟩
   let frame := progPrivFrame (P.parallel outLen) adversary n
-  have hhop := (advantage_parallelHopHybrid_le P outLen hbit sim F adversary n).trans
+  have hhop := (advantage_parallelHopHybrid_le P outLen sim F adversary n (hbit n)).trans
     (add_le_add_left (mul_le_mul_right (hB n) _) _)
   refine Game.advantage_le_of_approxEq (calc
       Pr[(P.parallel outLen).progPrivRealGame F adversary n]
         = Pr[frame (parallelHyb2 P outLen F adversary n)] := by
           rw [eval_progPrivRealGame_parallel]
       _ ≈[_] Pr[frame (parallelHopHybrid P outLen sim F adversary n 0)] :=
-          Game.approxEq_of_advantage_le (advantage_parallelHyb2_le P outLen hbit hcor sim F
-            adversary n)
+          Game.approxEq_of_advantage_le (advantage_parallelHyb2_le P outLen sim F adversary n
+            fun x b hx => hcor n x [b] hx (by simp [hbit]))
       _ ≈[_] Pr[frame (parallelHopHybrid P outLen sim F adversary n (outLen n))] :=
           Game.approxEq_of_advantage_le hhop
       _ = Pr[F.randomToRandomRealGame outLen (parallelRtrReduction P outLen sim adversary) n] := by

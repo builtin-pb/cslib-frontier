@@ -103,19 +103,6 @@ private theorem lookup_mergeCache (f : List Bool → List Bool → List Bool) (x
     · have hx' : (x == k) = false := by simpa using hx
       simpa [List.lookup, mergeCache, hx'] using ih
 
-/-- A value found in a cache satisfies every property shared by the cached values. -/
-private theorem prop_of_lookup_eq_some {p : List Bool → Prop} {x v : List Bool} :
-    ∀ c : Cache, (∀ entry ∈ c, p entry.2) → c.lookup x = some v → p v
-  | [], _, h => by simp at h
-  | (k, w) :: c, hc, h => by
-    by_cases hx : x = k
-    · subst hx
-      simp only [List.lookup, beq_self_eq_true, Option.some.injEq] at h
-      exact h ▸ hc (x, w) List.mem_cons_self
-    · have hx' : (x == k) = false := by simpa using hx
-      simp only [List.lookup, hx'] at h
-      exact prop_of_lookup_eq_some c (fun entry he => hc entry (List.mem_cons_of_mem _ he)) h
-
 /-- A word followed by a two-word XOR of width `m + 1`: the first XOR bit moves to the word. -/
 private theorem append_listXor_cons {k m : ℕ} (hk : k = m + 1) (r u pad : List Bool) (b p : Bool) :
     r ++ listXor k [b :: u, p :: pad] = (r ++ [b ^^ p]) ++ listXor m [u, pad] := by
@@ -216,7 +203,9 @@ private theorem eval_prfRealGame_eq_hybrid_zero (adversary : OracleDistinguisher
     split_ifs with hq
     · cases hlook : c.lookup q.2 with
       | some v =>
-        have hv : v = [] := prop_of_lookup_eq_some (p := fun v => v = []) c hc hlook
+        have hv : v = [] := by
+          obtain ⟨_, _, rfl, -⟩ := List.lookup_eq_some_iff.mp hlook
+          exact hc (q.2, v) (by simp)
         rw [memoize_of_some _ _ _ _ hlook, hv]
         simp [PMF.pure_map, evalBits, hq]
       | none =>
@@ -448,10 +437,7 @@ private theorem advantage_parallel_le_hop (hbit : ∀ n, P.outLen n = 1)
       ((2 : ℝ≥0) ^ n)⁻¹ := by
   rw [eval_prfRealGame_eq_hybrid_zero, eval_prfIdealGameOn_eq_hybrid_last,
     eval_hopReduction_real, eval_hopReduction_ideal P outLen hbit]
-  rcases Nat.eq_zero_or_pos (outLen n) with h0 | hpos
-  · rw [h0, Game.advantage_self]
-    exact zero_le
-  · exact Game.advantage_hybrid_interval_le hpos n (hybrid P outLen adversary n)
+  exact Game.advantage_hybrid_interval_le (outLen n) n (hybrid P outLen adversary n)
 
 end Hybrids
 

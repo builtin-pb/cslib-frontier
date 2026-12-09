@@ -37,9 +37,10 @@ correct, so is the construction, for every polynomially bounded number of output
 The proof and the privacy proof of `…ParallelHybrids` draw the copies one at a time. Copy `k`
 samples a master key and programs it at `x` to a bit `target k msk` that may depend on the key
 (`progCopy`). `toOuterMeasure_mapM_progCopy_le` bounds the probability that some copy is
-incorrect by `2 ν n` per copy: a key-dependent target bit is covered by the correctness games at
-both bits. When every copy is correct (`CopiesCorrect`), the programmed keys' first bits at `x`
-are the targets and the keys agree with the master keys at every other valid point.
+incorrect by `2 ε` per copy, for a bound `ε` on the correctness error at `x`: a key-dependent
+target bit is covered by the correctness games at both bits. When every copy is correct
+(`CopiesCorrect`), the programmed keys' first bits at `x` are the targets and the keys agree with
+the master keys at every other valid point.
 `eval_replicate_bind_zip_targets` rewrites `parallel`'s key generation and programming as this
 traversal.
 
@@ -150,14 +151,14 @@ private def CopyCorrect (n : ℕ) (x : List Bool) (b : Bool) (msk : MasterKey) :
   | some sk => P.peval n sk x = [b] ∧
       ∀ x', P.valid n x' = true → x' ≠ x → P.peval n sk x' = P.eval n msk x'
 
-/-- A copy fails with probability at most `2 ν`, also when its target bit depends on its key:
-the failure event at a key-dependent bit is covered by the failure events at both bits. -/
-private theorem toOuterMeasure_progCopy_le (hbit : ∀ n, P.outLen n = 1) {ν : ℕ → ℝ≥0}
-    (hν : ∀ n x v, P.valid n x = true → v.length = P.outLen n →
-      Game.failProbability (ProbComp.eval (P.correctnessGame n x v)) ≤ ν n)
-    {n : ℕ} {x : List Bool} (hx : P.valid n x = true) (target : MasterKey → Bool) :
+/-- A copy fails with probability at most `2 ε` when the correctness games at `x` for both bits
+fail with probability at most `ε`, also when its target bit depends on its key: the failure event
+at a key-dependent bit is covered by the failure events at both bits. -/
+private theorem toOuterMeasure_progCopy_le {n : ℕ} {x : List Bool} {ε : ℝ≥0}
+    (hε : ∀ b : Bool, Game.failProbability (ProbComp.eval (P.correctnessGame n x [b])) ≤ ε)
+    (target : MasterKey → Bool) :
     (ProbComp.eval (progCopy P n x target)).toOuterMeasure
-        {c | ¬ CopyCorrect P n x (target c.1) c.1 c.2} ≤ 2 * ν n := by
+        {c | ¬ CopyCorrect P n x (target c.1) c.1 c.2} ≤ 2 * ε := by
   classical
   let h (b : Bool) (msk : MasterKey) : ENNReal :=
     (ProbComp.eval (P.prog n msk x [b])).toOuterMeasure {sk | ¬ CopyCorrect P n x b msk sk}
@@ -173,8 +174,8 @@ private theorem toOuterMeasure_progCopy_le (hbit : ∀ n, P.outLen n = 1) {ν : 
       simp only [PMF.pure_apply, Set.indicator, Set.mem_ofPred_eq, CopyCorrect, mul_ite, mul_one,
         mul_zero, Bool.false_eq, decide_eq_false_iff_not]
       congr 1
-  have hfail (b : Bool) : ProbComp.eval (P.correctnessGame n x [b]) false ≤ ν n :=
-    Game.failProbability_le_iff_apply_false_le.1 (hν n x [b] hx (by simp [hbit]))
+  have hfail (b : Bool) : ProbComp.eval (P.correctnessGame n x [b]) false ≤ ε :=
+    Game.failProbability_le_iff_apply_false_le.1 (hε b)
   calc (ProbComp.eval (progCopy P n x target)).toOuterMeasure
         {c | ¬ CopyCorrect P n x (target c.1) c.1 c.2}
       = ∑' msk, ProbComp.eval (P.gen n) msk * h (target msk) msk := by
@@ -190,7 +191,7 @@ private theorem toOuterMeasure_progCopy_le (hbit : ∀ n, P.outLen n = 1) {ν : 
           ProbComp.eval (P.correctnessGame n x [true]) false := by
         rw [hgame, hgame, ← tsum_add]
         simp only [mul_add]
-    _ ≤ 2 * ν n := by rw [two_mul]; exact add_le_add (hfail false) (hfail true)
+    _ ≤ 2 * ε := by rw [two_mul]; exact add_le_add (hfail false) (hfail true)
 
 /-- Copies that are all correct give `CopiesCorrect`. -/
 private theorem copiesCorrect_of_forall {n : ℕ} {x : List Bool} {target : ℕ → MasterKey → Bool}
@@ -221,19 +222,18 @@ private theorem copiesCorrect_of_forall {n : ℕ} {x : List Bool} {target : ℕ 
   · have hk' : k < pairs.length := by simpa [pevalBits, hlen] using hk
     simp [pevalBits, evalBits, (hget k hk').2 x' hx' hne]
 
-/-- **The copies are all correct except with probability `L · 2 ν n`.** In a traversal of `L`
-copies, each sampling a master key and programming it at the valid point `x` to a bit chosen from
-the key, the probability that some copy is incorrect is at most `L` times `2 ν n`, for the
-correctness error `ν` of the one-bit scheme. -/
-theorem toOuterMeasure_mapM_progCopy_le (hbit : ∀ n, P.outLen n = 1) {ν : ℕ → ℝ≥0}
-    (hν : ∀ n x v, P.valid n x = true → v.length = P.outLen n →
-      Game.failProbability (ProbComp.eval (P.correctnessGame n x v)) ≤ ν n)
-    {n : ℕ} {x : List Bool} (hx : P.valid n x = true) (L : ℕ) (target : ℕ → MasterKey → Bool) :
+/-- **The copies are all correct except with probability `L · 2 ε`.** In a traversal of `L`
+copies, each sampling a master key and programming it at the point `x` to a bit chosen from the
+key, the probability that some copy is incorrect is at most `L` times `2 ε`, when the one-bit
+scheme's correctness games at `x` for both bits fail with probability at most `ε`. -/
+theorem toOuterMeasure_mapM_progCopy_le {n : ℕ} {x : List Bool} {ε : ℝ≥0}
+    (hε : ∀ b : Bool, Game.failProbability (ProbComp.eval (P.correctnessGame n x [b])) ≤ ε)
+    (L : ℕ) (target : ℕ → MasterKey → Bool) :
     (ProbComp.eval ((List.range L).mapM fun k => progCopy P n x (target k))).toOuterMeasure
-      {pairs | ¬ CopiesCorrect P n x target pairs} ≤ L * (2 * ν n) := by
+      {pairs | ¬ CopiesCorrect P n x target pairs} ≤ L * (2 * ε) := by
   refine (PMF.toOuterMeasure_mono _ ?_).trans (toOuterMeasure_mapM_range_exists_le L _
     (fun k => {c | ¬ CopyCorrect P n x (target k c.1) c.1 c.2})
-    fun k _ => toOuterMeasure_progCopy_le P hbit hν hx (target k))
+    fun k _ => toOuterMeasure_progCopy_le P hε (target k))
   rintro pairs ⟨hbad, -⟩
   by_contra hnone
   exact hbad (copiesCorrect_of_forall P fun k hk => by_contra fun hk' => hnone ⟨k, hk, hk'⟩)
@@ -288,7 +288,8 @@ theorem parallel_programmingCorrect (outLen : ℕ → ℕ) (hbit : ∀ n, P.outL
   rw [eval_replicate_bind_zip_targets (P.gen n) (outLen n) (fun _ => T) (fun _ k => T.getD k false)
     (fun _ _ => ⟨by simp [T], fun _ _ => rfl⟩)]
   refine (Probability.PMF.map_apply_le_toOuterMeasure _ _ _ fun pairs hsupp hbad => ?_).trans
-    ((toOuterMeasure_mapM_progCopy_le P hbit hbound hx (outLen n) fun k _ => T.getD k false).trans
+    ((toOuterMeasure_mapM_progCopy_le P (fun b => hbound n x [b] hx (by simp [hbit]))
+      (outLen n) fun k _ => T.getD k false).trans
       (by push_cast; exact le_rfl))
   rintro ⟨keys, hkeys, hpx, hpx'⟩
   have hlen : pairs.length = outLen n := by

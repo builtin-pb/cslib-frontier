@@ -40,12 +40,14 @@ open scoped NNReal
 by `ProbComp.sampleUniformInterval L t` and runs `G j` or `G (j + 1)`, with `false` when the
 sampler fails, then the endpoints `G 0` and `G L` are at most `L` times the reduction's advantage
 apart, plus the failure bound `2^-t`. -/
-theorem advantage_hybrid_interval_le {L : ℕ} (hL : 0 < L) (t : ℕ) (games : ℕ → Game) :
+theorem advantage_hybrid_interval_le (L t : ℕ) (games : ℕ → Game) :
     advantage (games 0) (games L) ≤ (L : ℝ≥0) * advantage
       ((ProbComp.eval (ProbComp.sampleUniformInterval L t)).bind fun j? =>
         j?.elim (PMF.pure false) games)
       ((ProbComp.eval (ProbComp.sampleUniformInterval L t)).bind fun j? =>
         j?.elim (PMF.pure false) fun j => games (j + 1)) + ((2 : ℝ≥0) ^ t)⁻¹ := by
+  rcases Nat.eq_zero_or_pos L with rfl | hL
+  · simp
   have : NeZero L := ⟨hL.ne'⟩
   set μ := ProbComp.eval (ProbComp.sampleUniformInterval L t)
   set s := ProbComp.intervalSuccess L t

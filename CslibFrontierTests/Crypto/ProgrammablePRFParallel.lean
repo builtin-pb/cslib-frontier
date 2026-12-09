@@ -9,7 +9,7 @@ module
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
-import CslibFrontier.Tactic.RealizePPT
+import CslibFrontierTests.Crypto.ProgrammablePRF
 
 set_option linter.privateModule false
 
@@ -20,108 +20,20 @@ Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`,
 `…ParallelCorrect` and `…ParallelPrivacy` as a client with a satisfying instance of every
 hypothesis of `parallel_programmingCorrect` and `parallel_generalFunctionalProgPrivate`.
 
-The one-bit scheme `pointBit` and its correctness and privacy proofs are those of
-`CslibFrontierTests.Crypto.ProgrammablePRF`, where they are private; they are repeated here only
-as the instance of Theorem 5.3's hypotheses, with the efficiency certificates by `realize_ppt`.
-Theorem 5.3 then gives `parallel pointBit outLen` programming correctness and general functional
-programming privacy with δ-loss `0` for every polynomial-time `outLen`. The scheme `failAtFalse`
-of the same test, whose `Prog` fails at the target value `[false]`, illustrates by evaluation, at
-one master key, that programming Figure 7 fails when programming a copy does and succeeds when
-none does.
+The one-bit scheme `pointBit` and its efficiency, correctness and `0`-XOR privacy certificates
+come from `CslibFrontierTests.Crypto.ProgrammablePRF`, as the instance of Theorem 5.3's
+hypotheses. Theorem 5.3 then gives `parallel pointBit outLen` programming correctness and general
+functional programming privacy with δ-loss `0` for every polynomial-time `outLen`. The scheme
+`failAtFalse` of the same test, whose `Prog` fails at the target value `[false]`, illustrates by
+evaluation, at one master key, that programming Figure 7 fails when programming a copy does and
+succeeds when none does.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRFParallel
 
 open Cslib Cslib.Crypto Cslib.Crypto.ProgrammablePRF Probability Turing.MultiTapeTM
+open CslibFrontierTests.Crypto.ProgrammablePRF
 open scoped NNReal
-
-/-- One-bit programmable PRF on the one-point domain `{[]}`: the master key is a uniform one-bit
-word that evaluation returns; programming returns the target value, whose first bit programmed
-evaluation returns. -/
-private noncomputable def pointBit : ProgrammablePRF (List Bool) (List Bool) where
-  valid _ x := x.isEmpty
-  outLen _ := 1
-  gen _ := BitString.sampleList 1
-  eval _ msk _ := msk
-  prog _ _ _ v := pure (some v)
-  peval _ sk _ := [sk.headD false]
-  eval_length _ _ hmsk _ _ := by
-    simp only [BitString.eval_sampleList] at hmsk
-    exact BitString.length_of_mem_support_uniformList hmsk
-  peval_length _ _ _ _ := rfl
-
-private theorem pointBit_isPPT : pointBit.IsPPT encBits encBits :=
-  ⟨by realize_ppt [pointBit], by realize_ppt [pointBit], by realize_ppt [pointBit],
-    by realize_ppt [pointBit], by realize_ppt [pointBit]⟩
-
-private theorem pointBit_programmingCorrect : pointBit.ProgrammingCorrect := by
-  refine ⟨0, negligible_zero, fun n x v hx hv => ?_⟩
-  have hx' : x = [] := by simpa [pointBit] using hx
-  obtain ⟨b, rfl⟩ := List.length_eq_one_iff.mp hv
-  subst hx'
-  have h : ProbComp.eval (pointBit.correctnessGame n [] [b]) = PMF.pure true := by
-    simp only [correctnessGame, pointBit, List.isEmpty_iff, pure_bind, ProbComp.eval_bind,
-      ProbComp.eval_pure]
-    simp
-  simp [Game.failProbability, h]
-
-/-- A privacy adversary against `pointBit` as a random-to-random distinguisher: it passes the
-chosen member on, keeps the point, and at a valid point guesses on the word it receives. -/
-private noncomputable def pointBitReduction {Index σ : Type}
-    (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (List Bool)) Bool σ) :
-    ℕ → TwoStage Unit Index (List Bool) Bool (σ × List Bool) := fun n =>
-  { choose := fun _ => do
-      let ((x, i), state) ← (adversary n).choose ()
-      pure (i, (state, x))
-    guess := fun s y => if s.2.isEmpty then (adversary n).guess s.1 (some y) else pure false }
-
-/-- For every δ′-random-to-random family, `pointBit` has functional programming privacy with error
-`δ′`, with the uniform one-bit word as simulator: both privacy experiments are random-to-random
-experiments of `pointBitReduction`. -/
-private theorem pointBit_functionalProgPrivate {Index : Type} (encIndex : Index ↪ List Bool)
-    (F : FunctionFamily Index) (δ' : ℕ → ℝ≥0)
-    (hrtr : F.RandomToRandom encIndex pointBit.outLen δ') :
-    pointBit.FunctionalProgPrivate encBits encIndex F δ' := by
-  refine ⟨fun _ => BitString.sampleList 1, by realize_ppt, fun {σ} encσ adversary hA => ?_⟩
-  have hB : TwoStage.IsPPT encUnit encIndex encBits encBool (encProd encσ encBits)
-      (pointBitReduction adversary) := by
-    refine ⟨?_, ?_⟩
-    · realize_ppt [pointBitReduction]
-    · realize_ppt [pointBitReduction]
-  obtain ⟨ν, hν, h⟩ := hrtr (encProd encσ encBits) (pointBitReduction adversary) hB
-  refine ⟨ν, hν, fun n => ?_⟩
-  have hreal : ProbComp.eval (pointBit.progPrivRealGame F adversary n) =
-      ProbComp.eval (F.randomToRandomRealGame pointBit.outLen (pointBitReduction adversary) n) := by
-    simp only [progPrivRealGame, FunctionFamily.randomToRandomRealGame, pointBitReduction,
-      bind_assoc, pure_bind, ProbComp.eval_bind]
-    refine congrArg _ (funext fun ⟨⟨x, i⟩, state⟩ => ?_)
-    by_cases hx : x.isEmpty = true <;> simp [pointBit, hx]
-  have hideal : ProbComp.eval (pointBit.progPrivIdealGame (fun _ => BitString.sampleList 1)
-      adversary n) = ProbComp.eval (FunctionFamily.randomToRandomIdealGame pointBit.outLen
-        (pointBitReduction adversary) n) := by
-    simp only [progPrivIdealGame, FunctionFamily.randomToRandomIdealGame, pointBitReduction,
-      bind_assoc, pure_bind, ProbComp.eval_bind]
-    refine congrArg _ (funext fun ⟨⟨x, i⟩, state⟩ => ?_)
-    by_cases hx : x.isEmpty = true <;> simp [pointBit, hx]
-  rw [hreal, hideal]
-  exact h n
-
-/-- `pointBit` has `0`-XOR functional programming privacy, since the XOR family is
-`0`-random-to-random. -/
-private theorem pointBit_xorPrivate : pointBit.XorFunctionalProgPrivate encBits 0 :=
-  pointBit_functionalProgPrivate encBits _ 0 (xorFamily_randomToRandom _)
-
-/-- The one-point scheme whose `Prog` fails (returns `⊥`) at the target value `[false]` and
-otherwise returns the target, whose first bit `PEval` returns. -/
-private noncomputable def failAtFalse : ProgrammablePRF Unit (List Bool) where
-  valid _ x := x.isEmpty
-  outLen _ := 1
-  gen _ := pure ()
-  eval _ _ _ := [false]
-  prog _ _ _ v := pure (if v = [false] then none else some v)
-  peval _ sk _ := [sk.headD false]
-  eval_length _ _ _ _ _ := rfl
-  peval_length _ _ _ _ := rfl
 
 /-- Figure 7 fails exactly when a copy does: with pad `[false, true]`, programming `[]` to
 `[false, false]` asks the first copy of `failAtFalse` for `[false]`, which fails, while

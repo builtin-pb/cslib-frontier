@@ -8,7 +8,8 @@ module
 -- upstream: candidate (Batteries, `Batteries/Data/List/Lemmas.lean`)
 
 public import CslibFrontier.Init
-public import Batteries.Data.List.Lemmas
+public import Batteries.Data.List.Basic
+import Batteries.Data.List.Lemmas
 
 /-!
 # Collecting present options

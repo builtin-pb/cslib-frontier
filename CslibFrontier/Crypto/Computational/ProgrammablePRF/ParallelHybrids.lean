@@ -64,7 +64,7 @@ programmed to its own bit at `x` XOR `uₖ ⊕ wₖ` (`shiftCopy`).
   Theorem 5.3; Appendix B, Figure 7 and Section B.2.
 -/
 
-@[expose] public section
+public section
 
 namespace Cslib.Crypto
 
@@ -136,7 +136,7 @@ section Hybrids
 variable (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
 
 /-- Copy `k` of Hybrids 2 and 3: a master key programmed at `x` to its own bit XOR `dₖ`. -/
-noncomputable def shiftCopy (n : ℕ) (x d : List Bool) (k : ℕ) :
+@[expose] noncomputable def shiftCopy (n : ℕ) (x d : List Bool) (k : ℕ) :
     ProbComp (MasterKey × Option ProgKey) :=
   P.progCopy n x fun msk => (P.eval n msk x).headD false ^^ d.getD k false
 
@@ -166,7 +166,7 @@ private noncomputable def hyb3 (F : FunctionFamily Index)
 
 /-- Copy `k` of the inner hybrid `j` between Hybrids 3 and 4: simulated below `j`, programmed as in
 Hybrid 3 otherwise. -/
-noncomputable def hopCopy (sim : ℕ → ProbComp ProgKey) (n : ℕ) (x d : List Bool) (j k : ℕ) :
+private noncomputable def hopCopy (sim : ℕ → ProbComp ProgKey) (n : ℕ) (x d : List Bool) (j k : ℕ) :
     ProbComp (Option ProgKey) :=
   if k < j then some <$> sim n else Prod.snd <$> P.shiftCopy n x d k
 
@@ -233,19 +233,18 @@ private theorem eval_hyb3_eq_hop_zero (sim : ℕ → ProbComp ProgKey) (F : Func
   simp only [hyb3, parallelHopHybrid, hopCopy_zero, ← List.map_mapM, pmf_norm]
 
 /-- **Hybrid 2 to Hybrid 3** ([GhoshalZhouShiPeng2025], Section B.2): the pads `Eval(msk, x) ⊕ u`
-and `PEval(sk, x) ⊕ w` agree when every copy is correct, so the hybrids are `ℓout · 2ν`-close
-for the correctness error `ν` of the one-bit scheme. -/
-theorem advantage_parallelHyb2_le (hbit : ∀ n, P.outLen n = 1) {ν : ℕ → ℝ≥0}
-    (hν : ∀ n x v, P.valid n x = true → v.length = P.outLen n →
-      Game.failProbability (ProbComp.eval (P.correctnessGame n x v)) ≤ ν n)
-    (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
+and `PEval(sk, x) ⊕ w` agree when every copy is correct, so the hybrids are `ℓout · 2ε`-close
+when the one-bit scheme's correctness games at parameter `n` fail with probability at most `ε`
+at every valid point and bit. -/
+theorem advantage_parallelHyb2_le (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
     (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (ParallelProgKey ProgKey)) Bool σ)
-    (n : ℕ) :
+    (n : ℕ) {ε : ℝ≥0} (hε : ∀ x (b : Bool), P.valid n x = true →
+      Game.failProbability (ProbComp.eval (P.correctnessGame n x [b])) ≤ ε) :
     Game.advantage
       (ProbComp.eval (progPrivFrame (P.parallel outLen) adversary n
         (parallelHyb2 P outLen F adversary n)))
       (ProbComp.eval (progPrivFrame (P.parallel outLen) adversary n
-        (parallelHopHybrid P outLen sim F adversary n 0))) ≤ (outLen n : ℝ≥0) * (2 * ν n) := by
+        (parallelHopHybrid P outLen sim F adversary n 0))) ≤ (outLen n : ℝ≥0) * (2 * ε) := by
   rw [← eval_progPrivFrame_congr (P.parallel outLen) adversary n fun x i state _ =>
     eval_hyb3_eq_hop_zero P outLen sim F adversary n x i state]
   refine advantage_progPrivFrame_le _ adversary n fun x i state hx => ?_
@@ -254,7 +253,7 @@ theorem advantage_parallelHyb2_le (hbit : ∀ n, P.outLen n = 1) {ν : ℕ → �
   refine Game.closeTo_iff_advantage_le.mp ((Interactive.CloseTo.bind_of_eq_on _ _ _
     {pairs | ¬ P.CopiesCorrect n x (fun k msk => (P.eval n msk x).headD false ^^
       (BitString.listXor (outLen n) [u, w]).getD k false) pairs} fun pairs hsupp hgood => ?_).mono
-    ((toOuterMeasure_mapM_progCopy_le P hbit hν hx (outLen n) _).trans
+    ((toOuterMeasure_mapM_progCopy_le P (fun b => hε x b hx) (outLen n) _).trans
       (by push_cast; exact le_rfl)))
   obtain ⟨keys, hkeys, hpx, -⟩ := not_not.mp hgood
   have hkp : ∀ k < outLen n, k < pairs.length := fun k hk => by
@@ -290,7 +289,7 @@ private theorem mapM_range_const {β : Type} (L : ℕ) (c : ProbComp β) :
 Section B.2, from Hybrid 4 to Hybrid 5): it forwards the privacy adversary's member, keeps its
 state and point, and on the challenge `y` simulates every copy and sets the pad to
 `PEval(sk, x) ⊕ y`. -/
-noncomputable def parallelRtrReduction (sim : ℕ → ProbComp ProgKey)
+@[expose] noncomputable def parallelRtrReduction (sim : ℕ → ProbComp ProgKey)
     (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (ParallelProgKey ProgKey)) Bool σ) :
     ℕ → TwoStage Unit Index (List Bool) Bool (σ × List Bool) := fun n =>
   { choose := fun _ => do
@@ -375,7 +374,7 @@ enc_structure encParallelHopState (encσ : σ ↪ List Bool) (encProgKey : ProgK
 /-- The hop index of `parallelHopReduction`: an index below `outLen n` drawn by
 `ProbComp.sampleUniformInterval` with `n` attempts, uniform when an attempt succeeds, and
 `outLen n` when every attempt fails. -/
-noncomputable def parallelHopIndex (outLen : ℕ → ℕ) (n : ℕ) : ProbComp ℕ :=
+@[expose] noncomputable def parallelHopIndex (outLen : ℕ → ℕ) (n : ℕ) : ProbComp ℕ :=
   (·.getD (outLen n)) <$> ProbComp.sampleUniformInterval (outLen n) n
 
 /-- The reduction to δ-XOR functional programming privacy of the one-bit scheme
@@ -385,7 +384,8 @@ adversary's first stage, draws `u` and `w ← F(i, u)`, simulates the copies bel
 copy `j` programmed with the XOR member `[uⱼ ⊕ wⱼ]`. On the challenge key it programs the copies
 above `j` itself, sets the pad to `PEval(sk, x) ⊕ w` and runs the adversary's second stage, with
 `none` if the challenge or a copy it programs is `none`. -/
-noncomputable def parallelHopReduction (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
+@[expose] noncomputable def parallelHopReduction (sim : ℕ → ProbComp ProgKey)
+    (F : FunctionFamily Index)
     (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (ParallelProgKey ProgKey)) Bool σ) :
     ℕ → TwoStage Unit (List Bool × List Bool) (Option ProgKey) Bool (ParallelHopState σ ProgKey) :=
   fun n =>
@@ -437,10 +437,9 @@ private theorem mapM_hopCopy_split (sim : ℕ → ProbComp ProgKey) (n : ℕ) (x
 
 /-- The hop reduction's experiment with programmed keys runs the inner hybrid `j` at the drawn
 index `j`. -/
-private theorem eval_hopReduction_real (hbit : ∀ n, P.outLen n = 1) (sim : ℕ → ProbComp ProgKey)
-    (F : FunctionFamily Index)
+private theorem eval_hopReduction_real (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
     (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (ParallelProgKey ProgKey)) Bool σ)
-    (n : ℕ) :
+    (n : ℕ) (hbit : P.outLen n = 1) :
     ProbComp.eval (P.progPrivRealGame (xorFamily P.outLen)
         (parallelHopReduction P outLen sim F adversary) n) =
       (ProbComp.eval (ProbComp.sampleUniformInterval (outLen n) n)).bind fun j? =>
@@ -495,10 +494,9 @@ private theorem eval_hopReduction_ideal (sim : ℕ → ProbComp ProgKey) (F : Fu
 /-- **Hybrid 3 to Hybrid 4** ([GhoshalZhouShiPeng2025], Section B.2): the inner hybrids `0` and
 `outLen n` are at most `outLen n` times the advantage of the hop reduction apart, plus `2^-n` for
 the failure of its index sampler. -/
-theorem advantage_parallelHopHybrid_le (hbit : ∀ n, P.outLen n = 1)
-    (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
+theorem advantage_parallelHopHybrid_le (sim : ℕ → ProbComp ProgKey) (F : FunctionFamily Index)
     (adversary : ℕ → TwoStage Unit (List Bool × Index) (Option (ParallelProgKey ProgKey)) Bool σ)
-    (n : ℕ) :
+    (n : ℕ) (hbit : P.outLen n = 1) :
     Game.advantage
       (ProbComp.eval (progPrivFrame (P.parallel outLen) adversary n
         (parallelHopHybrid P outLen sim F adversary n 0)))
@@ -509,13 +507,10 @@ theorem advantage_parallelHopHybrid_le (hbit : ∀ n, P.outLen n = 1)
           (parallelHopReduction P outLen sim F adversary) n))
         (ProbComp.eval (P.progPrivIdealGame sim
           (parallelHopReduction P outLen sim F adversary) n)) + ((2 : ℝ≥0) ^ n)⁻¹ := by
-  rcases Nat.eq_zero_or_pos (outLen n) with h0 | hpos
-  · rw [h0, Game.advantage_self]
-    positivity
-  · rw [eval_hopReduction_real P outLen hbit sim F adversary n,
-      eval_hopReduction_ideal P outLen sim F adversary n]
-    exact Game.advantage_hybrid_interval_le hpos n fun j => ProbComp.eval (progPrivFrame
-      (P.parallel outLen) adversary n (parallelHopHybrid P outLen sim F adversary n j))
+  rw [eval_hopReduction_real P outLen sim F adversary n hbit,
+    eval_hopReduction_ideal P outLen sim F adversary n]
+  exact Game.advantage_hybrid_interval_le (outLen n) n fun j => ProbComp.eval (progPrivFrame
+    (P.parallel outLen) adversary n (parallelHopHybrid P outLen sim F adversary n j))
 
 end Hybrids
 
