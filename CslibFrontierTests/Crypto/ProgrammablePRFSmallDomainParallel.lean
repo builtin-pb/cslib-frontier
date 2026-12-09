@@ -8,7 +8,6 @@ module
 -- upstream: local-only (test)
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainParallel
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat.Log
 import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Log
 
@@ -19,16 +18,19 @@ set_option linter.privateModule false
 
 Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainParallel` as a client.
 
-1. **A satisfying instance.** `ℓout = λ` output bits, `n = 2 ^ ⌊log₂ λ⌋` bins (between `λ/2` and
-   `λ` for `λ ≥ 1`) and `m = 2 ^ (4 (⌊log₂ λ⌋ + 1))` balls (between `λ⁴` and `16 λ⁴`). All three
-   are computable in polynomial time from unary, `m` is polynomially bounded, and
+1. **A satisfying instance.** `ℓout = λ` output bits, `n = 2 ^ (3 ⌊log₂ λ⌋)` bins (between `λ³/8`
+   and `λ³` for `λ ≥ 1`) and `m = 2 ^ (6 (⌊log₂ λ⌋ + 1))` balls (between `λ⁶` and `64 λ⁶`). All
+   three are computable in polynomial time from unary, `m` is polynomially bounded, and
    `max (ℓout², 1) · n · λ ≤ m` at every `λ`, so every hypothesis of Corollary 5.4 on the
    parameters holds. It applies to every one-way function and to every secure length-doubling
-   generator, and its bound on the error gives an error that tends to zero.
+   generator, and its bound on the error gives an error that tends to zero. With about `λ³` points,
+   a programmed key (about `16 λ³` encoded bits for large `λ`) is shorter, for large `λ`, than the
+   truth table of `ℓout` bits per point (about `λ⁴` bits; module docstring of
+   `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
 2. **Theorem 5.1's hypothesis.** The instance also has `m = ω(n log λ)`, so the chosen-member form
    (`GeneralFunctionalProgPrivate`) applies to it as well.
-3. **Error values.** At `λ = 4` there are `4` bins and `4096` balls, and the error
-   `4 · √(4/4096)/2` is `1/16`, below the bound `1/(2√4) = 1/4`.
+3. **Error values.** At `λ = 4` there are `64` bins and `2 ^ 18` balls, and the error
+   `4 · √(64/2^18)/2` is `1/32`, below the bound `1/(2√4) = 1/4`.
 -/
 
 namespace CslibFrontierTests.Crypto.ProgrammablePRFSmallDomainParallel
@@ -36,42 +38,56 @@ namespace CslibFrontierTests.Crypto.ProgrammablePRFSmallDomainParallel
 open Cslib Cslib.Crypto Turing.MultiTapeTM
 open scoped NNReal
 
-/-! ### 1. An instance with `ℓout = λ`, about `λ` bins and about `λ⁴` balls -/
+/-! ### 1. An instance with `ℓout = λ`, about `λ³` bins and about `λ⁶` balls -/
 
-/-- The logarithm of the number of bins: `⌊log₂ λ⌋`. -/
-private def binBits (n : ℕ) : ℕ := Nat.log 2 n
+/-- The logarithm of the number of bins: `3 ⌊log₂ λ⌋`. -/
+private def binBits (n : ℕ) : ℕ := 3 * Nat.log 2 n
 
-/-- The logarithm of the number of balls: `4 (⌊log₂ λ⌋ + 1)`. -/
-private def ballBits (n : ℕ) : ℕ := 4 * (Nat.log 2 n + 1)
+/-- The logarithm of the number of balls: `6 (⌊log₂ λ⌋ + 1)`. -/
+private def ballBits (n : ℕ) : ℕ := 6 * (Nat.log 2 n + 1)
+
+private theorem computableInPolyTime_binBits : ComputableInPolyTime binBits encUnary encUnary :=
+  ComputableInPolyTime.unary_mul' (ComputableInPolyTime.const 3) ComputableInPolyTime.unary_log_two
 
 private theorem computableInPolyTime_ballBits :
     ComputableInPolyTime ballBits encUnary encUnary :=
-  ComputableInPolyTime.unary_mul' (ComputableInPolyTime.const 4)
+  ComputableInPolyTime.unary_mul' (ComputableInPolyTime.const 6)
     (ComputableInPolyTime.unary_add' ComputableInPolyTime.unary_log_two
       (ComputableInPolyTime.const 1))
 
 private theorem polynomiallyBounded_balls : PolynomiallyBounded fun n => 2 ^ ballBits n :=
-  polynomiallyBounded_two_pow_mul_log 4
+  polynomiallyBounded_two_pow_mul_log 6
+
+/-- `n ≤ P³` for `P = 2 ^ (⌊log₂ λ⌋ + 1)`. -/
+private theorem two_pow_binBits_le (n : ℕ) : 2 ^ binBits n ≤ (2 ^ (Nat.log 2 n + 1)) ^ 3 := by
+  rw [← pow_mul]
+  exact Nat.pow_le_pow_right two_pos (by simp only [binBits]; omega)
 
 /-- `max (ℓout², 1) · n · λ ≤ m` at every `λ`: with `P = 2 ^ (⌊log₂ λ⌋ + 1) > λ`, the left side is
-at most `P² · P · P = m`. -/
+at most `P² · P³ · P = m`. -/
 private theorem many (n : ℕ) : max (n ^ 2) 1 * 2 ^ binBits n * n ≤ 2 ^ ballBits n := by
   have hP : n < 2 ^ (Nat.log 2 n + 1) := Nat.lt_pow_succ_log_self one_lt_two n
-  have hbin : 2 ^ binBits n ≤ 2 ^ (Nat.log 2 n + 1) :=
-    Nat.pow_le_pow_right two_pos (Nat.le_succ _)
   have hmax : max (n ^ 2) 1 ≤ (2 ^ (Nat.log 2 n + 1)) ^ 2 :=
     max_le (Nat.pow_le_pow_left hP.le 2) (Nat.one_le_pow _ _ (Nat.two_pow_pos _))
   calc max (n ^ 2) 1 * 2 ^ binBits n * n
-      ≤ (2 ^ (Nat.log 2 n + 1)) ^ 2 * 2 ^ (Nat.log 2 n + 1) * 2 ^ (Nat.log 2 n + 1) := by
-        gcongr
+      ≤ (2 ^ (Nat.log 2 n + 1)) ^ 2 * (2 ^ (Nat.log 2 n + 1)) ^ 3 * 2 ^ (Nat.log 2 n + 1) :=
+        Nat.mul_le_mul (Nat.mul_le_mul hmax (two_pow_binBits_le n)) hP.le
     _ = 2 ^ ballBits n := by
         simp only [ballBits]
         ring
 
-/-- Corollary 5.4 from a one-way function applies to the instance. -/
-example {f : List Bool → List Bool} (hf : OneWay f) :=
-  hf.exists_smallDomainParallel ComputableInPolyTime.unary_log_two computableInPolyTime_ballBits
-    ComputableInPolyTime.id' polynomiallyBounded_balls (Filter.Eventually.of_forall many)
+/-- Corollary 5.4 from a one-way function applies to the instance: some generator makes the scheme
+programming correct, with an error of at most `1/(2√λ)` for all large `λ`. -/
+example {f : List Bool → List Bool} (hf : OneWay f) :
+    ∃ generator : List Bool → List Bool,
+      ((GGM.smallDomainPRF generator binBits ballBits).parallel fun n => n).ProgrammingCorrect ∧
+        ∀ᶠ n : ℕ in Filter.atTop,
+          (n : ℝ≥0) * GGM.binBallError binBits ballBits n ≤ (2 * NNReal.sqrt n)⁻¹ := by
+  obtain ⟨generator, h⟩ := hf.exists_smallDomainParallel
+  obtain ⟨-, -, -, hcorrect, -, -, hbound⟩ := h computableInPolyTime_binBits
+    computableInPolyTime_ballBits ComputableInPolyTime.id' polynomiallyBounded_balls
+    (Filter.Eventually.of_forall many)
+  exact ⟨generator, hcorrect, hbound⟩
 
 /-- From a secure length-doubling generator, Corollary 5.4 bounds the instance's error
 `λ · √(n/m)/2` by `1/(2√λ)`, so it tends to zero. -/
@@ -80,7 +96,7 @@ example {generator : List Bool → List Bool} {length : ℕ → ℕ}
     Filter.Tendsto (fun n : ℕ => (n : ℝ≥0) * GGM.binBallError binBits ballBits n)
       Filter.atTop (nhds 0) := by
   obtain ⟨-, -, -, -, -, -, hbound⟩ := hgenerator.smallDomainParallel_secure hdouble
-    ComputableInPolyTime.unary_log_two computableInPolyTime_ballBits ComputableInPolyTime.id'
+    computableInPolyTime_binBits computableInPolyTime_ballBits ComputableInPolyTime.id'
     polynomiallyBounded_balls (Filter.Eventually.of_forall many)
   have hlim : Filter.Tendsto (fun n : ℕ => (2 * NNReal.sqrt n)⁻¹) Filter.atTop (nhds 0) := by
     rw [← NNReal.tendsto_coe]
@@ -94,21 +110,19 @@ example {generator : List Bool → List Bool} {length : ℕ → ℕ}
 /-! ### 2. The chosen-member form under Theorem 5.1's hypothesis -/
 
 /-- `m = ω(n log λ)` for the instance: from `λ ≥ 2 ^ c` on, `c ≤ log₂ λ`, so
-`c · n · log₂ λ ≤ P · P · P ≤ m` for `P = 2 ^ (⌊log₂ λ⌋ + 1)`. -/
+`c · n · log₂ λ ≤ P · P³ · P ≤ m` for `P = 2 ^ (⌊log₂ λ⌋ + 1)`. -/
 private theorem manyLog (c : ℕ) :
     ∀ᶠ n in Filter.atTop, c * 2 ^ binBits n * Nat.log 2 n ≤ 2 ^ ballBits n := by
   filter_upwards [Filter.eventually_ge_atTop (2 ^ c)] with n hn
   have hc : c ≤ Nat.log 2 n := Nat.le_log_of_pow_le one_lt_two hn
   have hL : Nat.log 2 n < 2 ^ (Nat.log 2 n + 1) :=
     Nat.lt_two_pow_self.trans (Nat.pow_lt_pow_right one_lt_two (Nat.lt_succ_self _))
-  have hbin : 2 ^ binBits n ≤ 2 ^ (Nat.log 2 n + 1) :=
-    Nat.pow_le_pow_right two_pos (Nat.le_succ _)
   calc c * 2 ^ binBits n * Nat.log 2 n
-      ≤ 2 ^ (Nat.log 2 n + 1) * 2 ^ (Nat.log 2 n + 1) * 2 ^ (Nat.log 2 n + 1) :=
-        Nat.mul_le_mul (Nat.mul_le_mul (hc.trans hL.le) hbin) hL.le
+      ≤ 2 ^ (Nat.log 2 n + 1) * (2 ^ (Nat.log 2 n + 1)) ^ 3 * 2 ^ (Nat.log 2 n + 1) :=
+        Nat.mul_le_mul (Nat.mul_le_mul (hc.trans hL.le) (two_pow_binBits_le n)) hL.le
     _ ≤ 2 ^ ballBits n := by
         simp only [ballBits]
-        rw [← pow_add, ← pow_add]
+        rw [← pow_mul, ← pow_add, ← pow_add]
         exact Nat.pow_le_pow_right two_pos (by omega)
 
 /-- `(ℓout · √(n/m)/2)`-general functional programming privacy in the library's chosen-member sense
@@ -119,15 +133,15 @@ example {generator : List Bool → List Bool} {length : ℕ → ℕ}
       |>.GeneralFunctionalProgPrivate (ProgrammablePRF.encParallelProgKey GGM.encSmallDomainProgKey)
       (fun n => n * GGM.binBallError binBits ballBits n) :=
   hgenerator.smallDomainParallel_generalFunctionalProgPrivate hdouble
-    ComputableInPolyTime.unary_log_two computableInPolyTime_ballBits ComputableInPolyTime.id'
+    computableInPolyTime_binBits computableInPolyTime_ballBits ComputableInPolyTime.id'
     polynomiallyBounded_balls manyLog
 
 /-! ### 3. Error values -/
 
-/-- At `λ = 4`: `4` bins and `4096` balls give the error `4 · √(4/4096)/2 = 1/16`. -/
-example : (4 : ℝ≥0) * GGM.binBallError binBits ballBits 4 = 1 / 16 := by
+/-- At `λ = 4`: `64` bins and `2 ^ 18` balls give the error `4 · √(64/2^18)/2 = 1/32`. -/
+example : (4 : ℝ≥0) * GGM.binBallError binBits ballBits 4 = 1 / 32 := by
   have hlog : Nat.log 2 4 = 2 := by decide
-  have hsqrt : NNReal.sqrt (1 / 1024) = 1 / 32 := by
+  have hsqrt : NNReal.sqrt (1 / 4096) = 1 / 64 := by
     rw [NNReal.sqrt_eq_iff_eq_sq]
     norm_num
   simp only [GGM.binBallError, binBits, ballBits, hlog]
