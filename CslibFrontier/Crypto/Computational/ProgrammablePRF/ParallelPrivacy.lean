@@ -64,7 +64,7 @@ random-to-random property.
   Theorem 5.3; Appendix B, Figure 7 and Section B.2.
 -/
 
-@[expose] public section
+public section
 
 namespace Cslib.Crypto
 
