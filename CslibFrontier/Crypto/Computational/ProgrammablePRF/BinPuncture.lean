@@ -9,8 +9,8 @@ module
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.BallLeaves
 public import CslibFrontier.Crypto.Computational.PuncturablePRF.Security
-public import CslibFrontier.Crypto.Game.CloseTo
 public import CslibFrontier.Probability.BallsIntoBins
+import CslibFrontier.Crypto.Game.CloseTo
 import CslibFrontier.Probability.PMF.Bind
 import CslibFrontier.Probability.PMF.Pointwise
 import CslibFrontier.Tactic.PMFSwap
@@ -198,7 +198,7 @@ private theorem uniformList_eq_map_sub (k : ℕ) (t : Fin (2 ^ k)) :
   relabel_uniform (Equiv.subLeft t)
 
 /-- `offsetFor` is the binary word of the difference in `Fin (2 ^ binBits)`. -/
-theorem offsetFor_eq (binBits : ℕ) (t : Fin (2 ^ binBits)) (leaf : List Bool) :
+private theorem offsetFor_eq (binBits : ℕ) (t : Fin (2 ^ binBits)) (leaf : List Bool) :
     offsetFor binBits t leaf =
       binaryWord binBits (t - ⟨leafBin binBits leaf, leafBin_lt _ _⟩ : Fin (2 ^ binBits)) := by
   have hx := leafBin_lt binBits leaf
@@ -241,14 +241,14 @@ private theorem uniformOfFintype_map_getElem {γ : Type*} [DecidableEq γ] (l : 
   · rw [ite_eq_right hx, PMF.map_apply_eq_zero_of_forall_ne _ fun j _ h =>
       hx (by rw [← h]; exact List.mem_toFinset.2 (List.getElem_mem _))]
 
-/-- A uniform index into the image of a list without duplicates gives the image of a uniform
-element. -/
-private theorem uniformOfFintype_map_getElem_map {γ α : Type*} [DecidableEq γ] (l : List γ)
-    (hl : l.Nodup) (f : γ → α) [NeZero (l.map f).length] {S : Finset γ} (hS : l.toFinset = S)
-    (hne : S.Nonempty) :
-    (PMF.uniformOfFintype (Fin (l.map f).length)).map (fun j => (l.map f)[j]) =
-      (PMF.uniformOfFinset S hne).map f := by
-  subst hS
+/-- A uniform index into a list equal to the image of a list without duplicates gives the image of
+a uniform element. -/
+private theorem uniformOfFintype_map_getElem_of_eq {γ α β : Type*} [DecidableEq γ] {balls : List α}
+    {l : List γ} (hl : l.Nodup) {f : γ → α} (hballs : balls = l.map f) [NeZero balls.length]
+    {S : Finset γ} (hS : l.toFinset = S) (hne : S.Nonempty) (G : α → β) :
+    (PMF.uniformOfFintype (Fin balls.length)).map (fun j => G balls[j]) =
+      (PMF.uniformOfFinset S hne).map (G ∘ f) := by
+  subst hballs hS
   have h : l.length = (l.map f).length := (List.length_map f).symm
   have : NeZero l.length := ⟨by rw [h]; exact NeZero.ne _⟩
   rw [← uniformOfFintype_map_getElem l hl hne, PMF.map_comp]
@@ -278,17 +278,6 @@ private def altOutput (n : ℕ) (key : List Bool) (t : Fin (2 ^ binBits n)) :
   Option.map fun ic => ⟨ggmPunctureWord generator key (padTo n (binaryWord (ballBits n) ic.1)),
     binaryWord (binBits n) (t - ic.2 : Fin _)⟩
 
-/-- A uniform index into a list equal to the image of a list without duplicates gives the image of
-a uniform element. -/
-private theorem uniformOfFintype_map_getElem_of_eq {γ α β : Type*} [DecidableEq γ] {balls : List α}
-    {l : List γ} (hl : l.Nodup) {f : γ → α} (hballs : balls = l.map f) [NeZero balls.length]
-    {S : Finset γ} (hS : l.toFinset = S) (hne : S.Nonempty) (G : α → β) :
-    (PMF.uniformOfFintype (Fin balls.length)).map (fun j => G balls[j]) =
-      (PMF.uniformOfFinset S hne).map (G ∘ f) := by
-  subst hballs
-  rw [show (fun j : Fin (l.map f).length => G (l.map f)[j]) = G ∘ fun j => (l.map f)[j] from rfl,
-    ← PMF.map_comp, uniformOfFintype_map_getElem_map l hl f hS hne, PMF.map_comp]
-
 /-- When bin `target` is not empty, `punctureInBin` is `2⁻ⁿ`-close to puncturing at a uniform
 ball of the bin. -/
 private theorem closeTo_punctureInBin_uniform (n : ℕ) (key offset : List Bool) (target : ℕ)
@@ -304,11 +293,10 @@ private theorem closeTo_punctureInBin_uniform (n : ℕ) (key offset : List Bool)
       ((1 / 2 : ℝ≥0∞) ^ n) := by
   have hne : ballsInBin generator binBits ballBits n key offset target ≠ [] := fun h =>
     NeZero.ne (ballsInBin generator binBits ballBits n key offset target).length (by rw [h]; rfl)
-  have hmap : ∀ {α β : Type} (p : PMF α) (F : α → β),
-      p.bind (fun a => PMF.pure (F a)) = p.map F := fun _ _ => rfl
   simp only [punctureInBin]
   rw [ite_eq_right hne]
-  simp only [ProbComp.eval_bind, ProbComp.eval_pure, hmap, PMF.map_comp]
+  simp only [ProbComp.eval_bind, ProbComp.eval_pure, ← Function.comp_def PMF.pure,
+    PMF.bind_pure_comp, PMF.map_comp]
   have hclose := (closeTo_sampleUniformFinTrials
     (ballsInBin generator binBits ballBits n key offset target).length n).map
       (Option.map fun j => (⟨ggmPunctureWord generator key
@@ -546,7 +534,9 @@ noncomputable def deficitDistinguisher : Distinguisher := fun n word => do
 private noncomputable def deficitTest (b a : ℕ) (bins : List ℕ) : PMF Bool :=
   (PMF.uniformOfFintype (Fin (2 ^ (b + a)))).map fun i => decide (i.val < deficitCount b a bins)
 
-theorem deficitCount_le (b a : ℕ) (bins : List ℕ) : deficitCount b a bins ≤ 2 ^ b * 2 ^ a := by
+/-- `deficitCount` counts at most all `2 ^ b * 2 ^ a` outcomes. -/
+private theorem deficitCount_le (b a : ℕ) (bins : List ℕ) :
+    deficitCount b a bins ≤ 2 ^ b * 2 ^ a := by
   calc deficitCount b a bins ≤ ∑ _c ∈ Finset.range (2 ^ b), 2 ^ a :=
         Finset.sum_le_sum fun _ _ => Nat.sub_le _ _
     _ = 2 ^ b * 2 ^ a := by rw [Finset.sum_const, Finset.card_range, smul_eq_mul]
@@ -555,12 +545,10 @@ private theorem eval_deficitDistinguisher (n : ℕ) (word : List Bool) :
     ProbComp.eval (deficitDistinguisher binBits ballBits n word) =
       deficitTest (binBits n) (statBallBits ballBits n)
         ((listRows (2 ^ statBallBits ballBits n) n word).map (leafBin (binBits n))) := by
-  have hmap : ∀ {α β : Type} (p : PMF α) (F : α → β),
-      p.bind (fun a => PMF.pure (F a)) = p.map F := fun _ _ => rfl
   set K := deficitCount (binBits n) (statBallBits ballBits n)
     ((listRows (2 ^ statBallBits ballBits n) n word).map (leafBin (binBits n))) with hK
   simp only [deficitDistinguisher, ProbComp.eval_bind, ProbComp.eval_pure,
-    BitString.eval_sampleList, hmap]
+    BitString.eval_sampleList, ← Function.comp_def PMF.pure, PMF.bind_pure_comp]
   rw [show (fun u => decide (binaryValue u < K)) = (fun v => decide (v < K)) ∘ binaryValue
     from rfl, ← PMF.map_comp, uniformList_binaryValue, PMF.map_comp]
   rfl
@@ -579,7 +567,7 @@ private theorem count_ofFn_val {M N : ℕ} (F : Fin M → Fin N) (c : Fin N) :
 
 /-- `deficitCount` of the values of a function to bins is `2 ^ binBits * 2 ^ ballBits` times its
 load deficit. -/
-theorem deficitCount_ofFn_div {a b : ℕ} (F : Fin (2 ^ a) → Fin (2 ^ b)) :
+private theorem deficitCount_ofFn_div {a b : ℕ} (F : Fin (2 ^ a) → Fin (2 ^ b)) :
     (deficitCount b a (List.ofFn fun i => (F i : ℕ)) : ℝ≥0∞) / ((2 ^ b * 2 ^ a : ℕ) : ℝ≥0∞) =
       loadDeficit F := by
   have hN : (2 : ℝ≥0) ^ b ≠ 0 := pow_ne_zero _ two_ne_zero
@@ -599,7 +587,7 @@ theorem deficitCount_ofFn_div {a b : ℕ} (F : Fin (2 ^ a) → Fin (2 ^ b)) :
   rfl
 
 /-- All words of `k` bits, as a list indexed by `Fin (2 ^ k)`. -/
-theorem allWords_eq_ofFn (k : ℕ) :
+private theorem allWords_eq_ofFn (k : ℕ) :
     allWords k = List.ofFn fun i : Fin (2 ^ k) => binaryWord k i := by
   apply List.ext_getElem (by simp [allWords])
   intro i h₁ h₂

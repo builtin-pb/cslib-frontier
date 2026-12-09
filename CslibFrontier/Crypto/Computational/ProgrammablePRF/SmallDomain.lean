@@ -85,8 +85,11 @@ The other results of Section 5.1 for this scheme are in
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect` (programming correctness,
 from Theorem 5.1) and
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom` (pseudorandomness).
-Theorem 5.1's XOR functional programming privacy is not part of these modules; it is left to
-the later parts of #12289.
+Theorem 5.1's XOR functional programming privacy is in
+`CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPrivacy`, the whole of Theorem 5.1
+with the key sizes in `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity`, and
+Corollary 5.2 in `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainRandomSim`; the
+results inventory registers them as `small-domain-pprf` and `small-domain-pprf-random-sim`.
 
 ## References
 

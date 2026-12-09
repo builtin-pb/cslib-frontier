@@ -11,6 +11,7 @@ public import CslibFrontier.Crypto.Computational.ProgrammablePRF.BinPuncture
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.BinPunctureCertificates
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
 import CslibFrontier.Tactic.PPT
+import CslibFrontier.Crypto.Game.CloseTo
 import CslibFrontier.Crypto.Game.Order
 import CslibFrontier.Crypto.Negligible.Dyadic
 import CslibFrontier.Foundations.Data.Nat.PolynomialBound.Exponential
@@ -284,7 +285,8 @@ private theorem listXor_one_eq_self_iff (bit : Bool) (Δ : List Bool) :
     BitString.listXor 1 [[bit], Δ] = [bit] ↔ BitString.listXor 1 [[false], Δ] = [false] := by
   cases bit <;> cases h : Δ[0]?.getD false <;> simp [BitString.listXor, h]
 
-theorem length_xorTarget_iff (n : ℕ) (x Δ : List Bool) :
+/-- `xorTarget` has `binBits n` bits exactly on valid points. -/
+private theorem length_xorTarget_iff (n : ℕ) (x Δ : List Bool) :
     (xorTarget binBits n x Δ).length = binBits n ↔
       (smallDomainPRF generator binBits ballBits).valid n x = true := by
   change _ ↔ (x.length == binBits n && x != List.replicate (binBits n) true) = true
@@ -298,7 +300,7 @@ theorem length_xorTarget_iff (n : ℕ) (x Δ : List Bool) :
 
 /-- On a valid point, the bin of `xorTarget` is the bin that programming to `Eval ⊕ Δ`
 punctures in. -/
-theorem binaryValue_xorTarget (n : ℕ) (msk : SmallDomainKey) {x : List Bool} (Δ : List Bool)
+private theorem binaryValue_xorTarget (n : ℕ) (msk : SmallDomainKey) {x : List Bool} (Δ : List Bool)
     (hvalid : (smallDomainPRF generator binBits ballBits).valid n x = true) :
     binaryValue (xorTarget binBits n x Δ) =
       if BitString.listXor 1 [smallDomainEval generator binBits ballBits n msk x, Δ] =

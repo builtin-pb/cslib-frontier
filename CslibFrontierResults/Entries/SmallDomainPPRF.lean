@@ -7,6 +7,7 @@ Authors: Bo Peng
 -- upstream: local-only (result registry collection)
 import CslibFrontierResults.Registry
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainRandomSim
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity
 

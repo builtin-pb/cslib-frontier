@@ -46,8 +46,7 @@ attribute [local fun_prop] Cslib.Complexity.binaryWord_polyTime
 
 /-- The offset that puts a computed leaf in a computed bin is polynomial time in a unary number of
 bin bits. -/
-@[fun_prop]
-theorem computableInPolyTime_offsetFor {binBits target : α → ℕ} {leaf : α → List Bool}
+private theorem computableInPolyTime_offsetFor {binBits target : α → ℕ} {leaf : α → List Bool}
     (hbinBits : ComputableInPolyTime binBits input encUnary)
     (htarget : ComputableInPolyTime target input encNat)
     (hleaf : ComputableInPolyTime leaf input encBits) :
@@ -65,6 +64,8 @@ end Cslib.Crypto.GGM
 namespace Cslib.Crypto
 
 open Probability Turing.MultiTapeTM GGM
+
+attribute [local fun_prop] GGM.computableInPolyTime_offsetFor
 
 /-- **Efficiency certificate** of `deficitDistinguisher`: it samples
 `binBits n + statBallBits ballBits n` bits, reads the bins of `2 ^ statBallBits ballBits n` rows,

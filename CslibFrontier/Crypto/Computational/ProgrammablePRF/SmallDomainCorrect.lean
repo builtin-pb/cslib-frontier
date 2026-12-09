@@ -529,9 +529,11 @@ private theorem isPPT_emptyBinTest {binBits ballBits : ℕ → ℕ}
   unfold IsPPT emptyBinTest
   realize_ppt
 
-/-- **Programming correctness of Figure 2 on GGM**, one component toward Theorem 5.1 of
-[GhoshalZhouShiPeng2025]; Theorem 5.1's XOR functional programming privacy and its entry in the
-results inventory are left to the later parts of #12289. Figure 2 on the GGM tree of a secure
+/-- **Programming correctness of Figure 2 on GGM**, one component of Theorem 5.1 of
+[GhoshalZhouShiPeng2025], which `PseudorandomGenerator.smallDomainPRF_secure` (in
+`CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity`) states in full, with the
+privacy of `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPrivacy`, and the results
+inventory registers as `small-domain-pprf`. Figure 2 on the GGM tree of a secure
 length-doubling generator satisfies programming correctness when the number of balls
 `m = 2 ^ ballBits λ` is polynomially bounded and `ω(n · log λ)` for `n = 2 ^ binBits λ` bins, with
 logarithms computable in polynomial time (which the construction needs to be uniform strict PPT).

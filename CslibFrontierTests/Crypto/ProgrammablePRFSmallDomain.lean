@@ -9,6 +9,7 @@ module
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainCorrect
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainEfficiency
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainPseudorandom
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainRandomSim
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
