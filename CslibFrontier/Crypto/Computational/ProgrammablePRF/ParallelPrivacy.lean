@@ -10,7 +10,6 @@ module
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeLoops
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
-import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelHybrids
 import CslibFrontier.Crypto.Game.Hop
 import CslibFrontier.Tactic.Negligible
 

@@ -10,7 +10,6 @@ module
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel
 import CslibFrontier.Crypto.Game.Eval
 import CslibFrontier.Foundations.Data.List.AllSome
-import CslibFrontier.Languages.Probabilistic.Norm
 import CslibFrontier.Languages.Probabilistic.Traverse
 import CslibFrontier.Probability.IID.Event
 import CslibFrontier.Probability.PMF.EventCalculus
