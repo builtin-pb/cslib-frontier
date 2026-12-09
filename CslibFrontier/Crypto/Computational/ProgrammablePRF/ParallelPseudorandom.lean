@@ -9,19 +9,10 @@ module
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Pseudorandom
-import CslibFrontier.Foundations.Control.Monad.Memoize
-import CslibFrontier.Languages.Probabilistic.BitString
-import CslibFrontier.Languages.Probabilistic.Oracle.Run
-import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
-import CslibFrontier.Languages.Probabilistic.RejectionSampling
-import CslibFrontier.Languages.Probabilistic.Repeat
-import CslibFrontier.Probability.BitString
-import CslibFrontier.Probability.PMF
-import CslibFrontier.Crypto.Negligible.Dyadic
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
+import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeLoops
 import CslibFrontier.Computability.Probabilistic.Memoize
 import CslibFrontier.Computability.Probabilistic.Oracle.CachedSampler
 import CslibFrontier.Computability.Probabilistic.Oracle.Combinators
@@ -29,16 +20,28 @@ import CslibFrontier.Computability.Probabilistic.Oracle.Composition
 import CslibFrontier.Computability.Probabilistic.Oracle.Parameter
 import CslibFrontier.Computability.Probabilistic.Repeat
 import CslibFrontier.Computability.Probabilistic.Sampling
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
+import CslibFrontier.Crypto.Game.HybridInterval
+import CslibFrontier.Foundations.Control.Monad.Memoize
+import CslibFrontier.Languages.Probabilistic.Norm
+import CslibFrontier.Languages.Probabilistic.Oracle.Run
+import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
+import CslibFrontier.Tactic.GameHop
+import CslibFrontier.Tactic.Negligible
+import CslibFrontier.Tactic.PMFSwap
 import CslibFrontier.Tactic.PolyTime
 import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.SuppCases
+import CslibFrontier.Tactic.UniformRelabel
 
 /-!
 # Pseudorandomness of the parallel construction (Figure 7)
 
 The construction of Figure 7 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025]
 (`Cslib.Crypto.ProgrammablePRF.parallel`) is pseudorandom when the one-bit scheme is: the output
-is `ℓout` independent pseudorandom bits XORed with a fixed pad. The paper uses this implicitly in
-Corollary 5.4 ("there exists a PRF").
+is `ℓout` independent pseudorandom bits XORed with a fixed pad. Theorem 5.3 calls Figure 7 a
+PPPRF, which Section 4.1 defines as a PRF with programming, but the paper neither states nor proves
+its pseudorandomness; Corollary 5.4 ("there exists a PRF") relies on it.
 
 ## Main results
 
@@ -48,10 +51,12 @@ Corollary 5.4 ("there exists a PRF").
 
 A hybrid over the copies. Hybrid `j` answers a valid point with `j` bits of a lazily sampled
 uniform function followed by the bits of `ℓout - j` fresh copies XORed with a fresh pad; hybrid `0`
-is the real experiment and hybrid `ℓout` the ideal one. The reduction draws a hop index `j` by
-capped rejection sampling with `λ` trials and simulates hybrid `j` with its oracle as copy `j`:
-against a fresh master key this is hybrid `j`, and against a uniform bit, which XORed with the pad
-bit stays uniform, hybrid `j + 1`. Averaging over `j` bounds the advantage by `ℓout` times the
+is the real experiment and hybrid `ℓout` the ideal one. The reduction draws a hop index `j` below
+`ℓout` by bounded rejection sampling with `λ` attempts (`parallelHopIndex`, the index of the
+privacy proof; on failure it outputs `false`) and simulates hybrid `j` with its oracle as copy
+`j`: against a fresh master key this is hybrid `j`, and against a uniform bit, which XORed with
+the pad bit stays uniform, hybrid `j + 1`. Averaging over `j`
+(`Cslib.Crypto.Game.advantage_hybrid_interval_le`) bounds the advantage by `ℓout` times the
 reduction's advantage plus `2^-λ` for the failed draws. The reduction is uniform strict oracle PPT:
 each call of its handler returns at most `j + ℓout` bits and adds at most one entry of `j` bits
 to its cache.
@@ -88,13 +93,15 @@ private def mergeCache (f : List Bool → List Bool → List Bool) : Cache → C
   | (k, r) :: c, (_, w) :: e => (k, f r w) :: mergeCache f c e
   | _, _ => []
 
-/-- Two caches with the same keys miss together, and their merge holds the combined value. -/
+/-- Two caches with the same keys miss together, their merge misses with them, and otherwise it
+holds the combined value. -/
 private theorem lookup_mergeCache (f : List Bool → List Bool → List Bool) (x : List Bool) :
     ∀ c e : Cache, c.map Prod.fst = e.map Prod.fst →
       (c.lookup x = none ↔ e.lookup x = none) ∧
+        (c.lookup x = none → (mergeCache f c e).lookup x = none) ∧
         ∀ r w, c.lookup x = some r → e.lookup x = some w →
           (mergeCache f c e).lookup x = some (f r w)
-  | [], [], _ => by simp
+  | [], [], _ => by simp [mergeCache]
   | [], _ :: _, h => by simp at h
   | _ :: _, [], h => by simp at h
   | (k, r) :: c, (k', w) :: e, h => by
@@ -107,24 +114,6 @@ private theorem lookup_mergeCache (f : List Bool → List Bool → List Bool) (x
       simp [List.lookup, mergeCache]
     · have hx' : (x == k) = false := by simpa using hx
       simpa [List.lookup, mergeCache, hx'] using ih
-
-/-- Two caches with the same keys miss together on a merged cache. -/
-private theorem lookup_mergeCache_none (f : List Bool → List Bool → List Bool) (x : List Bool) :
-    ∀ c e : Cache, c.map Prod.fst = e.map Prod.fst → c.lookup x = none →
-      (mergeCache f c e).lookup x = none
-  | [], [], _, _ => by simp [mergeCache]
-  | [], _ :: _, h, _ => by simp at h
-  | _ :: _, [], h, _ => by simp at h
-  | (k, r) :: c, (k', w) :: e, h, hc => by
-    simp only [List.map_cons, List.cons.injEq] at h
-    obtain ⟨hk, hce⟩ := h
-    subst hk
-    by_cases hx : x = k
-    · subst hx
-      simp [List.lookup] at hc
-    · have hx' : (x == k) = false := by simpa using hx
-      simp only [List.lookup, hx', mergeCache] at hc ⊢
-      exact lookup_mergeCache_none f x c e hce hc
 
 /-- A value found in a cache satisfies every property shared by the cached values. -/
 private theorem prop_of_lookup_eq_some {p : List Bool → Prop} {x v : List Bool} :
@@ -139,10 +128,11 @@ private theorem prop_of_lookup_eq_some {p : List Bool → Prop} {x v : List Bool
       simp only [List.lookup, hx'] at h
       exact prop_of_lookup_eq_some c (fun entry he => hc entry (List.mem_cons_of_mem _ he)) h
 
-/-- The first bit of a two-word XOR, and the rest. -/
-private theorem listXor_cons_pair (k : ℕ) (b : Bool) (u q : List Bool) :
-    listXor (k + 1) [b :: u, q] = (b ^^ q.headD false) :: listXor k [u, q.tail] := by
-  cases q <;> simp [listXor, List.range_succ_eq_map, Function.comp_def]
+/-- A word followed by a two-word XOR of width `m + 1`: the first XOR bit moves to the word. -/
+private theorem append_listXor_cons {k m : ℕ} (hk : k = m + 1) (r u pad : List Bool) (b p : Bool) :
+    r ++ listXor k [b :: u, p :: pad] = (r ++ [b ^^ p]) ++ listXor m [u, pad] := by
+  subst hk
+  simp [listXor, List.range_succ_eq_map, Function.comp_def]
 
 /-- XOR of no bits is the empty word. -/
 private theorem listXor_zero (words : List (List Bool)) : listXor 0 words = [] := by
@@ -278,23 +268,33 @@ private noncomputable def hopHandler (n j : ℕ) (keys : List MasterKey) (pad : 
       [word.headD false :: evalBits P n request.2 keys, pad], rc.2)
   else pure ([], cache)
 
+/-- The caller of the hop handler: the security parameter, the hop index, the master keys of the
+copies above the hop and the pad. -/
+private abbrev HopCaller (MasterKey : Type) := ℕ × ℕ × List MasterKey × List Bool
+
+/-- The adversary run against the hop handler of a caller from an empty cache, with the final
+cache. -/
+private noncomputable def hopSim (adversary : OracleDistinguisher) (c : HopCaller MasterKey) :
+    WordOracleComp Unit (Bool × Cache) :=
+  (OracleComp.interpret
+    (OracleComp.sumHandler (fun k => StateT.lift (ProbOracleComp.sample (ProbComp.unifFin k)))
+      (hopHandler P outLen c.1 c.2.1 c.2.2.1 c.2.2.2)) (adversary c.1 [])).run []
+
 /-- Hop `j` of the reduction: master keys for the copies above `j`, a pad for the copies from
 `j` on, and the adversary run against `hopHandler` from an empty cache. -/
 private noncomputable def hopRun (adversary : OracleDistinguisher) (n j : ℕ) :
     WordOracleComp Unit Bool := do
   let keys ← ProbOracleComp.sample (OracleComp.replicate (outLen n - (j + 1)) (P.gen n))
   let pad ← ProbOracleComp.sample (BitString.sampleList (outLen n - j))
-  Prod.fst <$> (OracleComp.interpret
-    (OracleComp.sumHandler (fun k => StateT.lift (ProbOracleComp.sample (ProbComp.unifFin k)))
-      (hopHandler P outLen n j keys pad)) (adversary n [])).run []
+  Prod.fst <$> hopSim P outLen adversary (n, j, keys, pad)
 
 /-- The reduction to pseudorandomness of the one-bit scheme: draw a hop index `j` below
-`outLen n` by capped rejection sampling with `n` trials (output `false` on failure) and run hop
-`j`. -/
+`outLen n` (`parallelHopIndex`, bounded rejection sampling with `n` attempts; on failure it
+outputs `false`) and run hop `j`. -/
 private noncomputable def hopReduction (adversary : OracleDistinguisher) : OracleDistinguisher :=
   fun n _ => do
-    let hop ← ProbOracleComp.sample (ProbComp.sampleUniformFinTrials (outLen n) n)
-    hop.elim (pure false) fun j => hopRun P outLen adversary n j.val
+    let j ← ProbOracleComp.sample (parallelHopIndex outLen n)
+    if j < outLen n then hopRun P outLen adversary n j else pure false
 
 /-- The hop simulation run against an external oracle is one `runWith` on the joint state of the
 simulation's cache and the oracle. -/
@@ -317,12 +317,12 @@ private theorem eval_hopRun_real (adversary : OracleDistinguisher) {n j : ℕ}
       hybrid P outLen adversary n j := by
   have hsplit : outLen n - j = outLen n - (j + 1) + 1 := by omega
   rw [hybrid, hsplit, OracleComp.replicate_succ, ← hsplit]
-  simp only [ProbComp.eval_bind, ProbComp.eval_map, PMF.bind_bind, PMF.bind_map]
-  refine congrArg _ (funext fun key => ?_)
+  simp only [pmf_norm]
+  peel_binds key
   rw [eval_run_eq_runWith]
-  simp only [hopRun, ProbOracleComp.runWith_sample_bind, PMF.map_bind, Function.comp_def,
+  simp only [hopRun, hopSim, ProbOracleComp.runWith_sample_bind, PMF.map_bind,
     BitString.eval_sampleList]
-  refine congrArg _ (funext fun keys => congrArg _ (funext fun pad => ?_))
+  peel_binds keys pad
   rw [runWith_hopSim]
   refine ProbOracleComp.runWith_map_fst_of_invariant _ _ Prod.fst (fun _ => True)
     (fun _ _ _ _ _ _ => trivial) ?_ (adversary n []) ([], ()) trivial
@@ -337,6 +337,34 @@ private theorem eval_hopRun_real (adversary : OracleDistinguisher) {n j : ℕ}
     simp [PMF.map, PMF.bind_bind, Function.comp_def]
   · simp [hybridOracle, hq]
 
+/-- On the ideal side of hop `j`, the hop's own cache and the oracle's cache keep the same keys. -/
+private theorem hopIdeal_keys (hbit : ∀ n, P.outLen n = 1) {n j : ℕ} {keys : List MasterKey}
+    {pad : List Bool} (q : Unit × List Bool) {c e : Cache} (hce : c.map Prod.fst = e.map Prod.fst)
+    {a : List Bool} {c' e' : Cache}
+    (hmem : (a, c', e') ∈ ((ProbOracleComp.runWith (fun q e => ProbComp.eval
+      (cachedRandomFunctionOracle (P.valid n) (P.outLen n) q.2 e))
+      ((hopHandler P outLen n j keys pad q).run c) e).map fun x => (x.1.1, x.1.2, x.2)).support) :
+    c'.map Prod.fst = e'.map Prod.fst := by
+  simp only [hopHandler, StateT.run] at hmem
+  split_ifs at hmem with hq
+  · simp only [ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
+      ProbOracleComp.runWith_sample, ProbOracleComp.runWith_pure, cachedRandomFunctionOracle,
+      cachedSamplerOracle, ProbComp.eval_memoize, BitString.eval_sampleList, hq, hbit,
+      ↓reduceIte, PMF.bind_map, PMF.map_bind, PMF.pure_map, Function.comp_def] at hmem
+    supp_cases hmem with ⟨rc, hrc, we, hwe, -, rfl, rfl⟩
+    have hiff := (lookup_mergeCache (fun r _ => r) q.2 c e hce).1
+    rcases (RandomOracle.mem_support_memoize_iff _ _ _ _).mp hrc with
+        ⟨hc1, hs1⟩ | ⟨hc1, -, hs1⟩ <;>
+      rcases (RandomOracle.mem_support_memoize_iff _ _ _ _).mp hwe with
+        ⟨he1, hs2⟩ | ⟨he1, -, hs2⟩
+    · simpa [hs1, hs2] using hce
+    · exact absurd (hiff.2 he1) (by simp [hc1])
+    · exact absurd (hiff.1 hc1) (by simp [he1])
+    · simp [hs1, hs2, hce]
+  · simp only [ProbOracleComp.runWith_pure, PMF.pure_map] at hmem
+    supp_cases hmem with ⟨-, rfl, rfl⟩
+    exact hce
+
 /-- **Ideal side of hop `j`.** Against a lazily sampled uniform one-bit function, hop `j` is hybrid
 `j + 1`: its own `j`-bit cache and the oracle's one-bit cache, shifted by the first pad bit, are
 one lazily sampled `(j + 1)`-bit function. -/
@@ -346,110 +374,96 @@ private theorem eval_hopRun_ideal (hbit : ∀ n, P.outLen n = 1) (adversary : Or
       (cachedRandomFunctionOracle (P.valid n) (P.outLen n) q.2 e))
       (hopRun P outLen adversary n j) []).map Prod.fst = hybrid P outLen adversary n (j + 1) := by
   have hsplit : outLen n - j = outLen n - (j + 1) + 1 := by omega
-  simp only [hopRun, ProbOracleComp.runWith_sample_bind, PMF.map_bind, BitString.eval_sampleList,
-    hybrid]
-  refine congrArg _ (funext fun keys => ?_)
+  simp only [hopRun, hopSim, ProbOracleComp.runWith_sample_bind, PMF.map_bind,
+    BitString.eval_sampleList, hybrid]
+  peel_binds keys
   rw [hsplit, BitString.uniformList_succ, PMF.bind_bind]
   simp only [PMF.bind_map, Function.comp_def]
-  rw [← PMF.bind_const (PMF.uniformOfFintype Bool)
-    ((BitString.uniformList (outLen n - (j + 1))).bind fun pad =>
-      (ProbOracleComp.runWith (hybridOracle P outLen n (j + 1) keys pad) (adversary n []) []).map
-        Prod.fst)]
-  refine congrArg _ (funext fun p => congrArg _ (funext fun pad => ?_))
+  drop_uniform with p
+  peel_binds pad
   rw [runWith_hopSim]
-  have hrest (x r w : List Bool) : r ++ BitString.listXor (outLen n - j)
-      [w.headD false :: evalBits P n x keys, p :: pad] =
-        (r ++ [w.headD false ^^ p]) ++ BitString.listXor (outLen n - (j + 1))
-          [evalBits P n x keys, pad] := by
-    rw [hsplit, listXor_cons_pair]
-    simp
-  have hrest' (x r : List Bool) (b : Bool) : r ++ BitString.listXor (outLen n - j)
-      [b :: evalBits P n x keys, p :: pad] =
-        r ++ (b ^^ p) :: BitString.listXor (outLen n - (j + 1)) [evalBits P n x keys, pad] := by
-    rw [hsplit, listXor_cons_pair]
-    rfl
   refine ProbOracleComp.runWith_map_fst_of_invariant _ _
     (fun st => mergeCache (fun r w => r ++ [w.headD false ^^ p]) st.1 st.2)
-    (fun st => st.1.map Prod.fst = st.2.map Prod.fst) ?_ ?_ (adversary n []) ([], []) rfl
-  · rintro q ⟨c, e⟩ hce a ⟨c', e'⟩ hmem
-    simp only [hopHandler, StateT.run] at hmem
-    split_ifs at hmem with hq
-    · simp only [ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
-        ProbOracleComp.runWith_sample, ProbOracleComp.runWith_pure, cachedRandomFunctionOracle,
-        cachedSamplerOracle, ProbComp.eval_memoize, BitString.eval_sampleList, hq, hbit,
-        ↓reduceIte, PMF.bind_map, PMF.map_bind, PMF.pure_map, Function.comp_def] at hmem
-      obtain ⟨rc, hrc, hmem⟩ := (PMF.mem_support_bind_iff _ _ _).mp hmem
-      obtain ⟨we, hwe, hmem⟩ := (PMF.mem_support_bind_iff _ _ _).mp hmem
-      simp only [PMF.support_pure, Set.mem_singleton_iff, Prod.mk.injEq] at hmem
-      obtain ⟨-, rfl, rfl⟩ := hmem
-      have hiff := (lookup_mergeCache (fun r _ => r) q.2 c e hce).1
-      rcases (RandomOracle.mem_support_memoize_iff _ _ _ _).mp hrc with
-          ⟨hc1, hs1⟩ | ⟨hc1, -, hs1⟩ <;>
-        rcases (RandomOracle.mem_support_memoize_iff _ _ _ _).mp hwe with
-          ⟨he1, hs2⟩ | ⟨he1, -, hs2⟩
-      · simpa [hs1, hs2] using hce
-      · exact absurd (hiff.2 he1) (by simp [hc1])
-      · exact absurd (hiff.1 hc1) (by simp [he1])
-      · simp [hs1, hs2, hce]
-    · simp only [ProbOracleComp.runWith_pure, PMF.pure_map, PMF.support_pure,
-        Set.mem_singleton_iff, Prod.mk.injEq] at hmem
-      obtain ⟨-, rfl, rfl⟩ := hmem
-      exact hce
-  · rintro q ⟨c, e⟩ hce
-    simp only [hopHandler, StateT.run]
-    split_ifs with hq
-    · simp only [ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
-        ProbOracleComp.runWith_sample, ProbOracleComp.runWith_pure, cachedRandomFunctionOracle,
-        cachedSamplerOracle, ProbComp.eval_memoize, BitString.eval_sampleList, hq, hbit,
-        ↓reduceIte, PMF.bind_map, PMF.map_bind, PMF.pure_map, Function.comp_def, hybridOracle]
-      have hkeys := lookup_mergeCache (fun r w => r ++ [w.headD false ^^ p]) q.2 c e hce
-      cases hc : c.lookup q.2 with
-      | some r =>
-        obtain ⟨w, he⟩ : ∃ w, e.lookup q.2 = some w := by
-          cases he : e.lookup q.2 with
-          | none => exact absurd (hkeys.1.2 he) (by simp [hc])
-          | some w => exact ⟨w, rfl⟩
-        rw [memoize_of_some _ _ _ _ hc, memoize_of_some _ _ _ _ he,
-          memoize_of_some _ _ _ _ (hkeys.2 r w hc he)]
-        simp [hrest']
-      | none =>
-        have he : e.lookup q.2 = none := hkeys.1.1 hc
-        rw [memoize_of_none _ _ _ hc, memoize_of_none _ _ _ he,
-          memoize_of_none _ _ _ (lookup_mergeCache_none _ q.2 c e hce hc)]
-        simp only [PMF.monad_bind_eq_bind, PMF.monad_pure_eq_pure, PMF.bind_bind, PMF.pure_bind,
-          PMF.map_bind, PMF.pure_map, mergeCache, hrest]
-        exact uniformList_bind_snoc_xor j p fun v =>
-          (v ++ BitString.listXor (outLen n - (j + 1)) [evalBits P n q.2 keys, pad],
-            (q.2, v) :: mergeCache (fun r w => r ++ [w.headD false ^^ p]) c e)
-    · simp [hybridOracle, hq]
+    (fun st => st.1.map Prod.fst = st.2.map Prod.fst)
+    ?_ ?_ (adversary n []) ([], []) rfl
+  · exact fun q ⟨_, _⟩ hce _ ⟨_, _⟩ hmem => hopIdeal_keys P outLen hbit q hce hmem
+  rintro q ⟨c, e⟩ hce
+  simp only [hopHandler, StateT.run]
+  split_ifs with hq
+  · simp only [ProbOracleComp.runWith_bind, ProbOracleComp.runWith_query,
+      ProbOracleComp.runWith_sample, ProbOracleComp.runWith_pure, cachedRandomFunctionOracle,
+      cachedSamplerOracle, ProbComp.eval_memoize, BitString.eval_sampleList, hq, hbit,
+      ↓reduceIte, PMF.bind_map, PMF.map_bind, PMF.pure_map, Function.comp_def, hybridOracle]
+    have hkeys := lookup_mergeCache (fun r w => r ++ [w.headD false ^^ p]) q.2 c e hce
+    cases hc : c.lookup q.2 with
+    | some r =>
+      obtain ⟨w, he⟩ : ∃ w, e.lookup q.2 = some w := by
+        cases he : e.lookup q.2 with
+        | none => exact absurd (hkeys.1.2 he) (by simp [hc])
+        | some w => exact ⟨w, rfl⟩
+      rw [memoize_of_some _ _ _ _ hc, memoize_of_some _ _ _ _ he,
+        memoize_of_some _ _ _ _ (hkeys.2.2 r w hc he)]
+      simp [append_listXor_cons hsplit]
+    | none =>
+      have he : e.lookup q.2 = none := hkeys.1.1 hc
+      rw [memoize_of_none _ _ _ hc, memoize_of_none _ _ _ he, memoize_of_none _ _ _ (hkeys.2.1 hc)]
+      simp only [PMF.monad_bind_eq_bind, PMF.monad_pure_eq_pure, PMF.bind_bind, PMF.pure_bind,
+        PMF.map_bind, PMF.pure_map, mergeCache, append_listXor_cons hsplit]
+      exact uniformList_bind_snoc_xor j p fun v =>
+        (v ++ BitString.listXor (outLen n - (j + 1)) [evalBits P n q.2 keys, pad],
+          (q.2, v) :: mergeCache (fun r w => r ++ [w.headD false ^^ p]) c e)
+  · simp [hybridOracle, hq]
 
 /-- The real experiment of the one-bit scheme against the reduction averages hybrid `j` over the
 hop index `j`. -/
 private theorem eval_hopReduction_real (adversary : OracleDistinguisher) (n : ℕ) :
     ProbComp.eval (P.prfRealGame (hopReduction P outLen adversary) n) =
-      (ProbComp.eval (ProbComp.sampleUniformFinTrials (outLen n) n)).bind fun hop =>
-        hop.elim (PMF.pure false) fun j => hybrid P outLen adversary n j.val := by
-  simp only [prfRealGame, hopReduction, ProbComp.eval_bind, ProbOracleComp.run_bind,
-    ProbOracleComp.run_sample]
-  rw [PMF.bind_comm]
-  refine congrArg _ (funext fun hop => ?_)
-  cases hop with
+      (ProbComp.eval (ProbComp.sampleUniformInterval (outLen n) n)).bind fun j? =>
+        j?.elim (PMF.pure false) (hybrid P outLen adversary n) := by
+  simp only [prfRealGame, hopReduction, parallelHopIndex, ProbOracleComp.run_bind,
+    ProbOracleComp.run_sample, pmf_norm]
+  pmf_hoist ProbComp.eval (ProbComp.sampleUniformInterval (outLen n) n)
+  refine Probability.PMF.bind_congr_on_support _ _ _ fun j? hj? => ?_
+  cases j? with
   | none => simp
-  | some j => exact eval_hopRun_real P outLen adversary j.isLt
+  | some j =>
+    have hj := ProbComp.lt_of_mem_support_sampleUniformInterval hj?
+    simpa only [Option.getD_some, Option.elim_some, hj, ↓reduceIte] using
+      eval_hopRun_real P outLen adversary hj
 
 /-- The ideal experiment of the one-bit scheme against the reduction averages hybrid `j + 1` over
 the hop index `j`. -/
 private theorem eval_hopReduction_ideal (hbit : ∀ n, P.outLen n = 1)
     (adversary : OracleDistinguisher) (n : ℕ) :
     ProbComp.eval (prfIdealGameOn P.valid P.outLen (hopReduction P outLen adversary) n) =
-      (ProbComp.eval (ProbComp.sampleUniformFinTrials (outLen n) n)).bind fun hop =>
-        hop.elim (PMF.pure false) fun j => hybrid P outLen adversary n (j.val + 1) := by
+      (ProbComp.eval (ProbComp.sampleUniformInterval (outLen n) n)).bind fun j? =>
+        j?.elim (PMF.pure false) fun j => hybrid P outLen adversary n (j + 1) := by
   rw [prfIdealGameOn, ProbComp.eval_map, ProbOracleComp.eval_run_interpret_eq_runWith]
-  simp only [hopReduction, ProbOracleComp.runWith_sample_bind, PMF.map_bind]
-  refine congrArg _ (funext fun hop => ?_)
-  cases hop with
+  simp only [hopReduction, parallelHopIndex, ProbOracleComp.runWith_sample_bind, pmf_norm]
+  refine Probability.PMF.bind_congr_on_support _ _ _ fun j? hj? => ?_
+  cases j? with
   | none => simp
-  | some j => exact eval_hopRun_ideal P outLen hbit adversary j.isLt
+  | some j =>
+    have hj := ProbComp.lt_of_mem_support_sampleUniformInterval hj?
+    simpa only [Option.getD_some, Option.elim_some, hj, ↓reduceIte] using
+      eval_hopRun_ideal P outLen hbit adversary hj
+
+/-- The advantage against Figure 7 is at most `outLen n` times the advantage of the hop reduction
+against the one-bit scheme, plus `2^-n` for the failed draws of the hop index. -/
+private theorem advantage_parallel_le_hop (hbit : ∀ n, P.outLen n = 1)
+    (adversary : OracleDistinguisher) (n : ℕ) :
+    Game.advantage (ProbComp.eval ((P.parallel outLen).prfRealGame adversary n))
+        (ProbComp.eval (prfIdealGameOn (P.parallel outLen).valid (P.parallel outLen).outLen
+          adversary n)) ≤
+      outLen n * Game.advantage (ProbComp.eval (P.prfRealGame (hopReduction P outLen adversary) n))
+        (ProbComp.eval (prfIdealGameOn P.valid P.outLen (hopReduction P outLen adversary) n)) +
+      ((2 : ℝ≥0) ^ n)⁻¹ := by
+  rw [eval_prfRealGame_eq_hybrid_zero, eval_prfIdealGameOn_eq_hybrid_last,
+    eval_hopReduction_real, eval_hopReduction_ideal P outLen hbit]
+  rcases Nat.eq_zero_or_pos (outLen n) with h0 | hpos
+  · rw [h0, Game.advantage_self]
+    exact zero_le
+  · exact Game.advantage_hybrid_interval_le hpos n (hybrid P outLen adversary n)
 
 end Hybrids
 
@@ -464,10 +478,6 @@ private theorem getD_take_one (l : List Bool) : (l.take 1).getD 0 false = l.head
 variable (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
   {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
 
-/-- The caller of the hop handler: the security parameter, the hop index, the master keys of the
-copies above the hop and the pad. -/
-private abbrev HopCaller (MasterKey : Type) := ℕ × ℕ × List MasterKey × List Bool
-
 /-- Encoding of `HopCaller`: unary parameter and hop index, framed list of master keys, and the
 pad. -/
 private abbrev encHopCaller (encMasterKey : MasterKey ↪ List Bool) :
@@ -475,16 +485,16 @@ private abbrev encHopCaller (encMasterKey : MasterKey ↪ List Bool) :
   encProd encUnary (encProd encUnary (encProd (encList encMasterKey) encBits))
 
 /-- `hopHandler` reads only the first bit of its oracle's reply. -/
-private theorem hopHandler_eq_take (n j : ℕ) (keys : List MasterKey) (pad x : List Bool)
-    (cache : Cache) :
-    hopHandler P outLen n j keys pad ((), x) cache =
-      if P.valid n x then do
+private theorem hopHandler_eq_take (n j : ℕ) (keys : List MasterKey) (pad : List Bool)
+    (request : Unit × List Bool) (cache : Cache) :
+    hopHandler P outLen n j keys pad request cache =
+      if P.valid n request.2 then do
         let rc ← ProbOracleComp.sample
-          (cachedSamplerOracle (P.valid n) (BitString.sampleList j) x cache)
+          (cachedSamplerOracle (P.valid n) (BitString.sampleList j) request.2 cache)
         let word ← List.take 1 <$>
-          ProbOracleComp.query (spec := fun _ : Unit × List Bool => List Bool) ((), x)
+          ProbOracleComp.query (spec := fun _ : Unit × List Bool => List Bool) ((), request.2)
         pure (rc.1 ++ BitString.listXor (outLen n - j)
-          [word.getD 0 false :: evalBits P n x keys, pad], rc.2)
+          [word.getD 0 false :: evalBits P n request.2 keys, pad], rc.2)
       else pure ([], cache) := by
   simp only [hopHandler, cachedRandomFunctionOracle, bind_map_left, getD_take_one]
 
@@ -497,28 +507,8 @@ private theorem isOraclePPTOn_hopHandler (hP : P.IsPPT encMasterKey encProgKey)
         hopHandler P outLen x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2 x.2.1 x.2.2) := by
   have hvalid := hP.valid
   have hevalBits := computableInPolyTime_evalBits P hP
-  have h : IsOraclePPTOn (encHandlerCall (encHopCaller encMasterKey) (encFinEnum Unit)
-        (encMemoCache encBits encBits)) (encProd encBits (encMemoCache encBits encBits))
-      (fun x : HopCaller MasterKey × (Unit × List Bool) × Cache =>
-        if P.valid x.1.1 x.2.1.2 then do
-          let rc ← ProbOracleComp.sample (cachedSamplerOracle (P.valid x.1.1)
-            (BitString.sampleList x.1.2.1) x.2.1.2 x.2.2)
-          let word ← List.take 1 <$>
-            ProbOracleComp.query (spec := fun _ : Unit × List Bool => List Bool) ((), x.2.1.2)
-          pure (rc.1 ++ BitString.listXor (outLen x.1.1 - x.1.2.1)
-            [word.getD 0 false :: evalBits P x.1.1 x.2.1.2 x.1.2.2.1, x.1.2.2.2], rc.2)
-        else pure ([], x.2.2)) := by
-    ppt
-  refine h.of_eq fun ⟨⟨n, j, keys, pad⟩, ⟨⟨⟩, x⟩, cache⟩ => ?_
-  exact (hopHandler_eq_take P outLen n j keys pad x cache).symm
-
-/-- The adversary run against the hop handler of a caller from an empty cache, with the final
-cache. -/
-private noncomputable def hopSim (adversary : OracleDistinguisher) (c : HopCaller MasterKey) :
-    WordOracleComp Unit (Bool × Cache) :=
-  (OracleComp.interpret
-    (OracleComp.sumHandler (fun k => StateT.lift (ProbOracleComp.sample (ProbComp.unifFin k)))
-      (hopHandler P outLen c.1 c.2.1 c.2.2.1 c.2.2.2)) (adversary c.1 [])).run []
+  simp only [hopHandler_eq_take]
+  ppt
 
 /-- The simulation of the hop is strict oracle PPT: each handler call returns at most
 `j + outLen n` bits and adds one cache entry of a request and `j` bits. -/
@@ -536,12 +526,10 @@ private theorem isOraclePPTOn_hopSim (hP : P.IsPPT encMasterKey encProgKey)
     (fun c cache => ∀ entry ∈ cache, (encBits entry.2).length ≤ c.2.1) (fun _ => by simp)
     (by polytime)
   rintro ⟨n, j, keys, pad⟩ ⟨⟨⟩, x⟩ cache hcache result hresult
-  dsimp only at hcache hresult ⊢
   rw [hopHandler_eq_take] at hresult
+  dsimp only at hcache hresult ⊢
   split_ifs at hresult with hx
-  · obtain ⟨rc, hrc, hrest⟩ := OracleComp.mem_supportWith_bind_iff.mp hresult
-    obtain ⟨word, -, hrest⟩ := OracleComp.mem_supportWith_bind_iff.mp hrest
-    rw [OracleComp.eq_of_mem_supportWith_pure hrest]
+  · supp_cases hresult with ⟨rc, hrc, word, -, rfl⟩
     change rc ∈ OracleComp.support _ at hrc
     rw [ProbOracleComp.support_sample] at hrc
     simp only [cachedSamplerOracle, ite_eq_left hx, ProbComp.eval_memoize] at hrc
@@ -561,65 +549,37 @@ private theorem isOraclePPTOn_hopSim (hP : P.IsPPT encMasterKey encProgKey)
     exact ⟨hcache, Nat.zero_le _, Nat.le_add_right _ _⟩
 
 /-- The hop reduction is uniform strict oracle PPT. -/
-private theorem isOraclePPT_hopReduction (P : ProgrammablePRF MasterKey ProgKey)
-    (outLen : ℕ → ℕ) {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
-    (hP : P.IsPPT encMasterKey encProgKey) (houtLen : ComputableInPolyTime outLen encUnary encUnary)
-    {adversary : OracleDistinguisher} (hA : IsOraclePPT encBool adversary) :
+private theorem isOraclePPT_hopReduction (hP : P.IsPPT encMasterKey encProgKey)
+    (houtLen : ComputableInPolyTime outLen encUnary encUnary) {adversary : OracleDistinguisher}
+    (hA : IsOraclePPT encBool adversary) :
     IsOraclePPT encBool (hopReduction P outLen adversary) := by
   have hgen := hP.gen
-  have hidx : IsPPTOn encUnary encUnary (fun n =>
-      ProbComp.sampleBlockCapped (natIndexRejectionSpec (outLen n)) (outLen n) n) :=
-    isPPTOn_sampleBlockCapped_natIndexRejectionSpec houtLen (by fun_prop)
+  have hidx := isPPTOn_parallelHopIndex outLen (input := encUnary) (param := fun n => n)
+    (by fun_prop) houtLen
   have hsim := isOraclePPTOn_hopSim P outLen hP houtLen hA
-  have h : IsOraclePPT encBool (fun n (_ : List Bool) => do
-      let j ← ProbOracleComp.sample
-        (ProbComp.sampleBlockCapped (natIndexRejectionSpec (outLen n)) (outLen n) n)
-      if j < outLen n then do
-        let keys ← ProbOracleComp.sample (OracleComp.replicate (outLen n - (j + 1)) (P.gen n))
-        let pad ← ProbOracleComp.sample (BitString.sampleList (outLen n - j))
-        Prod.fst <$> hopSim P outLen adversary (n, j, keys, pad)
-      else pure false) := by
-    ppt
-  refine h.of_eq fun ⟨n, aux⟩ => ?_
-  simp only [hopReduction, ← map_sampleUniformFinTrials_eq_sampleBlockCapped,
-    ProbOracleComp.sample_map,
-    bind_map_left]
-  congr 1
-  funext hop
-  cases hop with
-  | none => simp
-  | some j =>
-    simp only [Option.elim, j.isLt, ↓reduceIte]
-    rfl
+  unfold hopReduction hopRun
+  ppt
 
 end Certificates
 
 /-- **Pseudorandomness of Figure 7**: if the one-bit scheme `P` is strict PPT and pseudorandom,
 then `parallel P outLen` is pseudorandom for every number of output bits computable in polynomial
-time from the unary security parameter. -/
+time from the unary security parameter.
+
+Lengths and error: the valid points are those of `P` and there are `outLen n` output bits. The
+advantage of an adversary is at most `outLen n` times the advantage of a reduction against `P`
+plus `2^-n`, negligible since `outLen` is polynomially bounded. Theorem 5.3 calls Figure 7 a PPPRF
+but neither states nor proves its pseudorandomness, which Corollary 5.4 relies on. -/
 theorem parallel_pseudorandom (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
     {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
     (hP : P.IsPPT encMasterKey encProgKey) (hbit : ∀ n, P.outLen n = 1)
     (hprf : P.Pseudorandom) (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (P.parallel outLen).Pseudorandom := by
-  have houtLenPB : PolynomiallyBounded outLen :=
-    Turing.MultiTapeTM.ComputableInPolyTime.polynomiallyBounded houtLen
+  have houtPoly : PolynomiallyBounded outLen := houtLen.polynomiallyBounded
   intro adversary hA
   have hB := hprf (hopReduction P outLen adversary)
     (isOraclePPT_hopReduction P outLen hP houtLen hA)
-  refine negligible_of_le ((hB.polynomiallyBounded_mul houtLenPB).add negligible_inv_two_pow)
-    fun n => ?_
-  change Game.advantage (ProbComp.eval ((P.parallel outLen).prfRealGame adversary n))
-    (ProbComp.eval (prfIdealGameOn (P.parallel outLen).valid (P.parallel outLen).outLen
-      adversary n)) ≤ _
-  rw [eval_prfRealGame_eq_hybrid_zero, eval_prfIdealGameOn_eq_hybrid_last]
-  rcases Nat.eq_zero_or_pos (outLen n) with h0 | hpos
-  · rw [h0, Game.advantage_self]
-    exact zero_le
-  · have havg := advantage_hybrid_capped_le hpos n (hybrid P outLen adversary n)
-    rw [← eval_hopReduction_real P outLen adversary n,
-      ← eval_hopReduction_ideal P outLen hbit adversary n] at havg
-    exact havg
+  negligible using advantage_parallel_le_hop P outLen hbit adversary
 
 end ProgrammablePRF
 

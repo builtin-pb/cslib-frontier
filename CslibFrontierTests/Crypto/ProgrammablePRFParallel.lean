@@ -7,11 +7,11 @@ Authors: Bo Peng
 module
 -- upstream: local-only (test)
 
-import CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
 import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Probability.BitString.List
 import CslibFrontier.Tactic.PPT
 
 set_option linter.privateModule false
@@ -19,9 +19,9 @@ set_option linter.privateModule false
 /-!
 # Checked tests for the parallel construction of Theorem 5.3
 
-Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel` as a client with a
-satisfying instance of every hypothesis of `parallel_programmingCorrect` and
-`parallel_generalFunctionalProgPrivate`.
+Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`,
+`…ParallelCorrect` and `…ParallelPrivacy` as a client with a satisfying instance of every
+hypothesis of `parallel_programmingCorrect` and `parallel_generalFunctionalProgPrivate`.
 
 The one-bit scheme `pointBit` and its efficiency, correctness and privacy proofs are those of
 `CslibFrontierTests.Crypto.ProgrammablePRF`, where they are private; they are repeated here only
