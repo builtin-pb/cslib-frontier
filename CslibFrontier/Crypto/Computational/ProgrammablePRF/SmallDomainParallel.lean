@@ -25,44 +25,51 @@ import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity
 Corollary 5.4 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025] (Section 5.2): if one-way
 functions exist, there is a PRF with `δ̃`-general functional programming privacy with respect to a
 simulator that outputs a random string of the appropriate length. The paper introduces it with
-"Using Theorem 5.2 as the underlying PPPRF, and setting `δ̃ = ℓout · δ`", so the PRF is Figure 7
+"Using Theorem 5.2 as the underlying PPPRF, and setting `δ̃ = ℓout · δ`" (its Theorem 5.2 is
+Corollary 5.2, proved under that name in Appendix B.1), so the PRF is Figure 7
 (`Cslib.Crypto.ProgrammablePRF.parallel`) applied to Figure 2 on GGM
 (`Cslib.Crypto.GGM.smallDomainPRF`), as here. We write `λ` for the security parameter (`n` in the
 code), `n = 2 ^ binBits λ` for the number of bins, `m = 2 ^ ballBits λ` for the number of balls and
-`ℓout = outLen λ` for the number of output bits. The error is `δ̃ = ℓout · √(n/m)/2`, and the
-simulator outputs uniform strings: per copy those of Corollary 5.2
+`ℓout = outLen λ` for the number of output bits. The paper's error is
+`δ̃ = ℓout · δ = ℓout · √(n/m)`; the error here is `ℓout · √(n/m)/2`, half of it, as in Theorem 5.1
+here. The simulator outputs uniform strings by definition: per copy those of Corollary 5.2
 (`Cslib.Crypto.GGM.smallDomainRandomSim`), and a uniform pad
 (`Cslib.Crypto.ProgrammablePRF.parallelSim`).
 
 ## Parameters
+Section 5.1 sets `m = n/δ²` for `δ`-security, so Corollary 5.4 takes `m = ℓout² · n / δ̃²` for its
+error `δ̃`. Such an `m` need not satisfy Theorem 5.1's `m = ω(n log λ)`, which programming
+correctness uses (with `ℓout` and `δ̃` constant it is `Θ(n)`). Conversely, `m = ω(n log λ)` alone
+does not make the error `ℓout · √(n/m)/2` small: it is below one only if `m > ℓout² · n / 4`, so
+with `ℓout = λ`, about `λ` bins and about `n log² λ` balls it tends to infinity. The first two main
+results assume instead that `max (ℓout², 1) · n · λ ≤ m` for all large `λ`. Through its factor `λ`,
+this implies `m = ω(n log λ)` (proved here, so it replaces that hypothesis) and bounds the error by
+`1/(2√λ)`, which they state. A factor `g(λ) = ω(log λ)` growing more slowly would give both too,
+with the bound `1/(2√g(λ))`; `λ` keeps the statement free of a further parameter. With `ℓout = λ`
+and `n ≈ λ³` the hypothesis asks `m ≥ λ⁶`, still polynomial (the tests' instance).
 
-Section 5.1 sets `m = n/δ²` for `δ`-security, so Corollary 5.4 takes `m = ℓout² · n / δ̃²`. Such
-an `m` need not satisfy Theorem 5.1's `m = ω(n log λ)`, which programming correctness uses (with
-`ℓout` and `δ̃` constant it is `Θ(n)`). Conversely, `m = ω(n log λ)` alone does not make the error
-`ℓout · √(n/m)/2` small: it is below one only if `m > ℓout² · n / 4`, so with `ℓout = λ`, about `λ`
-bins and about `n log² λ` balls it tends to infinity. The two main results assume instead that
-`max (ℓout², 1) · n · λ ≤ m` for all large `λ`. This implies `m = ω(n log λ)` (proved here, so it
-replaces that hypothesis) and bounds the error by `1/(2√λ)`, which they state. With `ℓout = λ` and
-`n ≈ λ³` it asks `m ≥ λ⁶`, still polynomial (the tests' instance). As the error decreases in `m`,
-a computable target `δ̃(λ)` between `1/poly(λ)` and `1/(2√λ)` is met by a polynomially bounded
-power of two `m ≥ ℓout² · n / (4 δ̃²)`, which satisfies the hypothesis; this remark is not a theorem
-here. For a larger target the hypothesis asks more balls than the paper's `m`, which costs only
-running time, and running time is not formalized.
+Remark, not proved here: since the error decreases in `m`, a target `ε(λ)` for it with
+`1/poly(λ) ≤ ε(λ) ≤ 1/(2√λ)` for all large `λ` is met, when `ℓout ≥ 1` and `n` is polynomially
+bounded, by the least power of two `m ≥ ℓout² · n / (4 ε²)`, which is polynomially bounded and
+satisfies the hypothesis (`ballBits` must also be computable in polynomial time from unary). For a
+larger target the hypothesis asks more balls than the target needs, and it admits the paper's
+`m = ℓout² · n / δ̃²` exactly when `δ̃ ≤ 1/√λ` (for `ℓout ≥ 1`); extra balls cost only running time,
+which is not formalized.
 
 ## Main results
 
 * `Cslib.Crypto.OneWay.exists_smallDomainParallel`: Corollary 5.4 from a one-way function, the
   paper's assumption. One generator serves every choice of `binBits`, `ballBits` and `outLen` that
   satisfies the hypotheses above, with efficiency, key sizes, pseudorandomness, programming
-  correctness, a strict-PPT simulator that outputs uniform strings, privacy with that simulator for
-  the families of Definition 4.1, and the bound `1/(2√λ)` on the error.
+  correctness, a strict-PPT simulator (which outputs uniform strings by definition), privacy with
+  that simulator for the families of Definition 4.1, and the bound `1/(2√λ)` on the error.
 * `Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_secure`: the same for every secure
   length-doubling generator.
 * `Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_generalFunctionalProgPrivate`: privacy in
-  the library's `GeneralFunctionalProgPrivate`, under Theorem 5.1's `m = ω(n log λ)` alone, where
-  the error need not be below one. That predicate quantifies over the length-preserving families
-  that are random-to-random in the chosen-member sense, which include those of Definition 4.1 by
-  the bridge below, and lets the simulator depend on the family.
+  the library's `GeneralFunctionalProgPrivate`, under Theorem 5.1's hypotheses on `m` (polynomially
+  bounded and `ω(n log λ)`), where the error need not be below one. That predicate quantifies over
+  the length-preserving families that are random-to-random in the chosen-member sense, which include
+  those of Definition 4.1 by the bridge below, and lets the simulator depend on the family.
 
 The paper's proof (Appendix B.2) says that, given the proof of Theorem 5.3 and the simulator
 construction, the corollary "is straightforward due to Theorem 5.2". The proofs here compose
@@ -81,10 +88,11 @@ correctness, strict PPT, key-size transfer and pseudorandomness.
   `3 s + 1` bits (`Cslib.Crypto.OneWay.exists_pseudorandomGenerator_three_mul`). The other results
   assume a secure length-doubling generator (`PseudorandomGenerator generator length` with
   `2 s ≤ length s`), from which GGM is built.
-* **Parameters.** The number of balls satisfies `max (ℓout², 1) · n · λ ≤ m` for all large `λ`
-  (above), in place of the paper's `m = ℓout² · n / δ̃²`.
-* **Error.** The error is `ℓout · √(n/m)/2`, half the paper's `ℓout · √(n/m)`, as in Theorem 5.1
-  here (`Cslib.Crypto.GGM.binBallError`).
+* **Parameters.** In the first two results the number of balls satisfies
+  `max (ℓout², 1) · n · λ ≤ m` for all large `λ` (above), in place of the paper's
+  `m = ℓout² · n / δ̃²`; the third assumes Theorem 5.1's `m = ω(n log λ)`.
+* **Error.** The error is `ℓout · √(n/m)/2`, half the paper's `δ̃ = ℓout · √(n/m)`, as in
+  Theorem 5.1 here (`Cslib.Crypto.GGM.binBallError`).
 * **Figure 2 as formalized.** The deviations of `Cslib.Crypto.GGM.smallDomainPRF` (results entry
   `small-domain-pprf`) apply. Both PRFs of Figure 2 are GGM trees of one generator, evaluated at
   points padded with zeros to `λ` bits, so the tree has depth `max λ (log m)` and a programmed key
@@ -195,9 +203,9 @@ keys `O(ℓout · λ²)` bits instead of the paper's `O(λ · ℓout · log n)` 
    (`ProgrammablePRF.KeySizeBounded`), which is `O(ℓout · λ²)`;
 3. pseudorandomness (`ProgrammablePRF.Pseudorandom`: the paper's "a PRF");
 4. programming correctness, which Theorem 5.3 claims for Figure 7;
-5. a strict-PPT simulator `parallelSim outLen (smallDomainRandomSim binBits ballBits)` that
-   outputs uniform strings (a uniform pad and, per copy, a uniform padded ball, uniform co-path
-   seeds, a uniform padding key and a uniform offset);
+5. a strict-PPT simulator `parallelSim outLen (smallDomainRandomSim binBits ballBits)`, which by
+   definition outputs uniform strings (a uniform pad and, per copy, a uniform padded ball, uniform
+   co-path seeds, a uniform padding key and a uniform offset);
 6. for every `δ′` and every family `F` of PPT functions that is δ′-random-to-random in the sense of
    Definition 4.1, read member by member against distinguishers with polynomially bounded advice
    (`FunctionFamily.NonuniformRandomToRandom`), functional programming privacy with that simulator
@@ -209,14 +217,15 @@ the all-ones word (`n - 1` points, Figure 7's domain `{0, …, n − 2}`) and th
 `ℓout = outLen λ` output bits. The hypothesis on `m` implies Theorem 5.1's `m = ω(n log λ)`, which
 programming correctness uses.
 
-Compared with the paper: the assumption is a length-doubling generator instead of a one-way
-function (`OneWay.exists_smallDomainParallel` takes a one-way function); the number of balls is
-bounded below as above, in place of the paper's `m = ℓout² · n / δ̃²`; the error is half the paper's
-`ℓout · √(n/m)`; Figure 2 is as formalized in `smallDomainPRF` (GGM trees of depth `max λ (log m)`
-on padded inputs, bins read from leaf prefixes, a capped sampler for the programmed ball); the
-generator assumption and the adversaries are uniform strict PPT; the running time is stated only as
-strict PPT; and Definition 4.1, the setting (including programming points outside the domain) and
-the simulator's random string are read as in the module documentation. -/
+Compared with the paper: the assumption is a length-doubling generator instead of a one-way function
+(`OneWay.exists_smallDomainParallel` takes a one-way function); the number of balls is bounded below
+as above, in place of the paper's `m = ℓout² · n / δ̃²` for error `δ̃`; the error is half the
+paper's `δ̃ = ℓout · √(n/m)`; Figure 2 is as formalized in `smallDomainPRF` (GGM trees of depth
+`max λ (log m)` on padded inputs, bins read from leaf prefixes, a capped sampler for the programmed
+ball); the generator is secure against uniform strict-PPT adversaries, and the pseudorandomness and
+privacy concluded hold against them, where the paper's adversaries are non-uniform; the running time
+is stated only as strict PPT; and Definition 4.1, the setting (including programming points outside
+the domain) and the simulator's random string are read as in the module documentation. -/
 theorem PseudorandomGenerator.smallDomainParallel_secure
     {generator : List Bool → List Bool} {length : ℕ → ℕ}
     (hgenerator : PseudorandomGenerator generator length) (hdouble : ∀ n, 2 * n ≤ length n)
@@ -260,8 +269,8 @@ theorem PseudorandomGenerator.smallDomainParallel_secure
     exact outLen_mul_binBallError_le hpos hn
 
 /-- **General functional programming privacy of Figure 7 on Figure 2, in the chosen-member form**:
-the privacy claim of Corollary 5.4 ([GhoshalZhouShiPeng2025], Section 5.2) stated with the library's
-`GeneralFunctionalProgPrivate`. With a secure length-doubling generator,
+a chosen-member form of the privacy claim of Corollary 5.4 ([GhoshalZhouShiPeng2025], Section 5.2),
+stated with the library's `GeneralFunctionalProgPrivate`. With a secure length-doubling generator,
 `n = 2 ^ binBits` bins and `m = 2 ^ ballBits` balls under Theorem 5.1's hypotheses (`m` polynomially
 bounded and `m = ω(n log λ)`, logarithms computable in polynomial time) and `ℓout = outLen` output
 bits computable in polynomial time from unary,
@@ -312,26 +321,28 @@ for all large `λ`, the scheme `parallel (smallDomainPRF generator binBits ballB
    `ℓout · ((16 λ + 24) · max λ (log m) + 8 λ + 4 log n + 19) + 1`, which is `O(ℓout · λ²)`;
 3. pseudorandom (the paper's "a PRF");
 4. programming correct;
-5. with a strict-PPT simulator `parallelSim outLen (smallDomainRandomSim binBits ballBits)` that
-   outputs uniform strings;
+5. with a strict-PPT simulator `parallelSim outLen (smallDomainRandomSim binBits ballBits)`, which
+   by definition outputs uniform strings;
 6. for every `δ′` and every family `F` of PPT functions that is δ′-random-to-random in the sense of
    Definition 4.1, read member by member against distinguishers with polynomially bounded advice
    (`FunctionFamily.NonuniformRandomToRandom`), functionally programming private with that
    simulator and error `ℓout · √(n/m)/2 + δ′`, whether or not `F` preserves length: the paper's
-   `δ̃`-general functional programming privacy with `δ̃ = ℓout · √(n/m)/2`;
-7. with `δ̃` at most `1/(2√λ)` for all large `λ`, so it tends to zero.
+   `δ̃`-general functional programming privacy, with an error half the paper's
+   `δ̃ = ℓout · √(n/m)`;
+7. with the error `ℓout · √(n/m)/2` at most `1/(2√λ)` for all large `λ`, so it tends to zero.
 
 The generator is the library's pseudorandom generator from a one-way function, which stretches
 `s`-bit seeds to `3 s + 1` bits, and does not depend on the parameters; the conclusions are those of
 `PseudorandomGenerator.smallDomainParallel_secure`, with its lengths and error.
 
 Compared with the paper: the number of balls is bounded below as above, in place of the paper's
-`m = ℓout² · n / δ̃²`; the error is half the paper's `ℓout · √(n/m)`; Figure 2 is as formalized in
+`m = ℓout² · n / δ̃²`; the error is half the paper's `δ̃`; Figure 2 is as formalized in
 `smallDomainPRF` (GGM trees of depth `max λ (log m)` on padded inputs, bins read from leaf prefixes,
 a capped sampler for the programmed ball); the running time `O(n · log n · ℓout³ / δ̃²) · T_PRG(λ)`
-is stated only as strict PPT; the one-way function and the adversaries are uniform strict PPT;
-`ℓout` is computable in polynomial time; and Definition 4.1, the setting (including programming
-points outside the domain) and the simulator's random string are read as in the module
+is stated only as strict PPT; the one-way function is secure against uniform strict-PPT adversaries,
+and the pseudorandomness and privacy concluded hold against them, where the paper's adversaries are
+non-uniform; `ℓout` is computable in polynomial time; and Definition 4.1, the setting (including
+programming points outside the domain) and the simulator's random string are read as in the module
 documentation. -/
 theorem OneWay.exists_smallDomainParallel {f : List Bool → List Bool} (hf : OneWay f) :
     ∃ generator : List Bool → List Bool, ∀ {binBits ballBits outLen : ℕ → ℕ},

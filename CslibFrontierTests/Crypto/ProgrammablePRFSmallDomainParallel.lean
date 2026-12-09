@@ -23,10 +23,10 @@ Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainParalle
    three are computable in polynomial time from unary, `m` is polynomially bounded, and
    `max (ℓout², 1) · n · λ ≤ m` at every `λ`, so every hypothesis of Corollary 5.4 on the
    parameters holds. It applies to every one-way function and to every secure length-doubling
-   generator, and its bound on the error gives an error that tends to zero. With about `λ³` points,
-   a programmed key (about `16 λ³` encoded bits for large `λ`) is shorter, for large `λ`, than the
-   truth table of `ℓout` bits per point (about `λ⁴` bits; module docstring of
-   `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
+   generator, and its bound on the error gives an error that tends to zero. With `n − 1` points, a
+   programmed key, of at most about `16 λ³` encoded bits, is shorter from `λ = 128` on than the
+   truth table of `ℓout` bits per point (`λ (n − 1)` bits, between about `λ⁴/8` and `λ⁴`; module
+   docstring of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
 2. **Theorem 5.1's hypothesis.** The instance also has `m = ω(n log λ)`, so the chosen-member form
    (`GeneralFunctionalProgPrivate`) applies to it as well.
 3. **Error values.** At `λ = 4` there are `64` bins and `2 ^ 18` balls, and the error
@@ -38,7 +38,7 @@ namespace CslibFrontierTests.Crypto.ProgrammablePRFSmallDomainParallel
 open Cslib Cslib.Crypto Turing.MultiTapeTM
 open scoped NNReal
 
-/-! ### 1. An instance with `ℓout = λ`, about `λ³` bins and about `λ⁶` balls -/
+/-! ### 1. An instance with `ℓout = λ`, `Θ(λ³)` bins and `Θ(λ⁶)` balls -/
 
 /-- The logarithm of the number of bins: `3 ⌊log₂ λ⌋`. -/
 private def binBits (n : ℕ) : ℕ := 3 * Nat.log 2 n
