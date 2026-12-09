@@ -1,0 +1,65 @@
+/-
+Copyright (c) 2026 Bo Peng. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Bo Peng
+-/
+
+-- upstream: local-only (result registry collection)
+import CslibFrontierResults.Registry
+import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainParallel
+
+/-!
+# Figure 7 on Figure 2 from a one-way function (Corollary 5.4)
+-/
+
+register_result "small-domain-parallel-pprf" where
+  title := "From a one-way function, Figure 7 on Figure 2 is a PRF with general functional \
+    programming privacy"
+  topic := "cryptography"
+  sources := [
+    { paper := GhoshalZhouShiPeng2025, theorem := "Corollary 5.4",
+      locator := "ePrint 2025/300, PDF of 20 February 2025 (46 pp.), Section 5.2, printed p. 14 \
+        (PDF p. 17); the proof of \"Theorem 5.4\" in Appendix B.2, printed p. 32 (PDF p. 35); \
+        Definitions 4.1 and 4.2, printed pp. 11-12 (PDF pp. 14-15)" }
+  ]
+  theorems := [Cslib.Crypto.OneWay.exists_smallDomainParallel]
+  corollaries := [Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_secure,
+    Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_generalFunctionalProgPrivate]
+  review := .recorded
+  scope := "The PRF is Figure 7 (ℓout = outLen(λ) copies XORed with a uniform pad) on Figure 2 \
+    on GGM with n = 2^binBits(λ) bins and m = 2^ballBits(λ) balls, as in the paper's proof; the \
+    one-way function gives, through the library's construction, a pseudorandom generator \
+    stretched to 3λ + 1 bits, from which GGM is built. Parameters: binBits, ballBits and outLen \
+    are computable in unary polynomial time, m is polynomially bounded, and max(ℓout², 1)·n·λ ≤ m \
+    for all large λ; this implies the m = ω(n log λ) of Theorem 5.1 (proved) and bounds the error \
+    ℓout·√(n/m)/2 by 1/(2√λ), which the theorem states, while the paper sets the parameters of \
+    Theorem 5.2 from eδ without stating them; every target error of at least 1/poly(λ) is met \
+    with polynomially many balls. The error is half the paper's ℓout·√(n/m). Conclusions: strict \
+    PPT, key sizes, pseudorandomness (the paper's \"a PRF\"), programming correctness, a \
+    strict-PPT simulator whose output consists of uniform components (per copy a uniform ball \
+    padded with zeros to λ bits, λ uniform λ-bit co-path seeds, a uniform padding key and a \
+    uniform offset, plus a uniform ℓout-bit pad) inside the encoding's framing, which the ideal \
+    experiment hands over as some key, and, for every δ′ and every family F of PPT functions \
+    that is δ′-random-to-random in the sense of Definition 4.1, privacy with that simulator: the \
+    advantage of every uniform strict-PPT adversary is at most ℓout·√(n/m)/2 + δ′(λ) plus a \
+    negligible function chosen after the adversary. Definition 4.1 is read member by member \
+    against the library's non-uniform distinguishers (FunctionFamily.NonuniformRandomToRandom: \
+    for every sequence of members with polynomially bounded indices, uniform strict-PPT tests \
+    with polynomially bounded advice), and the bridge \
+    FunctionFamily.NonuniformRandomToRandom.randomToRandom derives the chosen-member form that \
+    the proof of Theorem 5.3 uses; one strict-PPT machine evaluates every member of F from its \
+    index; F need not preserve length, which Definition 4.2 assumes. Other deviations: the \
+    adversaries of the privacy concluded are uniform strict PPT, where the paper's are \
+    non-uniform; outLen is computable in unary polynomial time, where the paper asks only that \
+    ℓout be polynomially bounded; the setting deviations of ProgrammablePRF.Basic apply \
+    (deterministic evaluation, lengths fixed before the simulator, members named by their \
+    index); programming outputs ⊥ when the programming of some copy does. Performance: balls \
+    are padded with zeros to λ bits, so the GGM tree has depth max(λ, log m); a master key has \
+    at most ℓout·(16λ + 4 log n + 11) + 1 encoded bits, the paper's O(ℓout·λ), and a programmed \
+    key at most ℓout·((16λ + 24)·max(λ, log m) + 8λ + 4 log n + 19) + 1, which is O(ℓout·λ²) \
+    instead of the paper's O(λ·ℓout·log n); the running time O(n·log n·ℓout³/eδ²)·T_PRG(λ) is \
+    stated only as strict PPT. The corollaries are the same statement from a secure \
+    length-doubling generator and privacy in the library's GeneralFunctionalProgPrivate \
+    (Definition 4.2 over the chosen-member random-to-random families, with a simulator that may \
+    depend on the family) under Theorem 5.1's m = ω(n log λ) alone, where the error need not be \
+    below one."
