@@ -9,28 +9,14 @@ module
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.Pseudorandom
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Finite
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Internal.PolyTimeLoops
-import CslibFrontier.Computability.Probabilistic.Memoize
-import CslibFrontier.Computability.Probabilistic.Oracle.CachedSampler
-import CslibFrontier.Computability.Probabilistic.Oracle.Combinators
-import CslibFrontier.Computability.Probabilistic.Oracle.Composition
-import CslibFrontier.Computability.Probabilistic.Oracle.Parameter
-import CslibFrontier.Computability.Probabilistic.Repeat
-import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
 import CslibFrontier.Crypto.Game.HybridInterval
-import CslibFrontier.Foundations.Control.Monad.Memoize
-import CslibFrontier.Languages.Probabilistic.Norm
-import CslibFrontier.Languages.Probabilistic.Oracle.Run
 import CslibFrontier.Languages.Probabilistic.Oracle.Simulation
 import CslibFrontier.Tactic.GameHop
 import CslibFrontier.Tactic.Negligible
 import CslibFrontier.Tactic.PMFSwap
-import CslibFrontier.Tactic.PolyTime
-import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.RealizePPT
 import CslibFrontier.Tactic.SuppCases
 import CslibFrontier.Tactic.UniformRelabel
 
@@ -507,10 +493,9 @@ private theorem isOraclePPTOn_hopHandler (hP : P.IsPPT encMasterKey encProgKey)
         (encMemoCache encBits encBits)) (encProd encBits (encMemoCache encBits encBits))
       (fun x : HopCaller MasterKey × (Unit × List Bool) × Cache =>
         hopHandler P outLen x.1.1 x.1.2.1 x.1.2.2.1 x.1.2.2.2 x.2.1 x.2.2) := by
-  have hvalid := hP.valid
   have hevalBits := computableInPolyTime_evalBits P hP
   simp only [hopHandler_eq_take]
-  ppt
+  realize_ppt
 
 /-- The simulation of the hop is strict oracle PPT: each handler call returns at most
 `j + outLen n` bits and adds one cache entry of a request and `j` bits. -/
@@ -555,12 +540,10 @@ private theorem isOraclePPT_hopReduction (hP : P.IsPPT encMasterKey encProgKey)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) {adversary : OracleDistinguisher}
     (hA : IsOraclePPT encBool adversary) :
     IsOraclePPT encBool (hopReduction P outLen adversary) := by
-  have hgen := hP.gen
   have hidx := isPPTOn_parallelHopIndex outLen (input := encUnary) (param := fun n => n)
     (by fun_prop) houtLen
   have hsim := isOraclePPTOn_hopSim P outLen hP houtLen hA
-  unfold hopReduction hopRun
-  ppt
+  realize_ppt [hopReduction, hopRun]
 
 end Certificates
 

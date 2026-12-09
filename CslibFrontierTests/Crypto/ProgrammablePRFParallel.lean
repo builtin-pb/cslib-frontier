@@ -9,10 +9,7 @@ module
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
-import CslibFrontier.Computability.Probabilistic.Sampling
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.RealizePPT
 
 set_option linter.privateModule false
 
@@ -52,22 +49,9 @@ private noncomputable def pointBit : ProgrammablePRF (List Bool) (List Bool) whe
     exact BitString.length_of_mem_support_uniformList hmsk
   peval_length _ _ _ _ := rfl
 
-private theorem pointBit_isPPT : pointBit.IsPPT encBits encBits where
-  valid := by
-    change ComputableInPolyTime (fun input : ℕ × List Bool => input.2.isEmpty) _ _
-    fun_prop
-  gen := by
-    change IsPPTOn encUnary encBits (fun _ => BitString.sampleList 1)
-    ppt
-  eval := by
-    change ComputableInPolyTime (fun p : ℕ × List Bool × List Bool => p.2.1) _ _
-    fun_prop
-  prog := by
-    change IsPPTOn _ _ (fun p : ℕ × List Bool × List Bool × List Bool => pure (some p.2.2.2))
-    ppt
-  peval := by
-    change ComputableInPolyTime (fun p : ℕ × List Bool × List Bool => [p.2.1.headD false]) _ _
-    fun_prop
+private theorem pointBit_isPPT : pointBit.IsPPT encBits encBits :=
+  ⟨by realize_ppt [pointBit], by realize_ppt [pointBit], by realize_ppt [pointBit],
+    by realize_ppt [pointBit], by realize_ppt [pointBit]⟩
 
 private theorem pointBit_programmingCorrect : pointBit.ProgrammingCorrect := by
   refine ⟨0, negligible_zero, fun n x v hx hv => ?_⟩
@@ -97,12 +81,12 @@ private theorem pointBit_functionalProgPrivate {Index : Type} (encIndex : Index 
     (F : FunctionFamily Index) (δ' : ℕ → ℝ≥0)
     (hrtr : F.RandomToRandom encIndex pointBit.outLen δ') :
     pointBit.FunctionalProgPrivate encBits encIndex F δ' := by
-  refine ⟨fun _ => BitString.sampleList 1, by ppt, fun {σ} encσ adversary hA => ?_⟩
+  refine ⟨fun _ => BitString.sampleList 1, by realize_ppt, fun {σ} encσ adversary hA => ?_⟩
   have hB : TwoStage.IsPPT encUnit encIndex encBits encBool (encProd encσ encBits)
       (pointBitReduction adversary) := by
     refine ⟨?_, ?_⟩
-    · ppt [pointBitReduction]
-    · ppt [pointBitReduction]
+    · realize_ppt [pointBitReduction]
+    · realize_ppt [pointBitReduction]
   obtain ⟨ν, hν, h⟩ := hrtr (encProd encσ encBits) (pointBitReduction adversary) hB
   refine ⟨ν, hν, fun n => ?_⟩
   have hreal : ProbComp.eval (pointBit.progPrivRealGame F adversary n) =

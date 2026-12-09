@@ -10,15 +10,10 @@ module
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.KeySize
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Structure
 public import CslibFrontier.Languages.Probabilistic.Repeat
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.List.Size
-import CslibFrontier.Computability.Probabilistic.Repeat
-import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Foundations.Data.List.AllSome
 import CslibFrontier.Languages.Probabilistic.Traverse
 import CslibFrontier.Tactic.EncLen
-import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.RealizePPT
 
 /-!
 # Parallel copies with a random pad (Figure 7)
@@ -236,7 +231,7 @@ theorem isPPTOn_parallelSim (outLen : ℕ → ℕ) {encProgKey : ProgKey ↪ Lis
     {sim : ℕ → ProbComp ProgKey} (hsim : IsPPTOn encUnary encProgKey sim)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     IsPPTOn encUnary (encParallelProgKey encProgKey) (parallelSim outLen sim) := by
-  ppt [parallelSim]
+  realize_ppt [parallelSim]
 
 end ProgrammablePRF
 

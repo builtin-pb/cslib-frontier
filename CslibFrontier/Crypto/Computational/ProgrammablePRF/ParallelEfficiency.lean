@@ -8,13 +8,9 @@ module
 -- upstream: candidate
 
 public import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelHybrids
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.BitString
-import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Probabilistic.BoundedUniform
-import CslibFrontier.Computability.Probabilistic.Repeat
-import CslibFrontier.Computability.Probabilistic.Sampling
 import CslibFrontier.Computability.Probabilistic.Traverse
-import CslibFrontier.Tactic.PPT
+import CslibFrontier.Tactic.RealizePPT
 
 /-!
 # Efficiency of Figure 7 and of the reductions of Theorem 5.3
@@ -100,37 +96,6 @@ attribute [local fun_prop] computableInPolyTime_allSome
 variable (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
   {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
 
-private theorem isPPTOn_parallelGen (hP : P.IsPPT encMasterKey encProgKey)
-    (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    IsPPTOn encUnary (encParallelKey encMasterKey) (P.parallel outLen).gen := by
-  change IsPPTOn encUnary (encParallelKey encMasterKey) (fun n => do
-    let keys ← OracleComp.replicate (outLen n) (P.gen n)
-    let pad ← BitString.sampleList (outLen n)
-    pure (ParallelKey.mk keys pad))
-  have hgen := hP.gen
-  ppt
-
-private theorem computableInPolyTime_parallelEval (hP : P.IsPPT encMasterKey encProgKey)
-    (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    ComputableInPolyTime
-      (fun p : ℕ × ParallelKey MasterKey × List Bool => (P.parallel outLen).eval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd (encParallelKey encMasterKey) encBits)) encBits := by
-  have heval : ComputableInPolyTime (fun p : ℕ × MasterKey × List Bool => P.eval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd encMasterKey encBits)) encBits := hP.eval
-  simp only [parallel, List.headD_eq_getD]
-  fun_prop
-
-private theorem computableInPolyTime_parallelPEval (hP : P.IsPPT encMasterKey encProgKey)
-    (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    ComputableInPolyTime
-      (fun p : ℕ × ParallelProgKey ProgKey × List Bool =>
-        (P.parallel outLen).peval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd (encParallelProgKey encProgKey) encBits)) encBits := by
-  have hpeval : ComputableInPolyTime (fun p : ℕ × ProgKey × List Bool => P.peval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd encProgKey encBits)) encBits := hP.peval
-  simp only [parallel, List.headD_eq_getD]
-  fun_prop
-
 private theorem isPPTOn_parallelProg (hP : P.IsPPT encMasterKey encProgKey)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     IsPPTOn (encProd encUnary (encProd (encParallelKey encMasterKey) (encProd encBits encBits)))
@@ -176,10 +141,8 @@ run in uniform polynomial time, with master keys encoded by `encParallelKey` and
 theorem parallel_isPPT (hP : P.IsPPT encMasterKey encProgKey)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (P.parallel outLen).IsPPT (encParallelKey encMasterKey) (encParallelProgKey encProgKey) :=
-  ⟨hP.valid, isPPTOn_parallelGen P outLen hP houtLen,
-    computableInPolyTime_parallelEval P outLen hP houtLen,
-    isPPTOn_parallelProg P outLen hP houtLen,
-    computableInPolyTime_parallelPEval P outLen hP houtLen⟩
+  ⟨hP.valid, by realize_ppt [parallel], by realize_ppt [parallel],
+    isPPTOn_parallelProg P outLen hP houtLen, by realize_ppt [parallel]⟩
 
 /-! ### The reductions of the proof of Theorem 5.3 -/
 
@@ -189,20 +152,14 @@ variable {σ Index : Type}
 private theorem computableInPolyTime_pevalBits (hP : P.IsPPT encMasterKey encProgKey) :
     ComputableInPolyTime (fun p : ℕ × List Bool × List ProgKey => P.pevalBits p.1 p.2.1 p.2.2)
       (encProd encUnary (encProd encBits (encList encProgKey))) encBits := by
-  have hpeval : ComputableInPolyTime (fun p : ℕ × ProgKey × List Bool => P.peval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd encProgKey encBits)) encBits := hP.peval
-  simp only [pevalBits, List.headD_eq_getD]
-  fun_prop
+  realize_ppt [pevalBits]
 
 /-- The first bits of the copies with master keys `keys` at a point (`evalBits`) are
 deterministic polynomial time. -/
 theorem computableInPolyTime_evalBits (hP : P.IsPPT encMasterKey encProgKey) :
     ComputableInPolyTime (fun p : ℕ × List Bool × List MasterKey => P.evalBits p.1 p.2.1 p.2.2)
       (encProd encUnary (encProd encBits (encList encMasterKey))) encBits := by
-  have heval : ComputableInPolyTime (fun p : ℕ × MasterKey × List Bool => P.eval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd encMasterKey encBits)) encBits := hP.eval
-  simp only [evalBits, List.headD_eq_getD]
-  fun_prop
+  realize_ppt [evalBits]
 
 /-- **The random-to-random reduction is efficient**: `parallelRtrReduction P outLen sim adversary`
 is uniform strict PPT when `P`, `sim` and the privacy adversary are and `outLen` is computable in
@@ -217,27 +174,13 @@ theorem isPPT_parallelRtrReduction {encIndex : Index ↪ List Bool} {encσ : σ 
     TwoStage.IsPPT encUnit encIndex encBits encBool (encProd encσ encBits)
       (parallelRtrReduction P outLen sim adversary) := by
   have hpevalBits := computableInPolyTime_pevalBits P hP
-  have hvalid := hP.valid
-  exact ⟨by ppt [parallelRtrReduction], by ppt [parallelRtrReduction]⟩
+  exact ⟨by realize_ppt [parallelRtrReduction], by realize_ppt [parallelRtrReduction]⟩
 
 /-- A copy programmed at `x` to its own bit shifted by `dₖ` is strict PPT. -/
 private theorem isPPTOn_shiftCopy (hP : P.IsPPT encMasterKey encProgKey) :
     IsPPTOn (encProd encUnary (encProd encBits (encProd encBits encUnary))) (encOption encProgKey)
       (fun p => Prod.snd <$> P.shiftCopy p.1 p.2.1 p.2.2.1 p.2.2.2) := by
-  have heval : ComputableInPolyTime (fun p : ℕ × MasterKey × List Bool => P.eval p.1 p.2.1 p.2.2)
-      (encProd encUnary (encProd encMasterKey encBits)) encBits := hP.eval
-  have hprog : IsPPTOn (encProd encUnary (encProd encMasterKey (encProd encBits encBits)))
-      (encOption encProgKey) (fun p => P.prog p.1 p.2.1 p.2.2.1 p.2.2.2) := hP.prog
-  have hbitWord := computableInPolyTime_bitWord
-  have h : IsPPTOn (encProd encUnary (encProd encBits (encProd encBits encUnary)))
-      (encOption encProgKey) (fun p => do
-        let msk ← P.gen p.1
-        P.prog p.1 msk p.2.1
-          (bitWord ((P.eval p.1 msk p.2.1).getD 0 false ^^ p.2.2.1.getD p.2.2.2 false))) := by
-    ppt
-  refine h.congr fun p => ?_
-  simp only [shiftCopy, progCopy, map_bind, Functor.map_map, id_map', bitWord,
-    List.headD_eq_getD]
+  realize_ppt [shiftCopy, progCopy]
 
 /-- **The hop index is drawn efficiently**: `parallelHopIndex outLen` at a security parameter
 computable in polynomial time from the input is uniform strict PPT when `outLen` is computable in
@@ -245,10 +188,8 @@ polynomial time from the unary parameter. -/
 theorem isPPTOn_parallelHopIndex {α : Type} {input : α ↪ List Bool} {param : α → ℕ}
     (hparam : ComputableInPolyTime param input encUnary)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    IsPPTOn input encUnary fun a => parallelHopIndex outLen (param a) :=
-  (isPPTOn_sampleUniformInterval (input := input) (bound := fun a => outLen (param a))
-    (attempts := param) (by fun_prop) hparam).map_with
-    (f := fun a (j? : Option ℕ) => j?.getD (outLen (param a))) (by fun_prop)
+    IsPPTOn input encUnary fun a => parallelHopIndex outLen (param a) := by
+  realize_ppt [parallelHopIndex]
 
 /-- **The hop reduction is efficient**: `parallelHopReduction P outLen sim F adversary` is
 uniform strict PPT when `P`, `sim`, `F` and the privacy adversary are and `outLen` is computable in
@@ -267,37 +208,11 @@ theorem isPPT_parallelHopReduction {encIndex : Index ↪ List Bool} {encσ : σ 
     (param := fun a : ℕ × Unit => a.1) (by fun_prop) houtLen
   have hF' : IsPPTOn (encProd encUnary (encProd encIndex encBits)) encBits
       (fun p => F.apply p.1 p.2.1 p.2.2) := hF
-  have hbitWord := computableInPolyTime_bitWord
   have hpevalBits := computableInPolyTime_pevalBits P hP
   have hshift := isPPTOn_shiftCopy P hP
-  have hchoose : IsPPTOn (encProd encUnary encUnit)
-      (encProd (encProd encBits encBits) (encParallelHopState encσ encProgKey)) (fun a => do
-        let j ← parallelHopIndex outLen a.1
-        let r ← (adversary a.1).choose ()
-        let u ← BitString.sampleList (outLen a.1)
-        let w ← F.apply a.1 r.1.2 u
-        let front ← OracleComp.replicate j (sim a.1)
-        pure ((r.1.1, bitWord ((BitString.listXor (outLen a.1) [u, w]).getD j false)),
-          ParallelHopState.mk r.2 r.1.1 j (BitString.listXor (outLen a.1) [u, w]) w front)) := by
-    ppt
-  have hback : IsPPTOn
-      (encProd encUnary (encProd (encParallelHopState encσ encProgKey) (encOption encProgKey)))
-      (encList (encOption encProgKey)) (fun a =>
-        (List.range (outLen a.1 - (a.2.1.hop + 1))).mapM fun k =>
-          Prod.snd <$> P.shiftCopy a.1 a.2.1.point a.2.1.diff (a.2.1.hop + 1 + k)) := by
-    ppt
-  have hguess : IsPPTOn
-      (encProd encUnary (encProd (encParallelHopState encσ encProgKey) (encOption encProgKey)))
-      encBool (fun a => if a.2.1.hop < outLen a.1 then do
-        let back ← (List.range (outLen a.1 - (a.2.1.hop + 1))).mapM fun k =>
-          Prod.snd <$> P.shiftCopy a.1 a.2.1.point a.2.1.diff (a.2.1.hop + 1 + k)
-        (adversary a.1).guess a.2.1.state
-          ((a.2.1.front.map some ++ a.2.2 :: back).allSome.map fun keys =>
-            ⟨keys, BitString.listXor (outLen a.1) [P.pevalBits a.1 a.2.1.point keys, a.2.1.word]⟩)
-      else pure false) := by
-    ppt
-  refine ⟨hchoose.congr fun a => rfl, hguess.congr fun ⟨n, s, sk⟩ => congrArg ProbComp.eval ?_⟩
+  refine ⟨by realize_ppt [parallelHopReduction], ?_⟩
   simp only [parallelHopReduction, List.range'_eq_map_range, List.mapM_map, Function.comp_def]
+  ppt
 
 end ProgrammablePRF
 
