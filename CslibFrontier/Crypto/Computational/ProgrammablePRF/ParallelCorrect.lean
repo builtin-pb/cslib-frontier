@@ -21,10 +21,12 @@ import Mathlib.Data.List.GetD
 # Programming correctness of Figure 7
 
 Programming correctness of the construction of Figure 7 of Ghoshal, Zhou, Shi and Peng
-[GhoshalZhouShiPeng2025] (`Cslib.Crypto.ProgrammablePRF.parallel`), one component of
-Theorem 5.3, whose privacy is in
-`CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy`: if the one-bit scheme is
-correct, so is the construction, for every polynomially bounded number of output bits.
+[GhoshalZhouShiPeng2025] (`Cslib.Crypto.ProgrammablePRF.parallel`): if the one-bit scheme is
+correct, so is the construction, for every polynomially bounded number of output bits. This is
+the correctness claim of Theorem 5.3, one component of the theorem and not the theorem itself.
+Privacy under the chosen-member random-to-random hypothesis, another step toward it, is in
+`CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy`, whose module docstring says
+what stays open in #12289.
 
 ## Main results
 
@@ -261,11 +263,11 @@ theorem eval_replicate_bind_zip_targets {α β γ : Type} (c : ProbComp α) (L :
   rw [zip_eq_map_zip_range keys (T keys) f (hTlen.trans hlen.symm) hTget, hlen, List.mapM_map]
   rfl
 
-/-- **Theorem 5.3, programming correctness** ([GhoshalZhouShiPeng2025]): one component of
-Theorem 5.3, whose privacy is `parallel_generalFunctionalProgPrivate` (in
-`CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy`). If the one-bit scheme `P`
-satisfies programming correctness, so does `parallel P outLen` for every polynomially bounded
-number of output bits.
+/-- **Programming correctness of Figure 7**, the correctness claim of Theorem 5.3 of
+[GhoshalZhouShiPeng2025]. This is one component of Theorem 5.3, not the theorem, which stays open
+in #12289 (`parallel_generalFunctionalProgPrivate`). If the one-bit scheme `P` satisfies
+programming correctness, so does `parallel P outLen` for every polynomially bounded number of
+output bits.
 
 Lengths and error: the valid points are those of `P` and there are `outLen n` output bits,
 polynomially many by hypothesis. The construction fails at most with probability

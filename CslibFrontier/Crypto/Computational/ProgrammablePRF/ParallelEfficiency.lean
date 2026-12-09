@@ -37,8 +37,9 @@ so do the two reductions of the privacy proof (`…ParallelHybrids`).
   point, which the pseudorandomness reduction of `…ParallelPseudorandom` computes.
 
 Running times are not formalized beyond strict PPT: Theorem 5.3's bound
-`O(ℓout · n · log n / δ²) · T_PRG(λ)` is about Figure 2 and is not stated. The key sizes of
-Theorem 5.3 are `Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded`.
+`O(ℓout · n · log n / δ²) · T_PRG(λ)` is about Figure 2 and is not stated, and it stays open in
+#12289 with the rest of the theorem. The key-size transfer toward Theorem 5.3 is
+`Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded`.
 
 ## References
 
@@ -137,7 +138,8 @@ private theorem isPPTOn_parallelProg (hP : P.IsPPT encMasterKey encProgKey)
 runs in uniform polynomial time and the number of output bits `outLen` is computable in polynomial
 time from the unary parameter, then the domain test and the four algorithms of `parallel P outLen`
 run in uniform polynomial time, with master keys encoded by `encParallelKey` and programmed keys by
-`encParallelProgKey`. -/
+`encParallelProgKey`. This is strict PPT only, one component toward Theorem 5.3, whose running-time
+bound is not formalized and stays open in #12289. -/
 theorem parallel_isPPT (hP : P.IsPPT encMasterKey encProgKey)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (P.parallel outLen).IsPPT (encParallelKey encMasterKey) (encParallelProgKey encProgKey) :=

@@ -14,16 +14,17 @@ import CslibFrontierTests.Crypto.ProgrammablePRF
 set_option linter.privateModule false
 
 /-!
-# Checked tests for the parallel construction of Theorem 5.3
+# Checked tests for the parallel construction of Figure 7
 
 Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`,
 `…ParallelCorrect` and `…ParallelPrivacy` as a client with a satisfying instance of every
 hypothesis of `parallel_programmingCorrect` and `parallel_generalFunctionalProgPrivate`.
 
 The one-bit scheme `pointBit` and its efficiency, correctness and `0`-XOR privacy certificates
-come from `CslibFrontierTests.Crypto.ProgrammablePRF`, as the instance of Theorem 5.3's
-hypotheses. Theorem 5.3 then gives `parallel pointBit outLen` programming correctness and general
-functional programming privacy with δ-loss `0` for every polynomial-time `outLen`. The scheme
+come from `CslibFrontierTests.Crypto.ProgrammablePRF`, as an instance of the hypotheses of these
+two steps toward Theorem 5.3. They then give `parallel pointBit outLen` programming correctness
+and general functional programming privacy (for families that are random-to-random in the
+chosen-member sense) with δ-loss `0` for every polynomial-time `outLen`. The scheme
 `failAtFalse` of the same test, whose `Prog` fails at the target value `[false]`, illustrates by
 evaluation, at one master key, that programming Figure 7 fails when programming a copy does and
 succeeds when none does.
@@ -46,14 +47,15 @@ example (n : ℕ) :
   constructor <;>
     simp [parallel, failAtFalse, BitString.listXor, List.allSome, List.range_succ, List.mapM_cons]
 
-/-- Theorem 5.3, correctness, applies to `pointBit` with any polynomially bounded number of
-copies. -/
+/-- Programming correctness of Figure 7 (`parallel_programmingCorrect`) applies to `pointBit`
+with any polynomially bounded number of copies. -/
 example (outLen : ℕ → ℕ) (houtLen : PolynomiallyBounded outLen) :
     (pointBit.parallel outLen).ProgrammingCorrect :=
   parallel_programmingCorrect pointBit outLen (fun _ => rfl) pointBit_programmingCorrect houtLen
 
-/-- Theorem 5.3, privacy, applies to `pointBit`: every polynomial-time number of copies has
-general functional programming privacy with δ-loss `0`. -/
+/-- Privacy of Figure 7 under the chosen-member hypothesis (`parallel_generalFunctionalProgPrivate`)
+applies to `pointBit`: every polynomial-time number of copies has general functional programming
+privacy with δ-loss `0`. -/
 example (outLen : ℕ → ℕ) (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (pointBit.parallel outLen).GeneralFunctionalProgPrivate (encParallelProgKey encBits) 0 := by
   have h : (pointBit.parallel outLen).GeneralFunctionalProgPrivate (encParallelProgKey encBits)

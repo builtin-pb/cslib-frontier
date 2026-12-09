@@ -22,9 +22,10 @@ import Mathlib.Data.List.GetD
 
 The hybrid experiments of the proof that the construction of Figure 7 of Ghoshal, Zhou, Shi and
 Peng [GhoshalZhouShiPeng2025] (`Cslib.Crypto.ProgrammablePRF.parallel`) has general functional
-programming privacy (Theorem 5.3, Section B.2), the two reductions of the proof, and the steps
-between consecutive hybrids. `CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy`
-chains the steps; `…ParallelEfficiency` certifies that the reductions are strict PPT.
+programming privacy (the proof of Theorem 5.3 in Section B.2, here under the chosen-member
+random-to-random hypothesis), the two reductions of the proof, and the steps between consecutive
+hybrids. `CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy` chains the steps;
+`…ParallelEfficiency` certifies that the reductions are strict PPT.
 
 Every experiment here is a frame (`progPrivFrame`): the adversary's first stage chooses a point
 `x` and a member `i` of the family `F`, and on a valid point an inner experiment continues. In
@@ -41,7 +42,9 @@ programmed to its own bit at `x` XOR `uₖ ⊕ wₖ` (`shiftCopy`).
 * Hybrid 5 replaces `w` by a uniform word. The reduction `parallelRtrReduction` to the
   random-to-random property of `F` runs Hybrid 4 with `F`'s output (`eval_parallelHopHybrid_last`)
   and Hybrid 5 with a uniform word, which is the ideal experiment with `parallelSim`
-  (`eval_progPrivIdealGame_parallelSim`).
+  (`eval_progPrivIdealGame_parallelSim`). It applies `F`'s property to the member that the
+  privacy adversary chose, which is why the property is taken in the chosen-member form of
+  `FunctionFamily.RandomToRandom`.
 
 ## Deviations from Section B.2
 
