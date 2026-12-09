@@ -20,12 +20,12 @@ import CslibFrontier.Tactic.RealizePPT
 
 The construction of Figure 7 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025]
 (Appendix B): from a programmable PRF `P` with one output bit, run `ℓout = outLen n` independent
-copies and XOR their bits with a uniform pad of `ℓout` bits. Theorem 5.3 is about this
-construction. The modules on it prove components of the theorem, with privacy under the
-chosen-member random-to-random hypothesis, as a step toward it; Theorem 5.3 itself stays open in
-#12289 (module docstring of `…ParallelPrivacy`). As in the paper, the construction takes any
-one-bit scheme, and this file needs only the definitions of
-`CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`.
+copies and XOR their bits with a uniform pad of `ℓout` bits. Theorem 5.3 is about this construction:
+the modules on it prove its programming correctness and its general functional programming privacy
+for the families of Definition 4.1 (module docstring of `…ParallelPrivacy`), with its performance
+bounds stated as a key-size transfer and strict PPT, and the results entry `parallel-pprf` registers
+it. As in the paper, the construction takes any one-bit scheme, and this file needs only the
+definitions of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`.
 
 ## Main definitions
 
@@ -41,14 +41,15 @@ one-bit scheme, and this file needs only the definitions of
 ## Main results
 
 * `Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded`: key sizes as a transfer from the
-  one-bit scheme, toward the key-size bounds of Theorem 5.3. If its master and programmed keys
+  one-bit scheme, in place of the key-size bounds of Theorem 5.3. If its master and programmed keys
   have at most `k n` and `k' n` encoded bits, those of the construction have at most
   `outLen n · (4 k n + 3) + 1` and `outLen n · (4 k' n + 3) + 1`: per copy its key, framed as a
   list element and again inside the framed list, and a pad bit, plus one frame bit.
 
 The other components are in `CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect`
 (programming correctness), `…ParallelEfficiency` (strict PPT) and `…ParallelPrivacy` (general
-functional programming privacy under the chosen-member random-to-random hypothesis);
+functional programming privacy, for the families of Definition 4.1 and, as a step, for those that
+are random-to-random in the chosen-member sense);
 `…ParallelPseudorandom` proves pseudorandomness, which Corollary 5.4 uses.
 
 ## Deviations from Figure 7 and Theorem 5.3
@@ -61,7 +62,7 @@ functional programming privacy under the chosen-member random-to-random hypothes
   one-bit scheme. We read these as `ℓout` times the key sizes of Figure 2 on GGM, the scheme that
   Corollary 5.4 uses, and state the transfer for every one-bit scheme.
 * **Running time.** The bound `O(ℓout · n · log n / δ²) · T_PRG(λ)` of Theorem 5.3 is stated only as
-  strict PPT (`parallel_isPPT`). Both performance bounds of the theorem stay open in #12289.
+  strict PPT (`parallel_isPPT`). Neither explicit bound of the theorem is formalized.
 
 ## References
 
@@ -166,10 +167,11 @@ private theorem mem_support_parallelGen {n : ℕ} {msk : ParallelKey MasterKey}
     ((ProbComp.mem_support_replicate_iff _ _ _).mp hkeys).2,
     BitString.length_of_mem_support_uniformList hpad⟩
 
-/-- **Key sizes of Figure 7 as a transfer from the one-bit scheme**, toward the key-size bullets of
-Theorem 5.3 of [GhoshalZhouShiPeng2025] ("a normal key has size `O(ℓout · λ)`" and "a programmed
-key has size `O(λ · ℓout · log n)`"). These are read as `ℓout` times the key sizes of the one-bit
-scheme, and the bullets themselves stay open in #12289. If the one-bit scheme `P` has master
+/-- **Key sizes of Figure 7 as a transfer from the one-bit scheme**, in place of the key-size
+bullets of Theorem 5.3 of [GhoshalZhouShiPeng2025] ("a normal key has size `O(ℓout · λ)`" and "a
+programmed key has size `O(λ · ℓout · log n)`"). These are read as `ℓout` times the key sizes of the
+one-bit scheme; the bullets themselves are not formalized, a deviation of the results entry
+`parallel-pprf`. If the one-bit scheme `P` has master
 keys of at most `masterBound n` and programmed keys of at most `progBound n` encoded bits, then
 `parallel P outLen` has master keys of at most `outLen n · (4 · masterBound n + 3) + 1` encoded
 bits (`encParallelKey`) and programmed keys of at most `outLen n · (4 · progBound n + 3) + 1`
