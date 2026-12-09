@@ -39,9 +39,11 @@ import CslibFrontier.Tactic.UniformRelabel
 
 The construction of Figure 7 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025]
 (`Cslib.Crypto.ProgrammablePRF.parallel`) is pseudorandom when the one-bit scheme is: the output
-is `ℓout` independent pseudorandom bits XORed with a fixed pad. Theorem 5.3 calls Figure 7 a
-PPPRF, which Section 4.1 defines as a PRF with programming, but the paper neither states nor proves
-its pseudorandomness; Corollary 5.4 ("there exists a PRF") relies on it.
+is `ℓout` independent pseudorandom bits XORed with a fixed pad. No theorem of the paper states
+this and no proof shows it: the proof in Appendix B.2 covers privacy only. The paper still calls
+the construction a PRF (the caption of Figure 7; Corollary 5.4, "there exists a PRF"), Section 4.1
+describes a PPPRF informally as a PRF with programming, and Section 6 assumes the pseudorandomness
+of these PPPRFs (Claims C.1 and C.3).
 
 ## Main results
 
@@ -568,8 +570,8 @@ time from the unary security parameter.
 
 Lengths and error: the valid points are those of `P` and there are `outLen n` output bits. The
 advantage of an adversary is at most `outLen n` times the advantage of a reduction against `P`
-plus `2^-n`, negligible since `outLen` is polynomially bounded. Theorem 5.3 calls Figure 7 a PPPRF
-but neither states nor proves its pseudorandomness, which Corollary 5.4 relies on. -/
+plus `2^-n`, negligible since `outLen` is polynomially bounded. The paper calls Figure 7 a PRF
+(its caption and Corollary 5.4) but states this property in no theorem and does not prove it. -/
 theorem parallel_pseudorandom (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
     {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
     (hP : P.IsPPT encMasterKey encProgKey) (hbit : ∀ n, P.outLen n = 1)

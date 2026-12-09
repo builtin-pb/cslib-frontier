@@ -32,26 +32,28 @@ register_result "parallel-pprf" where
     Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded,
     Cslib.Crypto.ProgrammablePRF.parallel_pseudorandom]
   review := .recorded
-  scope := "Figure 7 for every programmable PRF P with one output bit, not only Figure 2: \
-    ℓout = outLen(λ) independent copies of P whose bits are XORed with a uniform ℓout-bit pad, \
-    with outLen computable in unary polynomial time where the paper asks only that ℓout be \
-    polynomially bounded. Programming outputs ⊥ when the programming of some copy does, a case \
-    Figure 7 leaves implicit. The hypotheses are the paper's: P is strict PPT, satisfies \
-    programming correctness and has δ-XOR functional programming privacy, for an arbitrary δ. \
-    The headline is (ℓout·δ)-general functional programming privacy: for every δ′ and every \
-    δ′-random-to-random family F of PPT functions on ℓout-bit words, the advantage of every \
-    uniform strict-PPT adversary is at most ℓout(λ)·δ(λ) + δ′(λ) plus a negligible function \
-    chosen after the adversary, the paper's δ′ + ℓout·δ, with the paper's simulator (ℓout runs \
-    of P's simulator and a uniform pad); the error is below one only if δ < 1/ℓout, which is \
-    not assumed. Random-to-random is in the chosen-member sense of \
-    FunctionFamily.RandomToRandom, a stronger hypothesis on F than the per-member condition of \
-    Definition 4.1; with the simulator named (parallel_functionalProgPrivateWith), F need not \
-    preserve length. The corollaries state the rest of Theorem 5.3: programming correctness with \
-    a negligible error (ℓout polynomially bounded), strict PPT (running times are not stated \
-    beyond that), and the key sizes as a transfer from P (keys of P of at most k encoded bits \
-    give keys of at most ℓout·(4k + 3) + 1; the paper's O(ℓout·λ) and O(λ·ℓout·log n) refer to \
-    Figure 2 on GGM). The last corollary is pseudorandomness, which Theorem 5.3 implies by \
-    calling Figure 7 a PPPRF but neither states nor proves, with advantage at most ℓout times \
-    that of a reduction against P plus 2^-λ. Adversaries are uniform strict PPT, where the \
-    paper's are non-uniform; a programming point outside the domain makes both privacy \
-    experiments output false."
+  scope := "Figure 7, as in the paper, for any programmable PRF P with one output bit: ℓout = \
+    outLen(λ) independent copies of P whose bits are XORed with a uniform ℓout-bit pad, with \
+    outLen computable in unary polynomial time where the paper asks only that ℓout be polynomially \
+    bounded. The domain is that of P, where Figure 7 assumes {0, …, n − 2}. Programming outputs ⊥ \
+    when the programming of some copy does, a case Figure 7 leaves implicit. The hypotheses are \
+    the paper's: P is strict PPT, satisfies programming correctness and has δ-XOR functional \
+    programming privacy, for an arbitrary δ. The headline is (ℓout·δ)-general functional \
+    programming privacy: for every δ′ and every δ′-random-to-random family F of PPT functions on \
+    ℓout-bit words, the advantage of every uniform strict-PPT adversary is at most ℓout(λ)·δ(λ) + \
+    δ′(λ) plus a negligible function chosen after the adversary, the paper's δ′ + ℓout·δ, with the \
+    paper's simulator (ℓout runs of P's simulator and a uniform pad); the error is below one only \
+    if δ < 1/ℓout, which is not assumed. Random-to-random is in the chosen-member sense of \
+    FunctionFamily.RandomToRandom, against uniform distinguishers a stronger hypothesis on F than \
+    the per-member condition of Definition 4.1, and one strict-PPT machine evaluates every member \
+    of F from its index (FunctionFamily.IsPPT); with the simulator named \
+    (parallel_functionalProgPrivateWith), F need not preserve length. The corollaries state the \
+    rest of Theorem 5.3: programming correctness with a negligible error (ℓout polynomially \
+    bounded), strict PPT (running times are not stated beyond that), and the key sizes as a \
+    transfer from P (keys of P of at most k encoded bits give keys of at most ℓout·(4k + 3) + 1; \
+    the paper's O(ℓout·λ) and O(λ·ℓout·log n) refer to Figure 2 on GGM). The last corollary is \
+    pseudorandomness, which the paper asserts only by calling Figure 7 a PRF (its caption and \
+    Corollary 5.4) and does not prove; in the proof the advantage is at most ℓout times that of a \
+    reduction against P plus 2^-λ. Adversaries are uniform strict PPT, where the paper's are \
+    non-uniform; a programming point outside the domain makes both privacy experiments output \
+    false."

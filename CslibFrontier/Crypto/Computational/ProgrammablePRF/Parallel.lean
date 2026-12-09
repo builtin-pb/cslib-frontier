@@ -26,9 +26,8 @@ import CslibFrontier.Tactic.PPT
 The construction of Figure 7 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025]
 (Appendix B): from a programmable PRF `P` with one output bit, run `ℓout = outLen n` independent
 copies and XOR their bits with a uniform pad of `ℓout` bits. Theorem 5.3 is about this
-construction; it needs only the definitions of
-`CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` and holds for every one-bit scheme, not
-only for Figure 2.
+construction. As in the paper, it takes any one-bit scheme, and this file needs only the
+definitions of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`.
 
 ## Main definitions
 
@@ -56,6 +55,8 @@ Corollary 5.4 uses.
 
 ## Deviations from Figure 7 and Theorem 5.3
 
+* **Domain.** Figure 7 assumes the input domain `{0, …, n − 2}` for `n = 2^ℓin`, the domain of
+  Figure 2. Here the valid points are those of the one-bit scheme (`P.valid`).
 * **Failed programming.** Programming outputs `⊥` (`none`) when the programming of some copy
   does; Figure 7 leaves this case implicit.
 * **Key sizes.** Theorem 5.3 states `O(ℓout · λ)` and `O(λ · ℓout · log n)` without naming the

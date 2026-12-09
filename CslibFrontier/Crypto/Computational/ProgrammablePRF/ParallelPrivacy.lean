@@ -49,9 +49,12 @@ random-to-random property.
   parameter; the paper asks only that it be polynomially bounded. Computability makes the
   simulator and the reductions uniform.
 * **Random-to-random families.** `F` is random-to-random in the sense of
-  `FunctionFamily.RandomToRandom`, where the distinguisher chooses the member: a stronger
-  hypothesis on `F` than the per-member condition of Definition 4.1 (module docstring of
-  `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
+  `FunctionFamily.RandomToRandom`, where the distinguisher chooses the member: against uniform
+  distinguishers, a stronger hypothesis on `F` than the per-member condition of Definition 4.1
+  (module docstring of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
+* **Families of PPT functions.** `FunctionFamily.IsPPT` asks one strict-PPT machine to evaluate
+  every member from its index, where the paper says "a family of PPT functions"; the hop reduction
+  evaluates the member the adversary chose.
 * **Length.** With the simulator named, `F` need not preserve length
   (`FunctionFamily.PreservesLength`), which Definition 4.2 assumes.
 * **The hop index** is drawn by bounded rejection sampling (`parallelHopIndex`), which costs `2^-n`
@@ -86,7 +89,8 @@ preserve length (`FunctionFamily.PreservesLength`), which Definition 4.2 assumes
 The number of output bits is computable in polynomial time from the unary security parameter; the
 paper asks only that it be polynomially bounded, and computability makes the simulator uniform.
 `F` is random-to-random in the sense of `FunctionFamily.RandomToRandom`, where the distinguisher
-chooses the member: a stronger hypothesis on `F` than the per-member condition of Definition 4.1.
+chooses the member: against uniform distinguishers, a stronger hypothesis on `F` than the
+per-member condition of Definition 4.1.
 
 Lengths and error: the valid points are those of `P` and there are `outLen n` output bits,
 polynomially many since `outLen` is computable in polynomial time from unary. The error
@@ -146,7 +150,8 @@ The simulator is `parallelSim outLen sim` for a simulator `sim` of `P`
 The number of output bits is computable in polynomial time from the unary security parameter; the
 paper asks only that it be polynomially bounded, and computability makes the simulator uniform.
 `F` is random-to-random in the sense of `FunctionFamily.RandomToRandom`, where the distinguisher
-chooses the member: a stronger hypothesis on `F` than the per-member condition of Definition 4.1.
+chooses the member: against uniform distinguishers, a stronger hypothesis on `F` than the
+per-member condition of Definition 4.1.
 
 Lengths and error: the valid points of `P`, `outLen n` output bits (polynomially many), and the
 δ-loss `outLen n · δ n`, exactly the paper's `ℓout · δ`. It is below one only if
