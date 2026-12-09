@@ -39,7 +39,8 @@ Eurocrypt 2025), stated for uniform strict-PPT adversaries on bit words.
   member from its index.
 * `Cslib.Crypto.FunctionFamily.PreservesLength`: every member maps `outLen n`-bit words to
   `outLen n`-bit words, as the paper's families map `{0,1}^ℓout` to `{0,1}^ℓout`.
-* `Cslib.Crypto.FunctionFamily.RandomToRandom`: δ-random-to-random families (Definition 4.1).
+* `Cslib.Crypto.FunctionFamily.RandomToRandom`: δ-random-to-random families (Definition 4.1), in
+  the chosen-member form.
 * `Cslib.Crypto.xorFamily`: the XOR family `f_Δ(v) = v ⊕ Δ` of Definition 4.2, indexed by `Δ`;
   it preserves length (`xorFamily_preservesLength`) and is `0`-random-to-random.
 * `Cslib.Crypto.ProgrammablePRF.FunctionalProgPrivate`: functional programming privacy
@@ -85,8 +86,8 @@ constructions should state a key-size bound together with privacy.
   form in which the proof of Theorem 5.3 uses the property (its hybrid `Hyb4 → Hyb5` replaces
   `f(v)` by a uniform word for the `f` the privacy adversary chose), and it implies the paper's
   condition for every member chosen by a uniform strict-PPT computation of `1ⁿ`. Against uniform
-  distinguishers it is a stronger hypothesis on a family than the per-member condition. Against
-  the paper's non-uniform distinguishers the per-member condition implies it, since the best
+  distinguishers it is a stronger hypothesis on a family than the per-member condition. The
+  per-member condition against the paper's non-uniform distinguishers implies it, since the best
   member and state can be hardwired: `FunctionFamily.NonuniformRandomToRandom` (in
   `CslibFrontier.Crypto.Computational.Nonuniform.RandomToRandom`) states Definition 4.1 for
   sequences of members, one per parameter, whose indices have polynomially bounded length,

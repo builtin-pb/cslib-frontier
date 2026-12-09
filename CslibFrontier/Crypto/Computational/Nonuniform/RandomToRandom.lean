@@ -24,16 +24,22 @@ non-uniform distinguishers, as in `NonuniformlyIndistinguishable`: a uniform str
 also reads an advice word of polynomially bounded length, chosen for each parameter.
 
 `FunctionFamily.RandomToRandom` (in `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`)
-is the form in which the proof of Theorem 5.3 uses Definition 4.1: a uniform strict-PPT
-distinguisher first chooses the member, with a state, and then receives `f(u)` for a uniform `u`
-or a uniform word. `FunctionFamily.NonuniformRandomToRandom.randomToRandom` derives it from the
-per-member form with the same `δ`, and asks nothing of the family's efficiency. For each parameter,
-some member and state that the first stage can output come within `2⁻ⁿ` of the two-stage
-advantage; that member is the member of the sequence, the encoded state is the advice, and the
-second stage is the test. So a result that assumes `RandomToRandom`, such as general functional
-programming privacy (`ProgrammablePRF.GeneralFunctionalProgPrivate`), applies to every family
-that satisfies Definition 4.1 in the reading below. The converse is not claimed: against uniform
-distinguishers, the chosen-member form need not give the per-member form with advice.
+is the chosen-member form, which the proof of Theorem 5.3 uses (its step from Hybrid 4 to Hybrid 5
+applies Definition 4.1 to the member that the privacy adversary picked), stated against uniform
+strict-PPT distinguishers as everywhere in the library: the distinguisher first chooses the member,
+with a state, and then receives `f(u)` for a uniform `u` or a uniform word. The two names differ in
+both respects: per member with advice here, chosen member without advice there.
+`FunctionFamily.NonuniformRandomToRandom.randomToRandom` derives the chosen-member form from the
+per-member form with the same `δ`, and asks nothing of the family's efficiency. For each
+parameter, some member and state that the first stage can output bound the two-stage advantage by
+the second stage's advantage at that member and state, plus `2⁻ⁿ`; that member is the member of
+the sequence, the encoded state is the advice, and the second stage is the test. So wherever a
+result asks a family to be `RandomToRandom`, as the families over which general functional
+programming privacy (`ProgrammablePRF.GeneralFunctionalProgPrivate`) quantifies must be, every
+family that satisfies Definition 4.1 in the reading below meets that requirement; the result's
+other requirements on the family, such as being PPT and preserving length, remain. The converse,
+from the chosen-member form against uniform distinguishers to the per-member form with advice, is
+not claimed.
 
 ## Main definitions
 
@@ -52,23 +58,30 @@ distinguishers, the chosen-member form need not give the per-member form with ad
 * **Sequences of members.** `f(U_k) ≈_δ U_k` is a condition on ensembles indexed by `λ`, so it
   is read here for sequences of members `member n`, one per parameter, with one negligible function
   for each sequence and each distinguisher. Only sequences whose indices have polynomially bounded
-  encodings are asked, which weakens the condition.
+  encodings under `encIndex` are asked, which weakens the condition; under an encoding with very
+  long codes, fewer sequences are asked.
 * **Distinguishers.** The paper's non-uniform PPT distinguishers are uniform strict PPT tests
   reading the parameter, an advice word and the sample, for every polynomially bounded advice
   family, as in `NonuniformlyIndistinguishable`; the advice may depend on the sequence of members.
-  The test's clock is polynomial in its whole input, as for `IndistinguishableWithAdvice`.
+  The test's clock is polynomial in its whole input, sample included, as for
+  `IndistinguishableWithAdvice`. For the paper's polynomial `ℓout` and members that map
+  `ℓout`-bit words to `ℓout`-bit words, this is polynomial in `n`. On longer samples, outside the
+  paper's range, the test gets more than `poly(n)` time, unlike a polynomial-size circuit, which
+  makes the condition stronger there.
 * **Absolute advantage.** Definition 3.1 bounds `Pr[A(D₁) = 1] − Pr[A(D₂) = 1]`; here the absolute
   difference is bounded, as in `RandomToRandom`. Negating a test's output keeps it strict PPT, so
   the two conditions coincide.
 * **Every parameter.** The bound holds at every `n` with the negligible function chosen after the
   distinguisher, which is equivalent to the paper's bound for sufficiently large `λ` (the "Error
   terms" section of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic`).
-* **Members, lengths and errors.** Members may be randomized, as Section 2 of the paper allows
-  (printed p. 7). They need not map `outLen n`-bit words to `outLen n`-bit words
-  (`FunctionFamily.PreservesLength` is separate), and `δ` is any function, where the paper's lies in
-  `[0, 1)`; at a parameter where `δ n ≥ 1` the bound holds for every family. Definition 4.1 asks
-  nothing of the members' efficiency, and neither does this definition; Definition 4.2 adds that
-  the members are PPT (`FunctionFamily.IsPPT`).
+* **Members, lengths and errors.** Members may be randomized, as the informal description in
+  the paper allows ("efficiently computable, possibly randomized function", Section 2.3, printed
+  p. 7 (PDF p. 10)). They need not map `outLen n`-bit words to `outLen n`-bit words
+  (`FunctionFamily.PreservesLength` is separate), and `δ` is any function, where the paper's lies
+  in `[0, 1)`; at a parameter where `δ n ≥ 1` the bound holds for every family. Definition 4.1
+  itself asks nothing of the members' efficiency, and neither does this definition. The
+  efficiency that Section 2.3 mentions is Definition 4.2's requirement that the members be PPT,
+  which the library states as `FunctionFamily.IsPPT` (one strict-PPT machine for all members).
 
 ## References
 
@@ -127,7 +140,8 @@ theorem nonuniformRandomToRandom_zero_iff {encIndex : Index ↪ List Bool}
   refine forall₂_congr fun _ _ => forall₂_congr fun _ _ => forall₂_congr fun _ _ => ?_
   exact ⟨fun ⟨_, hν, hle⟩ => negligible_of_le hν hle, fun h => ⟨_, h, fun _ => le_rfl⟩⟩
 
-/-- Some first-stage outcome comes within `ε > 0` of the advantage of two mixtures over it. -/
+/-- For every `ε > 0`, some first-stage outcome bounds the advantage of two mixtures over the
+first stage: it is at most the advantage of the two games at that outcome, plus `ε`. -/
 private theorem exists_mem_support_advantage_bind_le {α : Type} (μ : PMF α)
     (game1 game2 : α → Game) {ε : ℝ≥0} (hε : 0 < ε) :
     ∃ a ∈ μ.support, Game.advantage (μ.bind game1) (μ.bind game2) ≤
@@ -176,11 +190,11 @@ private theorem exists_advisedTest
 /-- **The per-member form implies the chosen-member form**: a family that is δ-random-to-random
 against distinguishers with advice is δ-random-to-random against uniform strict-PPT two-stage
 distinguishers that choose the member (`RandomToRandom`), with the same `δ`. For each `n`, some
-member `i` and state `s` that the first stage can output bring the two-stage advantage within
-`2⁻ⁿ` of the second stage's advantage, on state `s`, in distinguishing `f_i(U)` from `U`. The
+member `i` and state `s` that the first stage can output bound the two-stage advantage by the
+second stage's advantage, on state `s`, in distinguishing `f_i(U)` from `U`, plus `2⁻ⁿ`. The
 sequence of these members, which the first stage's strict-PPT bound keeps polynomially bounded,
 and the advice `n ↦ encσ s` are chosen, not computed; the second stage reading the encoded state
-is a strict PPT advised test. The family need not be efficient. -/
+is a strict PPT advised test. The family need not be efficient or preserve length. -/
 theorem NonuniformRandomToRandom.randomToRandom {F : FunctionFamily Index} {outLen : ℕ → ℕ}
     {δ : ℕ → ℝ≥0} (h : F.NonuniformRandomToRandom encIndex outLen δ) :
     F.RandomToRandom encIndex outLen δ := by
