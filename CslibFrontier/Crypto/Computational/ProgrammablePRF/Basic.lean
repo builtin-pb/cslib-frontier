@@ -84,9 +84,10 @@ constructions should state a key-size bound together with privacy.
   `f(U) ≈_δ U` for every `f ∈ F`. Here the distinguisher first chooses the index of `f` (a two-stage
   adversary, with state), then receives `f(u)` for uniform `u` or a fresh uniform word. This is the
   form in which the proof of Theorem 5.3 uses the property (its hybrid `Hyb4 → Hyb5` replaces
-  `f(v)` by a uniform word for the `f` the privacy adversary chose), and it implies the paper's
-  condition for every member chosen by a uniform strict-PPT computation of `1ⁿ`. Against uniform
-  distinguishers it is a stronger hypothesis on a family than the per-member condition. The
+  `f(v)` by a uniform word for the `f` the privacy adversary chose). It implies the per-member
+  condition against uniform strict-PPT distinguishers for every sequence of members that a uniform
+  strict-PPT machine computes from `1ⁿ`. Against uniform distinguishers it is a stronger
+  hypothesis on a family than the per-member condition. The
   per-member condition against the paper's non-uniform distinguishers implies it, since the best
   member and state can be hardwired: `FunctionFamily.NonuniformRandomToRandom` (in
   `CslibFrontier.Crypto.Computational.Nonuniform.RandomToRandom`) states Definition 4.1 for

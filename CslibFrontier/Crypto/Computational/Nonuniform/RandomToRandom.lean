@@ -110,7 +110,11 @@ test distinguishes `f(u)`, for `f` the member `member n` and a uniform `u` of `o
 from a uniform `outLen n`-bit word with advantage at most `δ n` plus a negligible function. It
 implies `RandomToRandom` with the same `δ` (`NonuniformRandomToRandom.randomToRandom`). At `δ = 0`
 it is `NonuniformlyIndistinguishable` of `f(U)` and `U` for each sequence of members
-(`nonuniformRandomToRandom_zero_iff`). The deviations are listed in the module docstring. -/
+(`nonuniformRandomToRandom_zero_iff`). Deviations from Definition 4.1, detailed in the module
+docstring: only sequences of members with polynomially bounded encodings are asked; the test's
+clock is polynomial in its whole input, sample included; the bound holds at every parameter, for
+the absolute advantage; and members may be randomized and need not preserve length, and `δ` is any
+function. -/
 def NonuniformRandomToRandom (encIndex : Index ↪ List Bool) (F : FunctionFamily Index)
     (outLen : ℕ → ℕ) (δ : ℕ → ℝ≥0) : Prop :=
   ∀ member : ℕ → Index, PolynomiallyBounded (fun n => (encIndex (member n)).length) →
