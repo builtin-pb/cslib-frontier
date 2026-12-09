@@ -96,6 +96,44 @@ private noncomputable def privacyToCopath {σ : Type}
 
 variable (generator : List Bool → List Bool)
 
+/-- Against `privacyToCopath`, a co-path experiment that challenges a point with `challenge point`
+is the ideal programming privacy experiment for a simulator that runs `challenge` on a uniform
+ball padded to `n` bits and adds a uniform offset and padding key, once balls fit in the GGM depth:
+on a valid point the padded ball has `n` bits, and on an invalid point both experiments reject. -/
+private theorem eval_progPrivIdealGame_eq_copath {σ : Type}
+    (adversary : ℕ → TwoStage Unit (List Bool × List Bool) (Option SmallDomainProgKey) Bool σ)
+    (n : ℕ) (ha : ballBits n ≤ n) (challenge : List Bool → ProbComp PuncturedKeyWord)
+    {sim : ℕ → ProbComp SmallDomainProgKey}
+    (hsim : ProbComp.eval (sim n) = ProbComp.eval (do
+      let ball ← BitString.sampleList (ballBits n)
+      let punctured ← challenge (padTo n ball)
+      let offset ← BitString.sampleList (binBits n)
+      let padding ← BitString.sampleList n
+      pure ⟨punctured, padding, offset⟩)) :
+    ProbComp.eval ((smallDomainPRF generator binBits ballBits).progPrivIdealGame sim adversary n) =
+      ProbComp.eval (do
+        let (point, state) ← (privacyToCopath binBits ballBits adversary n).choose ()
+        if point.length = n then
+          let punctured ← challenge point
+          (privacyToCopath binBits ballBits adversary n).guess state punctured
+        else pure false) := by
+  simp only [ProgrammablePRF.progPrivIdealGame, privacyToCopath, ProbComp.eval_bind,
+    ProbComp.eval_pure, PMF.bind_bind, PMF.pure_bind]
+  congr 1
+  funext ⟨⟨x, Δ⟩, state⟩
+  dsimp only
+  by_cases hvalid : (smallDomainPRF generator binBits ballBits).valid n x = true
+  · have hvalid' : (x.length == binBits n && x != List.replicate (binBits n) true) = true :=
+      hvalid
+    simp only [hvalid, hvalid', ↓reduceIte, hsim, ProbComp.eval_bind, ProbComp.eval_pure,
+      BitString.eval_sampleList, PMF.bind_bind, PMF.pure_bind]
+    refine PMF.bind_congr_on_support (uniformList (ballBits n)) _ _ fun ball hball => ?_
+    simp only [length_padTo ((length_of_mem_support_uniformList hball).trans_le ha), ↓reduceIte,
+      ProbComp.eval_bind, BitString.eval_sampleList]
+  · have hvalid' : ¬(x.length == binBits n && x != List.replicate (binBits n) true) = true :=
+      hvalid
+    simp [hvalid, hvalid', PMF.bind_const]
+
 /-- The ideal programming privacy experiment with `smallDomainSim` is the real co-path experiment
 against `privacyToCopath`, once balls fit in the GGM depth. -/
 private theorem eval_progPrivIdealGame_smallDomainSim_eq_copathReal {σ : Type}
@@ -105,28 +143,12 @@ private theorem eval_progPrivIdealGame_smallDomainSim_eq_copathReal {σ : Type}
         (smallDomainSim generator binBits ballBits) adversary n) =
       ProbComp.eval (pprfCopathRealGame generator (fun n => n)
         (privacyToCopath binBits ballBits adversary) n) := by
-  simp only [ProgrammablePRF.progPrivIdealGame, pprfCopathRealGame, privacyToCopath,
-    smallDomainSim, ProbComp.eval_bind, ProbComp.eval_pure, PMF.bind_bind, PMF.pure_bind]
-  congr 1
-  funext ⟨⟨x, Δ⟩, state⟩
-  dsimp only
-  have hpad : ∀ ball ∈ (uniformList (ballBits n)).support, (padTo n ball).length = n :=
-    fun ball hball => length_padTo ((length_of_mem_support_uniformList hball).trans_le ha)
-  by_cases hvalid : (smallDomainPRF generator binBits ballBits).valid n x = true
-  · have hvalid' : (x.length == binBits n && x != List.replicate (binBits n) true) = true :=
-      hvalid
-    simp only [hvalid, hvalid', ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_pure,
-      BitString.eval_sampleList, PMF.bind_bind, PMF.pure_bind]
-    rw [PMF.bind_congr_on_support (uniformList (ballBits n)) _
-      (fun ball => (uniformList n).bind fun key => (uniformList (binBits n)).bind fun offset =>
-        (uniformList n).bind fun padding => ProbComp.eval ((adversary n).guess state
-          (some ⟨ggmPunctureWord generator key (padTo n ball), padding, offset⟩)))
-      fun ball hball => by
-        simp only [hpad ball hball, ↓reduceIte, ProbComp.eval_bind, BitString.eval_sampleList]]
+  rw [eval_progPrivIdealGame_eq_copath binBits ballBits generator adversary n ha
+    (fun point => do let key ← BitString.sampleList n; pure (ggmPunctureWord generator key point))]
+  · simp only [pprfCopathRealGame, bind_assoc, pure_bind]
+  · simp only [smallDomainSim, ProbComp.eval_bind, ProbComp.eval_pure, BitString.eval_sampleList,
+      PMF.bind_bind, PMF.pure_bind]
     pmf_swap
-  · have hvalid' : ¬(x.length == binBits n && x != List.replicate (binBits n) true) = true :=
-      hvalid
-    simp [hvalid, hvalid', PMF.bind_const]
 
 /-- The ideal programming privacy experiment with `smallDomainRandomSim` is the ideal co-path
 experiment against `privacyToCopath`, once balls fit in the GGM depth. -/
@@ -137,23 +159,10 @@ private theorem eval_progPrivIdealGame_randomSim_eq_copathIdeal {σ : Type}
         (smallDomainRandomSim binBits ballBits) adversary n) =
       ProbComp.eval (pprfCopathIdealGame (fun n => n)
         (privacyToCopath binBits ballBits adversary) n) := by
-  simp only [ProgrammablePRF.progPrivIdealGame, pprfCopathIdealGame, privacyToCopath,
-    smallDomainRandomSim, ProbComp.eval_bind, ProbComp.eval_pure, PMF.bind_bind, PMF.pure_bind]
-  congr 1
-  funext ⟨⟨x, Δ⟩, state⟩
-  dsimp only
-  have hpad : ∀ ball ∈ (uniformList (ballBits n)).support, (padTo n ball).length = n :=
-    fun ball hball => length_padTo ((length_of_mem_support_uniformList hball).trans_le ha)
-  by_cases hvalid : (smallDomainPRF generator binBits ballBits).valid n x = true
-  · have hvalid' : (x.length == binBits n && x != List.replicate (binBits n) true) = true :=
-      hvalid
-    simp only [hvalid, hvalid', ↓reduceIte, ProbComp.eval_bind, ProbComp.eval_pure,
-      BitString.eval_sampleList, PMF.bind_bind, PMF.pure_bind]
-    refine PMF.bind_congr_on_support (uniformList (ballBits n)) _ _ fun ball hball => ?_
-    simp only [hpad ball hball, ↓reduceIte, ProbComp.eval_bind, BitString.eval_sampleList]
-  · have hvalid' : ¬(x.length == binBits n && x != List.replicate (binBits n) true) = true :=
-      hvalid
-    simp [hvalid, hvalid', PMF.bind_const]
+  rw [eval_progPrivIdealGame_eq_copath binBits ballBits generator adversary n ha (fun point => do
+    let copath ← OracleComp.replicate n (BitString.sampleList n); pure ⟨point, copath⟩)]
+  · simp only [pprfCopathIdealGame, bind_assoc, pure_bind]
+  · simp only [smallDomainRandomSim, bind_assoc, pure_bind]
 
 end Cslib.Crypto.GGM
 

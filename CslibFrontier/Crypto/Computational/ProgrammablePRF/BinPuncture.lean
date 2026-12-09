@@ -12,6 +12,7 @@ public import CslibFrontier.Crypto.Computational.PuncturablePRF.Security
 public import CslibFrontier.Crypto.Game.CloseTo
 public import CslibFrontier.Probability.BallsIntoBins
 import CslibFrontier.Probability.PMF.Bind
+import CslibFrontier.Probability.PMF.Pointwise
 import CslibFrontier.Tactic.PMFSwap
 import CslibFrontier.Tactic.UniformRelabel
 
@@ -231,19 +232,14 @@ private theorem uniformOfFintype_map_getElem {γ : Type*} [DecidableEq γ] (l : 
     (PMF.uniformOfFintype (Fin l.length)).map (fun j => l[j]) =
       PMF.uniformOfFinset l.toFinset hne := by
   ext x
-  rw [PMF.map_apply, PMF.uniformOfFinset_apply, List.toFinset_card_of_nodup hl]
+  rw [PMF.uniformOfFinset_apply, List.toFinset_card_of_nodup hl]
   by_cases hx : x ∈ l.toFinset
-  · rw [ite_eq_left hx]
-    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem (List.mem_toFinset.1 hx)
-    rw [tsum_eq_single (⟨j, hj⟩ : Fin l.length)]
-    · simp [PMF.uniformOfFintype_apply]
-    · intro j' hj'
-      refine ite_eq_right fun h => hj' (Fin.ext ?_)
-      exact ((hl.getElem_inj_iff).1 h).symm
-  · rw [ite_eq_right hx]
-    refine (tsum_congr fun a => ite_eq_right fun h => hx ?_).trans tsum_zero
-    rw [h]
-    exact List.mem_toFinset.2 (List.getElem_mem _)
+  · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem (List.mem_toFinset.1 hx)
+    rw [ite_eq_left hx, PMF.map_apply_eq_of_unique _ (f := fun i : Fin l.length => l[i])
+      (b := l[j]) (a₀ := ⟨j, hj⟩) rfl fun j' _ h => Fin.ext ((hl.getElem_inj_iff).1 h)]
+    simp [PMF.uniformOfFintype_apply]
+  · rw [ite_eq_right hx, PMF.map_apply_eq_zero_of_forall_ne _ fun j _ h =>
+      hx (by rw [← h]; exact List.mem_toFinset.2 (List.getElem_mem _))]
 
 /-- A uniform index into the image of a list without duplicates gives the image of a uniform
 element. -/
@@ -271,13 +267,8 @@ private theorem closeTo_sampleUniformFinTrials (L : ℕ) [NeZero L] (trials : �
   cases o with
   | none => simp [PMF.map_apply]
   | some i =>
-    have hmap : ((PMF.uniformOfFintype (Fin L)).map some) (some i) =
-        PMF.uniformOfFintype (Fin L) i := by
-      rw [PMF.map_apply, tsum_eq_single i]
-      · simp
-      · intro j hj
-        simp [Ne.symm hj]
-    rw [ProbComp.eval_sampleUniformFinTrials_some, hmap]
+    rw [ProbComp.eval_sampleUniformFinTrials_some,
+      PMF.map_apply_eq_of_unique _ rfl fun _ _ h => Option.some.inj h]
     gcongr
 
 /-- The challenge of Alt for a ball and its bin before the offset, with the offset that puts the
