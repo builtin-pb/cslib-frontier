@@ -18,9 +18,10 @@ set_option linter.privateModule false
 # Checked tests for the parallel construction of Figure 7
 
 Exercises `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`, `…ParallelCorrect` and
-`…ParallelPrivacy` as a client with a satisfying instance of every hypothesis of Theorem 5.3
-(`parallel_programmingCorrect`, `parallel_functionalProgPrivate_of_nonuniformRandomToRandom`) and of
-its chosen-member step `parallel_generalFunctionalProgPrivate`.
+`…ParallelPrivacy` as a client with a satisfying instance of every hypothesis of Theorem 5.3's
+correctness and privacy claims (`parallel_programmingCorrect`,
+`parallel_functionalProgPrivate_of_nonuniformRandomToRandom`) and of the chosen-member step of the
+latter, `parallel_generalFunctionalProgPrivate`.
 
 The one-bit scheme `pointBit` and its efficiency, correctness and `0`-XOR privacy certificates come
 from `CslibFrontierTests.Crypto.ProgrammablePRF`. They give `parallel pointBit outLen` programming
@@ -56,7 +57,7 @@ example (outLen : ℕ → ℕ) (houtLen : PolynomiallyBounded outLen) :
     (pointBit.parallel outLen).ProgrammingCorrect :=
   parallel_programmingCorrect pointBit outLen (fun _ => rfl) pointBit_programmingCorrect houtLen
 
-/-- The chosen-member step of Theorem 5.3 (`parallel_generalFunctionalProgPrivate`) applies to
+/-- The chosen-member step of the privacy claim (`parallel_generalFunctionalProgPrivate`) applies to
 `pointBit`: every polynomial-time number of copies has general functional programming privacy
 with δ-loss `0`. -/
 example (outLen : ℕ → ℕ) (houtLen : ComputableInPolyTime outLen encUnary encUnary) :

@@ -13,7 +13,7 @@ import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPseudorandom
 
 /-!
-# Parallel copies of a one-bit programmable PRF with a random pad (Figure 7, Theorem 5.3)
+# Privacy of parallel copies of a one-bit programmable PRF with a random pad (Figure 7)
 -/
 
 register_result "parallel-pprf" where
@@ -21,7 +21,7 @@ register_result "parallel-pprf" where
     pad (Figure 7), have (ℓout·δ)-general functional programming privacy"
   topic := "cryptography"
   sources := [
-    { paper := GhoshalZhouShiPeng2025, theorem := "Theorem 5.3",
+    { paper := GhoshalZhouShiPeng2025, theorem := "Theorem 5.3 (the privacy claim)",
       locator := "ePrint 2025/300, PDF of 20 February 2025 (46 pp.), Section 5.2, printed p. 14 \
         (PDF p. 17); Figure 7 and the proof in Appendix B.2, printed pp. 30-32 \
         (PDF pp. 33-35); Definitions 4.1 and 4.2, printed pp. 11-12 (PDF pp. 14-15)" }
@@ -50,24 +50,23 @@ register_result "parallel-pprf" where
     polynomially bounded encodings, uniform strict-PPT tests with polynomially bounded advice; the \
     bridge FunctionFamily.NonuniformRandomToRandom.randomToRandom derives the chosen-member form \
     FunctionFamily.RandomToRandom that the proof uses (its step Hyb4 → Hyb5), with the same δ′. \
-    Programming correctness holds with a negligible error for every polynomially bounded ℓout. \
-    Remaining deviations from Theorem 5.3: the performance bounds are a key-size transfer from P \
-    (keys of P of at most k encoded bits give keys of at most ℓout·(4k + 3) + 1; the paper's \
-    O(ℓout·λ) and O(λ·ℓout·log n), for a domain of n = 2^ℓin points, are read as ℓout times the \
-    key sizes of Figure 2 on GGM, and Figure 2 as formalized has programmed keys quadratic in λ \
-    (entry small-domain-pprf), so with it the transfer gives programmed keys of ℓout times a \
-    quadratic in λ, instead of O(λ·ℓout·log n)) and strict PPT in place of the running time \
-    O(ℓout·n·log n/δ²)·T_PRG(λ); the adversaries of the δ-XOR privacy assumed of P and of the \
-    privacy concluded are uniform strict PPT, where the paper's are non-uniform, while the \
-    distinguishers of Definition 4.1 have polynomially bounded advice; the domain is that of P, \
-    where Figure 7 assumes {0, …, n−2}; for privacy, outLen is computable in unary polynomial \
-    time, where the paper asks only that ℓout be polynomially bounded; one strict-PPT machine \
-    evaluates every member of F from its index (FunctionFamily.IsPPT); the setting deviations of \
+    Programming correctness holds with a negligible error for every polynomially bounded ℓout. The \
+    registered theorem is the privacy claim of Theorem 5.3. The theorem's explicit key-size and \
+    running-time bounds, O(ℓout·λ) and O(λ·ℓout·log n) bits and O(ℓout·n·log n/δ²)·T_PRG(λ) for a \
+    domain of n = 2^ℓin points, are not proved and stay open in #12289. Proved instead are strict \
+    PPT and a key-size transfer from P (keys of P of at most k encoded bits give keys of at most \
+    ℓout·(4k + 3) + 1); with Figure 2 as formalized, whose programmed keys are quadratic in λ \
+    (entry small-domain-pprf), it gives programmed keys of ℓout times a quadratic in λ. Deviations \
+    of the privacy claim: the adversaries of the δ-XOR privacy assumed of P and of the privacy \
+    concluded are uniform strict PPT, where the paper's are non-uniform, while the distinguishers \
+    of Definition 4.1 have polynomially bounded advice; the domain is that of P, where Figure 7 \
+    assumes {0, …, n−2}; for privacy, outLen is computable in unary polynomial time, where the \
+    paper asks only that ℓout be polynomially bounded; one strict-PPT machine evaluates every \
+    member of F from its index (FunctionFamily.IsPPT); the setting deviations of \
     ProgrammablePRF.Basic apply (deterministic evaluation, lengths fixed before the simulator, \
     members named by their index). Programming outputs ⊥ when the programming of some copy does, a \
     case Figure 7 leaves implicit, and a programming point outside the domain makes both privacy \
-    experiments output false. The registered theorem is the privacy claim; the corollaries are \
-    programming correctness, which Theorem 5.3 also claims, the chosen-member forms of privacy \
-    (with the simulator named, F need not preserve length), the bridge, strict PPT, the key-size \
-    transfer and pseudorandomness, which the paper asserts only by calling Figure 7 a PRF (its \
-    caption and Corollary 5.4) and does not prove."
+    experiments output false. The corollaries are programming correctness, which Theorem 5.3 also \
+    claims, the chosen-member forms of privacy (with the simulator named, F need not preserve \
+    length), the bridge, strict PPT, the key-size transfer and pseudorandomness, which the paper \
+    asserts only by calling Figure 7 a PRF (its caption and Corollary 5.4) and does not prove."
