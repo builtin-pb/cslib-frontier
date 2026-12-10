@@ -109,9 +109,8 @@ correctness, strict PPT, key-size transfer and pseudorandomness.
   bounded advice. The bridge `Cslib.Crypto.FunctionFamily.NonuniformRandomToRandom.randomToRandom`
   derives the chosen-member form `Cslib.Crypto.FunctionFamily.RandomToRandom` that the proof of
   Theorem 5.3 uses (its step from Hybrid 4 to Hybrid 5), with the same `δ′`. One strict-PPT machine
-  evaluates every member of `F` from its index (`FunctionFamily.IsPPT`). With the simulator named,
-  `F` need not preserve length, which Definition 4.2 assumes. The library's
-  `GeneralFunctionalProgPrivate`, in
+  evaluates every member of `F` from its index (`FunctionFamily.IsPPT`). `F` need not preserve
+  length, which Definition 4.2 assumes. The library's `GeneralFunctionalProgPrivate`, in
   `PseudorandomGenerator.smallDomainParallel_generalFunctionalProgPrivate`, quantifies over the
   length-preserving chosen-member families, which by the bridge include every length-preserving
   family of Definition 4.1.
