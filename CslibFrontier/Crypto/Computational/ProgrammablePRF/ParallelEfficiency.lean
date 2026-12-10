@@ -33,8 +33,6 @@ so do the two reductions of the privacy proof (`…ParallelHybrids`).
   `Cslib.Crypto.ProgrammablePRF.isPPT_parallelRtrReduction`: the reductions of the proof of
   Theorem 5.3 are uniform strict PPT when the scheme, its simulator, the family and the privacy
   adversary are.
-* `Cslib.Crypto.xorFamily_isPPT`: the XOR family, for which the hop reduction attacks the one-bit
-  scheme, is a family of PPT functions.
 * `Cslib.Crypto.ProgrammablePRF.computableInPolyTime_evalBits`: the copies' first bits at a
   point, which the pseudorandomness reduction of `…ParallelPseudorandom` computes.
 
@@ -219,12 +217,5 @@ theorem isPPT_parallelHopReduction {encIndex : Index ↪ List Bool} {encσ : σ 
   ppt
 
 end ProgrammablePRF
-
-/-- The XOR family is a family of PPT functions ([GhoshalZhouShiPeng2025], Definition 4.2) when its
-width is computable in polynomial time from the unary security parameter: one strict-PPT machine
-evaluates every member `f_Δ` from its index `Δ`. -/
-theorem xorFamily_isPPT {outLen : ℕ → ℕ} (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    (xorFamily outLen).IsPPT encBits := by
-  realize_ppt [FunctionFamily.IsPPT, xorFamily]
 
 end Cslib.Crypto
