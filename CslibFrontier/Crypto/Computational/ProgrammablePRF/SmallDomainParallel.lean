@@ -20,7 +20,7 @@ import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPseudorandom
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.SmallDomainSecurity
 
 /-!
-# Figure 7 on Figure 2 from a one-way function (Corollary 5.4)
+# Figure 7 on Figure 2 from a one-way function (the PRF and privacy claims of Corollary 5.4)
 
 Corollary 5.4 of Ghoshal, Zhou, Shi and Peng [GhoshalZhouShiPeng2025] (Section 5.2): if one-way
 functions exist, there is a PRF with `δ̃`-general functional programming privacy with respect to a
@@ -34,7 +34,9 @@ code), `n = 2 ^ binBits λ` for the number of bins, `m = 2 ^ ballBits λ` for th
 `δ̃ = ℓout · δ = ℓout · √(n/m)`; the error here is `ℓout · √(n/m)/2`, half of it, as in Theorem 5.1
 here. The simulator outputs uniform strings by definition: per copy those of Corollary 5.2
 (`Cslib.Crypto.GGM.smallDomainRandomSim`), and a uniform pad
-(`Cslib.Crypto.ProgrammablePRF.parallelSim`).
+(`Cslib.Crypto.ProgrammablePRF.parallelSim`). This module proves the corollary's PRF and privacy
+claims and its bound on normal keys; its bounds on programmed keys and on running time stay open in
+#12289 (last two deviations below).
 
 ## Parameters
 Section 5.1 sets `m = n/δ²` for `δ`-security, so Corollary 5.4 takes `m = ℓout² · n / δ̃²` for its
@@ -58,11 +60,12 @@ which is not formalized.
 
 ## Main results
 
-* `Cslib.Crypto.OneWay.exists_smallDomainParallel`: Corollary 5.4 from a one-way function, the
-  paper's assumption. One generator serves every choice of `binBits`, `ballBits` and `outLen` that
-  satisfies the hypotheses above, with efficiency, key sizes, pseudorandomness, programming
-  correctness, a strict-PPT simulator (which outputs uniform strings by definition), privacy with
-  that simulator for the families of Definition 4.1, and the bound `1/(2√λ)` on the error.
+* `Cslib.Crypto.OneWay.exists_smallDomainParallel`: the PRF and privacy claims of Corollary 5.4 from
+  a one-way function, the paper's assumption. One generator serves every choice of `binBits`,
+  `ballBits` and `outLen` that satisfies the hypotheses above, with efficiency, key sizes,
+  pseudorandomness, programming correctness, a strict-PPT simulator (which outputs uniform strings
+  by definition), privacy with that simulator for the families of Definition 4.1, and the bound
+  `1/(2√λ)` on the error.
 * `Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_secure`: the same for every secure
   length-doubling generator.
 * `Cslib.Crypto.PseudorandomGenerator.smallDomainParallel_generalFunctionalProgPrivate`: privacy in
@@ -129,17 +132,16 @@ correctness, strict PPT, key-size transfer and pseudorandomness.
   zeros that pad each ball to `λ` bits. The ideal experiment hands it to the adversary as `some sk`,
   as it hands over every simulated key.
 * **Key sizes.** The paper's bullets are "a normal key has size `O(ℓout · λ)`" and "a programmed key
-  has size `O(λ · ℓout · log n)`". Here a master key has at most
-  `ℓout · (16 λ + 4 log n + 11) + 1` encoded bits, which is `O(ℓout · λ)` as in the paper since `n`
-  is polynomially bounded, and a programmed key at most
-  `ℓout · ((16 λ + 24) · max λ (log m) + 8 λ + 4 log n + 19) + 1`, which is
+  has size `O(λ · ℓout · log n)`". Here a master key has at most `ℓout · (16 λ + 4 log n + 11) + 1`
+  encoded bits, which is `O(ℓout · λ)` as in the paper since `n` is polynomially bounded, and a
+  programmed key at most `ℓout · ((16 λ + 24) · max λ (log m) + 8 λ + 4 log n + 19) + 1`, which is
   `ℓout · (16 λ² + 32 λ + 4 log n + 19) + 1` once `m ≤ 2 ^ λ` (for all large `λ`, as `m` is
   polynomially bounded): `O(ℓout · λ²)` because of the padded tree, instead of the paper's
-  `O(λ · ℓout · log n)` (#12289). The constant factors come from the encodings: the copies' keys are
-  framed as list elements and the list is framed again as a field.
-* **Running time.** The bound `O(n · log n · ℓout³ / δ̃²) · T_PRG(λ)` is not formalized; the
-  results state only that the scheme's algorithms are strict PPT. With the padded tree, evaluating a
-  ball costs `max λ (log m)` generator calls instead of `log m`.
+  `O(λ · ℓout · log n)`, which stays open in #12289. The constant factors come from the encodings:
+  the copies' keys are framed as list elements and the list is framed again as a field.
+* **Running time.** The bound `O(n · log n · ℓout³ / δ̃²) · T_PRG(λ)` is not formalized and stays
+  open in #12289; the results state only that the scheme's algorithms are strict PPT. With the
+  padded tree, evaluating a ball costs `max λ (log m)` generator calls instead of `log m`.
 
 ## References
 
@@ -187,12 +189,12 @@ private theorem outLen_mul_binBallError_le {binBits ballBits outLen : ℕ → �
     _ = (2 * NNReal.sqrt n)⁻¹ := by
         rw [NNReal.sqrt_inv, mul_inv, div_eq_mul_inv, mul_comm]
 
-/-- **Corollary 5.4** ([GhoshalZhouShiPeng2025], Section 5.2) from a secure length-doubling
-generator, for Figure 7 on Figure 2 on GGM with balls padded to `λ` bits, which makes programmed
-keys `O(ℓout · λ²)` bits instead of the paper's `O(λ · ℓout · log n)` (#12289). Take
-`n = 2 ^ binBits` bins, `m = 2 ^ ballBits` balls and `ℓout = outLen` output bits, with `binBits`,
-`ballBits` and `outLen` computable in polynomial time from unary, `m` polynomially bounded and
-`max (ℓout², 1) · n · λ ≤ m` for all large `λ`. Then
+/-- **The PRF and privacy claims of Corollary 5.4** ([GhoshalZhouShiPeng2025], Section 5.2) from a
+secure length-doubling generator, for Figure 7 on Figure 2 on GGM with balls padded to `λ` bits,
+which makes programmed keys `O(ℓout · λ²)` bits instead of the paper's `O(λ · ℓout · log n)` (open
+in #12289). Take `n = 2 ^ binBits` bins, `m = 2 ^ ballBits` balls and `ℓout = outLen` output bits,
+with `binBits`, `ballBits` and `outLen` computable in polynomial time from unary, `m` polynomially
+bounded and `max (ℓout², 1) · n · λ ≤ m` for all large `λ`. Then
 `parallel (smallDomainPRF generator binBits ballBits) outLen` has:
 1. strict-PPT algorithms (`ProgrammablePRF.IsPPT`), with master keys encoded by
    `encParallelKey encSmallDomainKey` and programmed keys by
@@ -307,13 +309,14 @@ theorem PseudorandomGenerator.smallDomainParallel_generalFunctionalProgPrivate
     hgenerator.smallDomainPRF_secure hdouble hbinBits hballBits hballs hmany
   exact parallel_generalFunctionalProgPrivate _ outLen hP (fun _ => rfl) hcorrect hprivate houtLen
 
-/-- **Corollary 5.4** ([GhoshalZhouShiPeng2025], Section 5.2) **from a one-way function**, the
-paper's assumption, for Figure 7 on Figure 2 on GGM with balls padded to `λ` bits, which makes
-programmed keys `O(ℓout · λ²)` bits instead of the paper's `O(λ · ℓout · log n)` (#12289). If a
-one-way function exists, then there is a generator such that, for all `n = 2 ^ binBits` bins,
-`m = 2 ^ ballBits` balls and `ℓout = outLen` output bits with `binBits`, `ballBits` and `outLen`
-computable in polynomial time from unary, `m` polynomially bounded and `max (ℓout², 1) · n · λ ≤ m`
-for all large `λ`, the scheme `parallel (smallDomainPRF generator binBits ballBits) outLen` is:
+/-- **The PRF and privacy claims of Corollary 5.4** ([GhoshalZhouShiPeng2025], Section 5.2) **from a
+one-way function**, the paper's assumption, for Figure 7 on Figure 2 on GGM with balls padded to `λ`
+bits, which makes programmed keys `O(ℓout · λ²)` bits instead of the paper's `O(λ · ℓout · log n)`
+(open in #12289). If a one-way function exists, then there is a generator such that, for all
+`n = 2 ^ binBits` bins, `m = 2 ^ ballBits` balls and `ℓout = outLen` output bits with `binBits`,
+`ballBits` and `outLen` computable in polynomial time from unary, `m` polynomially bounded and
+`max (ℓout², 1) · n · λ ≤ m` for all large `λ`, the scheme
+`parallel (smallDomainPRF generator binBits ballBits) outLen` is:
 1. strict PPT, with master keys encoded by `encParallelKey encSmallDomainKey` and programmed keys by
    `encParallelProgKey encSmallDomainProgKey`;
 2. with master keys of at most `ℓout · (16 λ + 4 log n + 11) + 1` encoded bits, the paper's
@@ -339,11 +342,11 @@ Compared with the paper: the number of balls is bounded below as above, in place
 `m = ℓout² · n / δ̃²`; the error is half the paper's `δ̃`; Figure 2 is as formalized in
 `smallDomainPRF` (GGM trees of depth `max λ (log m)` on padded inputs, bins read from leaf prefixes,
 a capped sampler for the programmed ball); the running time `O(n · log n · ℓout³ / δ̃²) · T_PRG(λ)`
-is stated only as strict PPT; the one-way function is secure against uniform strict-PPT adversaries,
-and the pseudorandomness and privacy concluded hold against them, where the paper's adversaries are
-non-uniform; `ℓout` is computable in polynomial time; and Definition 4.1, the setting (including
-programming points outside the domain) and the simulator's random string are read as in the module
-documentation. -/
+is stated only as strict PPT and stays open in #12289; the one-way function is secure against
+uniform strict-PPT adversaries, and the pseudorandomness and privacy concluded hold against them,
+where the paper's adversaries are non-uniform; `ℓout` is computable in polynomial time; and
+Definition 4.1, the setting (including programming points outside the domain) and the simulator's
+random string are read as in the module documentation. -/
 theorem OneWay.exists_smallDomainParallel {f : List Bool → List Bool} (hf : OneWay f) :
     ∃ generator : List Bool → List Bool, ∀ {binBits ballBits outLen : ℕ → ℕ},
       ComputableInPolyTime binBits encUnary encUnary →
