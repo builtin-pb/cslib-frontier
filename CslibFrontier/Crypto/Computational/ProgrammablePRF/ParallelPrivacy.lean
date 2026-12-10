@@ -15,7 +15,7 @@ import CslibFrontier.Crypto.Game.Hop
 import CslibFrontier.Tactic.Negligible
 
 /-!
-# Privacy of Figure 7 (Theorem 5.3)
+# Privacy of Figure 7 (the privacy claim of Theorem 5.3)
 
 This module proves the general functional programming privacy claim of Theorem 5.3 of Ghoshal, Zhou,
 Shi and Peng [GhoshalZhouShiPeng2025] for the construction of Figure 7
@@ -28,10 +28,10 @@ with error `ℓout · δ + δ′`: the paper's `(ℓout · δ)`-general function
 proof takes the random-to-random property in the chosen-member form `FunctionFamily.RandomToRandom`,
 because its step from Hybrid 4 to Hybrid 5 applies the property to the member that the adversary
 picked at run time; `FunctionFamily.NonuniformRandomToRandom.randomToRandom` derives that form from
-Definition 4.1's, for every family. Programming correctness, the theorem's other claim, is
-`Cslib.Crypto.ProgrammablePRF.parallel_programmingCorrect`. The theorem's performance bounds are
-stated only as a key-size transfer and strict PPT (below). The results entry `parallel-pprf`
-registers the theorem.
+Definition 4.1's, for every family. The results entry `parallel-pprf` registers this claim. Of the
+theorem's other claims, programming correctness is
+`Cslib.Crypto.ProgrammablePRF.parallel_programmingCorrect`, and the explicit key-size and
+running-time bounds stay open in #12289 (below).
 
 ## Main results
 
@@ -60,13 +60,15 @@ random-to-random property.
 ## Deviations from Theorem 5.3
 
 * **Random-to-random families.** Definition 4.1 is read as
-  `FunctionFamily.NonuniformRandomToRandom`: for sequences of members, one per parameter, with
-  polynomially bounded indices, against uniform strict PPT tests with polynomially bounded advice;
-  the module docstring of `CslibFrontier.Crypto.Computational.Nonuniform.RandomToRandom` lists the
-  deviations of that reading. The steps `parallel_functionalProgPrivateWith` and
+  `FunctionFamily.NonuniformRandomToRandom`: for sequences of members, one per parameter, whose
+  indices have polynomially bounded encodings, against uniform strict PPT tests with polynomially
+  bounded advice; the module docstring of
+  `CslibFrontier.Crypto.Computational.Nonuniform.RandomToRandom` lists the deviations of that
+  reading. The steps `parallel_functionalProgPrivateWith` and
   `parallel_generalFunctionalProgPrivate` assume the chosen-member form
-  `FunctionFamily.RandomToRandom`, which the per-member form implies and which, against uniform
-  distinguishers, is a stronger hypothesis on `F`.
+  `FunctionFamily.RandomToRandom`, which is stronger than the per-member condition against uniform
+  strict-PPT distinguishers and is implied by Definition 4.1's per-member condition against
+  distinguishers with advice (`FunctionFamily.NonuniformRandomToRandom.randomToRandom`).
 * **Adversaries.** The adversaries of the δ-XOR privacy assumed of `P` and of the privacy concluded
   are uniform strict PPT, as everywhere in the library, where the paper's are non-uniform; the
   distinguishers of Definition 4.1 for the family have polynomially bounded advice.
@@ -74,10 +76,11 @@ random-to-random property.
   `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` apply: evaluation is deterministic, the
   lengths are fixed before the simulator, which may depend on them, and the adversary names the
   member of `F` by its index.
-* **Domain.** The valid points are those of `P`, where Figure 7 assumes `{0, …, n − 2}` (module
+* **Domain.** The valid points are those of `P`, where Figure 7 assumes `{0, …, 2^ℓin − 2}` (module
   docstring of `CslibFrontier.Crypto.Computational.ProgrammablePRF.Parallel`).
 * **Performance bounds.** Theorem 5.3's key sizes are stated only as a transfer from the one-bit
-  scheme (`parallel_keySizeBounded`) and its running time only as strict PPT (`parallel_isPPT`).
+  scheme (`parallel_keySizeBounded`) and its running time only as strict PPT (`parallel_isPPT`). The
+  explicit bounds stay open in #12289.
 * **Number of output bits.** `outLen` is computable in polynomial time from the unary security
   parameter; the paper asks only that it be polynomially bounded. Computability makes the
   simulator and the reductions uniform.
@@ -123,9 +126,9 @@ The number of output bits is computable in polynomial time from the unary securi
 paper asks only that it be polynomially bounded, and computability makes the simulator uniform.
 `F` is random-to-random in the sense of `FunctionFamily.RandomToRandom`, where the distinguisher
 chooses the member, since the step from Hybrid 4 to Hybrid 5 applies the property to the member
-that the adversary picked. Against uniform distinguishers, this is a stronger hypothesis on `F` than
-the per-member condition of Definition 4.1; the per-member condition against distinguishers with
-advice implies it (`FunctionFamily.NonuniformRandomToRandom.randomToRandom`).
+that the adversary picked. This is stronger than the per-member condition of Definition 4.1 against
+uniform strict-PPT distinguishers, and Definition 4.1's per-member condition against distinguishers
+with advice implies it (`FunctionFamily.NonuniformRandomToRandom.randomToRandom`).
 
 Lengths and error: the valid points are those of `P` and there are `outLen n` output bits,
 polynomially many since `outLen` is computable in polynomial time from unary. The error
@@ -180,8 +183,9 @@ Definition 4.1 read member by member against distinguishers with advice, is
 `parallel_functionalProgPrivate_of_nonuniformRandomToRandom`, which composes this step with
 `FunctionFamily.NonuniformRandomToRandom.randomToRandom`. The chosen-member form
 (`FunctionFamily.RandomToRandom`) is used because the proof's step from Hybrid 4 to Hybrid 5 applies
-the random-to-random property to the member that the adversary picked at run time. Against uniform
-distinguishers, as here, it is a stronger hypothesis on a family than the per-member condition.
+the random-to-random property to the member that the adversary picked at run time. It is stronger
+than the per-member condition against uniform strict-PPT distinguishers, and implied by the
+per-member condition against distinguishers with advice.
 
 If the one-bit scheme `P` is PPT, satisfies programming correctness and has δ-XOR functional
 programming privacy, then `parallel P outLen` has `(outLen · δ)`-general functional programming
@@ -210,25 +214,25 @@ theorem parallel_generalFunctionalProgPrivate (P : ProgrammablePRF MasterKey Pro
     parallel_functionalProgPrivateWith P outLen hP hbit hcorrect hsim hpriv houtLen encIndex F hF
       hrtr⟩
 
-/-- **Theorem 5.3 of [GhoshalZhouShiPeng2025], general functional programming privacy of
-Figure 7**, for the families of Definition 4.1 read member by member against distinguishers with
-polynomially bounded advice (`FunctionFamily.NonuniformRandomToRandom`). If the one-bit scheme `P`
-is PPT, satisfies programming correctness and has δ-XOR functional programming privacy, then for
+/-- **The privacy claim of Theorem 5.3 of [GhoshalZhouShiPeng2025]**: general functional programming
+privacy of Figure 7, for the families of Definition 4.1 read member by member against distinguishers
+with polynomially bounded advice (`FunctionFamily.NonuniformRandomToRandom`). If the one-bit scheme
+`P` is PPT, satisfies programming correctness and has δ-XOR functional programming privacy, then for
 every `δ′` and every family `F` of PPT functions from `outLen n`-bit words to `outLen n`-bit words
 that is δ′-random-to-random in that sense, `parallel P outLen` has functional programming privacy
-with respect to `F` with total error `outLen n · δ n + δ′ n`: the paper's
-`(ℓout · δ)`-general functional programming privacy, whose total error is `δ′ + ℓout · δ`. The
-proof composes `parallel_generalFunctionalProgPrivate`, which asks the chosen-member form
+with respect to `F` with total error `outLen n · δ n + δ′ n`: the paper's `(ℓout · δ)`-general
+functional programming privacy, whose total error is `δ′ + ℓout · δ`. The proof composes
+`parallel_generalFunctionalProgPrivate`, which asks the chosen-member form
 `FunctionFamily.RandomToRandom`, with `FunctionFamily.NonuniformRandomToRandom.randomToRandom`.
 
-The theorem's other claims are programming correctness (`parallel_programmingCorrect`) and its
-performance bounds, which are stated only as a key-size transfer from `P`
-(`parallel_keySizeBounded`) and as strict PPT (`parallel_isPPT`). Deviations: the adversaries of the
-δ-XOR privacy assumed of `P` and of the privacy concluded are uniform strict PPT, where the paper's
-are non-uniform, while the distinguishers of Definition 4.1 have advice; the number of output bits
-is computable in polynomial time from the unary security parameter, where the paper asks only that
-it be polynomially bounded; the valid points are those of `P`, where Figure 7 assumes
-`{0, …, n − 2}`; one strict-PPT machine evaluates every member of `F` from its index
+The theorem's other claims are programming correctness, proved in `parallel_programmingCorrect`, and
+explicit key-size and running-time bounds, which stay open in #12289: the library has a key-size
+transfer from `P` (`parallel_keySizeBounded`) and strict PPT (`parallel_isPPT`). Deviations: the
+adversaries of the δ-XOR privacy assumed of `P` and of the privacy concluded are uniform strict PPT,
+where the paper's are non-uniform, while the distinguishers of Definition 4.1 have advice; the
+number of output bits is computable in polynomial time from the unary security parameter, where the
+paper asks only that it be polynomially bounded; the valid points are those of `P`, where Figure 7
+assumes `{0, …, 2^ℓin − 2}`; one strict-PPT machine evaluates every member of `F` from its index
 (`FunctionFamily.IsPPT`); and the setting deviations of
 `CslibFrontier.Crypto.Computational.ProgrammablePRF.Basic` apply (deterministic evaluation, lengths
 fixed before the simulator, members named by their index).

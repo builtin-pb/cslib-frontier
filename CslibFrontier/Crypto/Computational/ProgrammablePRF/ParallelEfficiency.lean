@@ -33,15 +33,13 @@ so do the two reductions of the privacy proof (`…ParallelHybrids`).
   `Cslib.Crypto.ProgrammablePRF.isPPT_parallelRtrReduction`: the reductions of the proof of
   Theorem 5.3 are uniform strict PPT when the scheme, its simulator, the family and the privacy
   adversary are.
-* `Cslib.Crypto.xorFamily_isPPT`: the XOR family, for which the hop reduction attacks the one-bit
-  scheme, is a family of PPT functions.
 * `Cslib.Crypto.ProgrammablePRF.computableInPolyTime_evalBits`: the copies' first bits at a
   point, which the pseudorandomness reduction of `…ParallelPseudorandom` computes.
 
 Running times are not formalized beyond strict PPT: Theorem 5.3's bound
-`O(ℓout · n · log n / δ²) · T_PRG(λ)` is about Figure 2 and is not stated, a deviation of the
-results entry `parallel-pprf`. The key-size transfer in place of Theorem 5.3's key-size bounds
-is `Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded`.
+`O(ℓout · n · log n / δ²) · T_PRG(λ)` is about Figure 2 and is not stated, and it stays open in
+#12289 with the theorem's key-size bounds. The key-size transfer toward those is
+`Cslib.Crypto.ProgrammablePRF.parallel_keySizeBounded`.
 
 ## References
 
@@ -140,8 +138,8 @@ private theorem isPPTOn_parallelProg (hP : P.IsPPT encMasterKey encProgKey)
 runs in uniform polynomial time and the number of output bits `outLen` is computable in polynomial
 time from the unary parameter, then the domain test and the four algorithms of `parallel P outLen`
 run in uniform polynomial time, with master keys encoded by `encParallelKey` and programmed keys by
-`encParallelProgKey`. This is strict PPT only, in place of the running-time bound of Theorem 5.3,
-which is not formalized. -/
+`encParallelProgKey`. This is strict PPT only, one component toward Theorem 5.3, whose running-time
+bound is not formalized and stays open in #12289. -/
 theorem parallel_isPPT (hP : P.IsPPT encMasterKey encProgKey)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (P.parallel outLen).IsPPT (encParallelKey encMasterKey) (encParallelProgKey encProgKey) :=
@@ -219,12 +217,5 @@ theorem isPPT_parallelHopReduction {encIndex : Index ↪ List Bool} {encσ : σ 
   ppt
 
 end ProgrammablePRF
-
-/-- The XOR family is a family of PPT functions ([GhoshalZhouShiPeng2025], Definition 4.2) when its
-width is computable in polynomial time from the unary security parameter: one strict-PPT machine
-evaluates every member `f_Δ` from its index `Δ`. -/
-theorem xorFamily_isPPT {outLen : ℕ → ℕ} (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
-    (xorFamily outLen).IsPPT encBits := by
-  realize_ppt [FunctionFamily.IsPPT, xorFamily]
 
 end Cslib.Crypto
