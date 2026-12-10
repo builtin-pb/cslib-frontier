@@ -171,8 +171,8 @@ private theorem mem_support_parallelGen {n : ℕ} {msk : ParallelKey MasterKey}
 bullets of Theorem 5.3 of [GhoshalZhouShiPeng2025] ("a normal key has size `O(ℓout · λ)`" and "a
 programmed key has size `O(λ · ℓout · log n)`"). These are read as `ℓout` times the key sizes of the
 one-bit scheme; the bullets themselves are not formalized, a deviation of the results entry
-`parallel-pprf`. If the one-bit scheme `P` has master
-keys of at most `masterBound n` and programmed keys of at most `progBound n` encoded bits, then
+`parallel-pprf`. If the one-bit scheme `P` has master keys of at most `masterBound n` and
+programmed keys of at most `progBound n` encoded bits, then
 `parallel P outLen` has master keys of at most `outLen n · (4 · masterBound n + 3) + 1` encoded
 bits (`encParallelKey`) and programmed keys of at most `outLen n · (4 · progBound n + 3) + 1`
 (`encParallelProgKey`). Each copy's key is framed twice, as a list element and inside the framed
