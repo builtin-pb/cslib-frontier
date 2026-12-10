@@ -18,6 +18,7 @@ import CslibFrontier.Probability.Concentration
 import CslibFrontier.Probability.PMF.Bool
 import CslibFrontier.Probability.PMF.Event
 import CslibFrontier.Probability.PMF.EventBind
+import CslibFrontier.Probability.PMF.EventCalculus
 import CslibFrontier.Probability.PMF.Expect
 import CslibFrontier.Probability.PMF.Pointwise
 import CslibFrontier.Probability.PMF.ToReal
@@ -25,6 +26,7 @@ import CslibFrontier.Probability.PMF.Union
 import CslibFrontier.Probability.SmallBias.AlmostIndependent
 import CslibFrontier.Probability.StatisticalDistance
 import CslibFrontier.Probability.StatisticalDistance.ClosedForm
+import CslibFrontier.Tactic.RealLog
 
 /-!
 # Oracle-Preserving Sampling-to-Distributional One-Way Puzzle Reduction
@@ -496,10 +498,8 @@ private theorem one_add_div_pow_le {n : ℕ} (hn : 0 < n) {ε : ℝ} (hε0 : 0 �
           field_simp [hn0]
   have hneg : 1 - ε / 4 ≤ Real.exp (-(ε / 4)) := by linarith [Real.add_one_le_exp (-(ε / 4))]
   have hmul : (1 - ε / 4) * Real.exp (ε / 4) ≤ 1 := by
-    calc (1 - ε / 4) * Real.exp (ε / 4)
-        ≤ Real.exp (-(ε / 4)) * Real.exp (ε / 4) :=
-          mul_le_mul_of_nonneg_right hneg (Real.exp_pos _).le
-      _ = 1 := by rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+    have : 0 < 1 - ε / 4 := by linarith
+    real_log [hneg]
   have hexp2 : Real.exp (ε / 4) ≤ 1 + ε / 2 := by nlinarith
   linarith
 
@@ -812,18 +812,8 @@ private theorem telescoping_hoeffding_term_le {n : ℕ} (hn : 0 < n) {ε δ : �
     have h1 := (div_le_iff₀ hpos1).mp hle
     rw [le_div_iff₀ hpos2]
     linarith
-  have hexp : Real.exp (-((telescopingSampleCount n ε δ : ℝ) * ε ^ 2 * δ ^ 2) /
-      (32 * (n : ℝ) ^ 4)) ≤ δ / (2 * (n : ℝ)) := by
-    rw [neg_div]
-    calc Real.exp (-((telescopingSampleCount n ε δ : ℝ) * ε ^ 2 * δ ^ 2 / (32 * (n : ℝ) ^ 4)))
-        ≤ Real.exp (-Real.log (2 * (n : ℝ) / δ)) := Real.exp_le_exp.mpr (neg_le_neg hexp_arg)
-      _ = (Real.exp (Real.log (2 * (n : ℝ) / δ)))⁻¹ := Real.exp_neg _
-      _ = (2 * (n : ℝ) / δ)⁻¹ := by rw [Real.exp_log (by positivity)]
-      _ = δ / (2 * (n : ℝ)) := inv_div _ _
-  have hmul := mul_le_mul_of_nonneg_left hexp (by positivity : 0 ≤ 2 * (n : ℝ))
-  refine hmul.trans_eq ?_
-  have hnne : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
-  field_simp [hnne]
+  have hn0 : (0 : ℝ) < n := Nat.cast_pos.mpr hn
+  real_log [hexp_arg]
 
 private theorem tv_term_le_of_le {n : ℕ} (hn : 0 < n) {ε δ tv : ℝ}
     (hε0 : 0 < ε) (hδ0 : 0 < δ) (htv : tv ≤ ε * δ ^ 2 / (8 * (n : ℝ) ^ 3)) :
@@ -1029,14 +1019,13 @@ theorem zeroProbApproximator_joint_success_ge {Θ : Type*} [Fintype Θ] {n m : �
     rw [sub_le_iff_le_add, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun θ' _ => ?_
     rw [PMF.toOuterMeasure_map_apply]
-    have hcomp := PMF.toOuterMeasure_toReal_add_compl (zeroProbApproximator Hide A m θ')
-      {est | IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}
-    have hcmpl :
-        ((zeroProbApproximator Hide A m θ').toOuterMeasure
-            {est | IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}ᶜ).toReal =
-          ((zeroProbApproximator Hide A m θ').toOuterMeasure
-            {est | ¬ IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}).toReal := rfl
-    rw [hcmpl] at hcomp
+    have hcomp : ((zeroProbApproximator Hide A m θ').toOuterMeasure
+        {est | ¬ IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}).toReal =
+        1 - ((zeroProbApproximator Hide A m θ').toOuterMeasure
+          {est | IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}).toReal := by
+      simpa [Set.compl_ofPred] using PMF.toOuterMeasure_toReal_compl
+        (zeroProbApproximator Hide A m θ')
+        {est | IsMultApprox ε (F.sample θ' (zeroBits n)).toReal est}
     by_cases h : α / (2 ^ n : ℝ) ≤ (F.sample θ' (zeroBits n)).toReal
     · simp only [Set.mem_ofPred_eq, h, ↓reduceIte]
       change (F.prior θ').toReal ≤
@@ -1106,14 +1095,12 @@ theorem zeroProbApproximator_instance_fraction_ge {Θ : Type*} [Fintype Θ] {n m
     by_cases h : β < failP θ
     · exact Or.inr ⟨hθ, h⟩
     · left
-      have hcomp := PMF.toOuterMeasure_toReal_add_compl (zeroProbApproximator Hide A m θ)
-        {est | IsMultApprox ε (F.sample θ (zeroBits n)).toReal est}
-      have hcmpl :
-          ((zeroProbApproximator Hide A m θ).toOuterMeasure
-              {est | IsMultApprox ε (F.sample θ (zeroBits n)).toReal est}ᶜ).toReal = failP θ := rfl
-      rw [hcmpl] at hcomp
-      have hle : failP θ ≤ β := le_of_not_gt h
       change 1 - β ≤ _
+      have hcomp : failP θ = 1 - ((zeroProbApproximator Hide A m θ).toOuterMeasure
+          {est | IsMultApprox ε (F.sample θ (zeroBits n)).toReal est}).toReal := by
+        simpa [failP, Set.compl_ofPred] using PMF.toOuterMeasure_toReal_compl
+          (zeroProbApproximator Hide A m θ)
+          {est | IsMultApprox ε (F.sample θ (zeroBits n)).toReal est}
       linarith
   have hunion :
       (F.prior.toOuterMeasure acSet).toReal ≤
