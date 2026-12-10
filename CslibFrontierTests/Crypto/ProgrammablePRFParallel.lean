@@ -70,16 +70,15 @@ example (outLen : ℕ → ℕ) (houtLen : ComputableInPolyTime outLen encUnary e
   rwa [hzero] at h
 
 /-- Theorem 5.3's privacy claim (`parallel_functionalProgPrivate_of_nonuniformRandomToRandom`)
-applies to `pointBit` with the XOR family on `outLen`-bit words, which is PPT, preserves length and
-is `0`-random-to-random member by member (`xorFamily_nonuniformRandomToRandom`): every
-polynomial-time number of copies has privacy with respect to it with error `0`. -/
+applies to `pointBit` with the XOR family on `outLen`-bit words, which is PPT and
+`0`-random-to-random member by member (`xorFamily_nonuniformRandomToRandom`): every polynomial-time
+number of copies has privacy with respect to it with error `0`. -/
 example (outLen : ℕ → ℕ) (houtLen : ComputableInPolyTime outLen encUnary encUnary) :
     (pointBit.parallel outLen).FunctionalProgPrivate (encParallelProgKey encBits) encBits
       (xorFamily outLen) 0 := by
   have h := parallel_functionalProgPrivate_of_nonuniformRandomToRandom pointBit outLen
     pointBit_isPPT (fun _ => rfl) pointBit_programmingCorrect pointBit_xorPrivate houtLen encBits
     (xorFamily outLen) (xorFamily_isPPT houtLen)
-    (xorFamily_preservesLength outLen)
     (CslibFrontierTests.Crypto.NonuniformRandomToRandom.xorFamily_nonuniformRandomToRandom outLen)
   have hzero : (fun n => (outLen n : ℝ≥0) * (0 : ℕ → ℝ≥0) n + (0 : ℕ → ℝ≥0) n) = 0 :=
     funext fun n => by simp

@@ -36,15 +36,17 @@ running-time bounds stay open in #12289 (below).
 ## Main results
 
 * `Cslib.Crypto.ProgrammablePRF.parallel_functionalProgPrivate_of_nonuniformRandomToRandom`: the
-  privacy claim of Theorem 5.3. For every family `F` of PPT, length-preserving functions that is
-  δ′-random-to-random member by member against distinguishers with advice, the advantage of every
-  adversary is at most `outLen n · δ n + δ′ n` plus a negligible function.
+  privacy claim of Theorem 5.3. For every family `F` of PPT functions that is δ′-random-to-random
+  member by member against distinguishers with advice, the advantage of every adversary is at most
+  `outLen n · δ n + δ′ n` plus a negligible function. `F` need not preserve length, which Definition
+  4.2 assumes.
 * `Cslib.Crypto.ProgrammablePRF.parallel_functionalProgPrivateWith`: the step for families that are
   δ′-random-to-random in the chosen-member sense, with the simulator of the paper's proof,
-  `parallelSim outLen sim`, and without assuming that `F` preserves length.
+  `parallelSim outLen sim`.
 * `Cslib.Crypto.ProgrammablePRF.parallel_generalFunctionalProgPrivate`: the same step as
   `(outLen · δ)`-general functional programming privacy (`GeneralFunctionalProgPrivate`), whose
-  families are random-to-random in the chosen-member sense.
+  families preserve length, as in Definition 4.2, and are random-to-random in the chosen-member
+  sense.
 
 The proof chains the hybrids of Section B.2 (`…ParallelHybrids`): Hybrid 1 = Hybrid 2, Hybrid 2
 to Hybrid 3 (programming correctness), Hybrid 3 to Hybrid 4 (the hop reduction, `ℓout · δ`),
@@ -87,8 +89,9 @@ random-to-random property.
 * **Families of PPT functions.** `FunctionFamily.IsPPT` asks one strict-PPT machine to evaluate
   every member from its index, where the paper says "a family of PPT functions"; the hop reduction
   evaluates the member the adversary chose.
-* **Length.** With the simulator named (`parallel_functionalProgPrivateWith`), `F` need not preserve
-  length (`FunctionFamily.PreservesLength`), which Definition 4.2 assumes.
+* **Length.** `F` need not preserve length (`FunctionFamily.PreservesLength`), which Definition 4.2
+  assumes: the proof does not use it. Only `GeneralFunctionalProgPrivate`, the library's form of
+  Definition 4.2, asks it of its families.
 * **The hop index** is drawn by bounded rejection sampling (`parallelHopIndex`), which costs `2^-n`
   inside the negligible function.
 
@@ -113,14 +116,13 @@ variable {MasterKey ProgKey : Type}
 /-- **Privacy of Figure 7 with the simulator named, under the chosen-member random-to-random
 hypothesis**: a step of Theorem 5.3 of [GhoshalZhouShiPeng2025], following its proof in Section B.2.
 The theorem's privacy claim, for the families of Definition 4.1, is
-`parallel_functionalProgPrivate_of_nonuniformRandomToRandom`, through
-`parallel_generalFunctionalProgPrivate`. If the one-bit scheme `P` is PPT, satisfies programming
-correctness and has δ-XOR functional programming privacy with the simulator `sim`, take any `δ′` and
-any family `F` of PPT functions that is δ′-random-to-random in the chosen-member sense. Then
-`parallel P outLen` has functional programming privacy with respect to `F`, with error
-`outLen n · δ n + δ′ n` and the simulator of the paper's proof, `parallelSim outLen sim`:
-`outLen n` independent runs of `sim` and a uniform pad. `F` need not preserve length
-(`FunctionFamily.PreservesLength`), which Definition 4.2 assumes.
+`parallel_functionalProgPrivate_of_nonuniformRandomToRandom`, which follows from this step. If the
+one-bit scheme `P` is PPT, satisfies programming correctness and has δ-XOR functional programming
+privacy with the simulator `sim`, take any `δ′` and any family `F` of PPT functions that is
+δ′-random-to-random in the chosen-member sense. Then `parallel P outLen` has functional programming
+privacy with respect to `F`, with error `outLen n · δ n + δ′ n` and the simulator of the paper's
+proof, `parallelSim outLen sim`: `outLen n` independent runs of `sim` and a uniform pad. `F` need
+not preserve length (`FunctionFamily.PreservesLength`), which Definition 4.2 assumes.
 
 The number of output bits is computable in polynomial time from the unary security parameter; the
 paper asks only that it be polynomially bounded, and computability makes the simulator uniform.
@@ -132,9 +134,8 @@ with advice implies it (`FunctionFamily.NonuniformRandomToRandom.randomToRandom`
 
 Lengths and error: the valid points are those of `P` and there are `outLen n` output bits,
 polynomially many since `outLen` is computable in polynomial time from unary. The error
-`outLen n · δ n + δ′ n` is the paper's `ℓout · δ + δ′`. It is below one only if
-`δ n < 1 / outLen n`, which the hypotheses do not ensure (`δ` and `δ′` are arbitrary); where it is
-at least one, privacy says nothing. -/
+`outLen n · δ n + δ′ n` is the paper's `ℓout · δ + δ′`. Privacy says something only where
+`outLen n · δ n + δ′ n < 1`, which the hypotheses do not ensure (`δ` and `δ′` are arbitrary). -/
 theorem parallel_functionalProgPrivateWith (P : ProgrammablePRF MasterKey ProgKey)
     (outLen : ℕ → ℕ) {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
     (hP : P.IsPPT encMasterKey encProgKey) (hbit : ∀ n, P.outLen n = 1)
@@ -177,10 +178,11 @@ theorem parallel_functionalProgPrivateWith (P : ProgrammablePRF MasterKey ProgKe
   push_cast
   ring
 
-/-- **Privacy of Figure 7 under the chosen-member random-to-random hypothesis**: a step of
-Theorem 5.3 of [GhoshalZhouShiPeng2025]. The theorem's privacy claim, for the families of
-Definition 4.1 read member by member against distinguishers with advice, is
-`parallel_functionalProgPrivate_of_nonuniformRandomToRandom`, which composes this step with
+/-- **Privacy of Figure 7 under the chosen-member random-to-random hypothesis**: a step of Theorem
+5.3 of [GhoshalZhouShiPeng2025], stated with the library's `GeneralFunctionalProgPrivate`. The
+theorem's privacy claim, for the families of Definition 4.1 read member by member against
+distinguishers with advice, is `parallel_functionalProgPrivate_of_nonuniformRandomToRandom`; it
+follows from the same step, `parallel_functionalProgPrivateWith`, through
 `FunctionFamily.NonuniformRandomToRandom.randomToRandom`. The chosen-member form
 (`FunctionFamily.RandomToRandom`) is used because the proof's step from Hybrid 4 to Hybrid 5 applies
 the random-to-random property to the member that the adversary picked at run time. It is stronger
@@ -198,8 +200,9 @@ The number of output bits is computable in polynomial time from the unary securi
 paper asks only that it be polynomially bounded, and computability makes the simulator uniform.
 
 Lengths and error: the valid points of `P`, `outLen n` output bits (polynomially many), and the
-δ-loss `outLen n · δ n`, exactly the paper's `ℓout · δ`. It is below one only if
-`δ n < 1 / outLen n`, which the hypotheses do not ensure. -/
+δ-loss `outLen n · δ n`, exactly the paper's `ℓout · δ`. Privacy with respect to a
+δ′-random-to-random family says something only where `outLen n · δ n + δ′ n < 1`, which the
+hypotheses do not ensure. -/
 theorem parallel_generalFunctionalProgPrivate (P : ProgrammablePRF MasterKey ProgKey)
     (outLen : ℕ → ℕ) {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
     (hP : P.IsPPT encMasterKey encProgKey) (hbit : ∀ n, P.outLen n = 1)
@@ -218,11 +221,12 @@ theorem parallel_generalFunctionalProgPrivate (P : ProgrammablePRF MasterKey Pro
 privacy of Figure 7, for the families of Definition 4.1 read member by member against distinguishers
 with polynomially bounded advice (`FunctionFamily.NonuniformRandomToRandom`). If the one-bit scheme
 `P` is PPT, satisfies programming correctness and has δ-XOR functional programming privacy, then for
-every `δ′` and every family `F` of PPT functions from `outLen n`-bit words to `outLen n`-bit words
-that is δ′-random-to-random in that sense, `parallel P outLen` has functional programming privacy
-with respect to `F` with total error `outLen n · δ n + δ′ n`: the paper's `(ℓout · δ)`-general
-functional programming privacy, whose total error is `δ′ + ℓout · δ`. The proof composes
-`parallel_generalFunctionalProgPrivate`, which asks the chosen-member form
+every `δ′` and every family `F` of PPT functions that is δ′-random-to-random in that sense,
+`parallel P outLen` has functional programming privacy with respect to `F` with total error
+`outLen n · δ n + δ′ n`: the paper's `(ℓout · δ)`-general functional programming privacy, whose
+total error is `δ′ + ℓout · δ`. `F` need not map `outLen n`-bit words to `outLen n`-bit words
+(`FunctionFamily.PreservesLength`), as the families of Definition 4.2 do. The proof composes
+`parallel_functionalProgPrivateWith`, which asks the chosen-member form
 `FunctionFamily.RandomToRandom`, with `FunctionFamily.NonuniformRandomToRandom.randomToRandom`.
 
 The theorem's other claims are programming correctness, proved in `parallel_programmingCorrect`, and
@@ -238,8 +242,8 @@ assumes `{0, …, 2^ℓin − 2}`; one strict-PPT machine evaluates every member
 fixed before the simulator, members named by their index).
 
 Lengths and error: the valid points of `P`, `outLen n` output bits (polynomially many), and the
-error `outLen n · δ n + δ′ n`, which is below one only if `δ n < 1 / outLen n`; the hypotheses do
-not ensure this. -/
+error `outLen n · δ n + δ′ n`. Privacy says something only where this is below one, which the
+hypotheses do not ensure. -/
 theorem parallel_functionalProgPrivate_of_nonuniformRandomToRandom
     (P : ProgrammablePRF MasterKey ProgKey) (outLen : ℕ → ℕ)
     {encMasterKey : MasterKey ↪ List Bool} {encProgKey : ProgKey ↪ List Bool}
@@ -248,12 +252,13 @@ theorem parallel_functionalProgPrivate_of_nonuniformRandomToRandom
     (hprivate : P.XorFunctionalProgPrivate encProgKey δ)
     (houtLen : ComputableInPolyTime outLen encUnary encUnary) {Index : Type}
     (encIndex : Index ↪ List Bool) (F : FunctionFamily Index) {δ' : ℕ → ℝ≥0}
-    (hF : F.IsPPT encIndex) (hlength : F.PreservesLength outLen)
-    (hrtr : F.NonuniformRandomToRandom encIndex outLen δ') :
+    (hF : F.IsPPT encIndex) (hrtr : F.NonuniformRandomToRandom encIndex outLen δ') :
     (P.parallel outLen).FunctionalProgPrivate (encParallelProgKey encProgKey) encIndex F
-      (fun n => outLen n * δ n + δ' n) :=
-  parallel_generalFunctionalProgPrivate P outLen hP hbit hcorrect hprivate houtLen encIndex F δ'
-    hF hlength hrtr.randomToRandom
+      (fun n => outLen n * δ n + δ' n) := by
+  obtain ⟨sim, hsim, hpriv⟩ := hprivate
+  exact ⟨parallelSim outLen sim, isPPTOn_parallelSim outLen hsim houtLen,
+    parallel_functionalProgPrivateWith P outLen hP hbit hcorrect hsim hpriv houtLen encIndex F hF
+      hrtr.randomToRandom⟩
 
 end ProgrammablePRF
 
