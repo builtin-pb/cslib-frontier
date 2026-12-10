@@ -8,7 +8,6 @@ module
 -- upstream: local-only (test)
 
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelCorrect
-import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelEfficiency
 import CslibFrontier.Crypto.Computational.ProgrammablePRF.ParallelPrivacy
 import CslibFrontierTests.Crypto.NonuniformRandomToRandom
 import CslibFrontierTests.Crypto.ProgrammablePRF
