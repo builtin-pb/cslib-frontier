@@ -1310,6 +1310,7 @@ public import CslibFrontier.DataStructure.Dictionary.WordRAM.SuccinctWhpEpochTic
 public import CslibFrontier.Foundations.Data.Code.Linear
 public import CslibFrontier.Computability.Circuit.Arithmetic.VandermondeCuts
 public import CslibFrontier.Foundations.FieldTheory.Finite.BinaryFieldArithmetic
+public import CslibFrontier.Crypto.Protocols.MPC.CleveMultiparty
 public import CslibFrontier.Crypto.Computational.Falcon.Verification
 public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.Localization
 public import CslibFrontier.Computability.Distributed.LocalGraph.Basic
