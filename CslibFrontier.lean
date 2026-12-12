@@ -4905,6 +4905,7 @@ public import CslibFrontier.Foundations.Data.BitString.ShortWords
 public import CslibFrontier.Foundations.Computability.RecursiveInStreamFan
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.DualModeCRS
 public import CslibFrontier.Computability.Circuit.Boolean.Threshold.TC0TargetedPRG
+public import CslibFrontier.Computability.Circuit.Arithmetic.DepthThreeFiniteField.DualSymmetric
 public import CslibFrontier.Probability.PairwiseIndependentHash.SupportSize
 public import CslibFrontier.Foundations.Analysis.LaplaceTransform.Measure
 public import CslibFrontier.Crypto.Protocols.PKE.ExplicitCoin
@@ -8157,6 +8158,7 @@ public import CslibFrontier.Foundations.Data.Nat.Card
 public import CslibFrontier.Foundations.LinearAlgebra.Matrix.PartialTransposeCrossing.Triality
 public import CslibFrontier.Foundations.Data.Code.LinearCodeIOPP.ConstrainedMCA
 public import CslibFrontier.Computability.WordRAM.SymbolicExec.CanonicalCall
+public import CslibFrontier.Computability.Circuit.Arithmetic.DepthThreeFiniteField.PaleyZygmund
 public import CslibFrontier.Computability.Languages.D0L.Algebraic
 public import CslibFrontier.Computability.TreeEval.Ary.Packed.RawControllerQuery
 public import CslibFrontier.Computability.Automata.Omega.McNaughton
@@ -8935,6 +8937,7 @@ public import CslibFrontier.Crypto.Computational.DiffieHellman.ListCDHFamily
 public import CslibFrontier.GameTheory.Congestion.BeckmannPotential
 public import CslibFrontier.Computability.Circuit.Boolean.WitnessProjection.Bound
 public import CslibFrontier.Computability.LogSpaceDerandomization.DenseRowRecipes.Stability
+public import CslibFrontier.Computability.Circuit.Arithmetic.DepthThreeFiniteField.DualBasis
 public import CslibFrontier.Computability.PCP.TwoProverGame.SymmetricLinearityReduction
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Combinators.StepCounter.Unary
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.InSpace
@@ -13348,6 +13351,7 @@ public import CslibFrontier.Crypto.Protocols.MPC.OTCommitment.Serial
 public import CslibFrontier.Foundations.Data.List.IsSortedLT
 public import CslibFrontier.Algorithms.WordRAM.MinimumSpanningForest.DecisionTree.PrecompEnv
 public import CslibFrontier.Crypto.Protocols.SecretSharing.RampScheme
+public import CslibFrontier.Computability.Circuit.Arithmetic.DepthThreeFiniteField.RankSplitting
 public import CslibFrontier.Foundations.NumberTheory.FiniteField.Enumeration
 public import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Spectrum
 public import CslibFrontier.Crypto.Primitives.Garbling.WRK17.AuthBit
