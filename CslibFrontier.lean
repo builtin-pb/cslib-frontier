@@ -3127,6 +3127,7 @@ public import CslibFrontier.Foundations.Analysis.Convex.FirstOrder
 public import CslibFrontier.Init
 public import CslibFrontier.Algorithms.Lean.Query.Bounds.DistinctInputs
 public import CslibFrontier.Computability.Catalytic.Permutation.TwoBlocks
+public import CslibFrontier.Foundations.LinearAlgebra.HermiteNormalForm.HermiteAndSmith
 public import CslibFrontier.Foundations.Combinatorics.TuttePolynomialAndStanleyReciprocity
 public import CslibFrontier.Computability.PCP.TwoProverGame.EntangledRepetition
 public import CslibFrontier.Algorithms.LinearAlgebra.StepBandCertificate
@@ -6616,6 +6617,7 @@ public import CslibFrontier.Computability.Complexity.FineGrained.Bounds
 public import CslibFrontier.Foundations.NumberTheory.StepanovCharacterSum
 public import CslibFrontier.Foundations.Combinatorics.WeightedCut.MAOrdering
 public import CslibFrontier.Logics.Propositional.ClauseSet.Sparsification.CountingBounds
+public import CslibFrontier.Foundations.LinearAlgebra.HermiteNormalForm.JordanChevalley
 public import CslibFrontier.Algorithms.WordRAM.DFS.Kosaraju
 public import CslibFrontier.Computability.Complexity.Classes.SharpP.EasySearch
 public import CslibFrontier.Algorithms.Lean.Query.Select.SecondMin.Certificate
@@ -8908,6 +8910,7 @@ public import CslibFrontier.Logics.Propositional.CSP.Table
 public import CslibFrontier.Computability.Circuit.Boolean.Unbounded.Encoding
 public import CslibFrontier.Computability.Complexity.Polyhedra.QuasiPolynomial
 public import CslibFrontier.Computability.PCP.TwoProverGame.LowIndividualDegree.ProjectiveSelfImprovement
+public import CslibFrontier.Foundations.LinearAlgebra.HermiteNormalForm.WeyrNullity
 public import CslibFrontier.GameTheory.Mechanism.Indirect
 public import CslibFrontier.Probability.LogisticCentering
 public import CslibFrontier.Computability.Circuit.Quantum.Classical
@@ -9579,6 +9582,7 @@ public import CslibFrontier.Foundations.Combinatorics.SimpleGraph.HoffmanSinglet
 public import CslibFrontier.Foundations.Combinatorics.Additive.DyadicTransversals
 public import CslibFrontier.Foundations.Analysis.SpecialFunctions.Logb
 public import CslibFrontier.Logics.SecondOrder.Ordered.Grounding
+public import CslibFrontier.Foundations.LinearAlgebra.HermiteNormalForm.JordanCanonicalForm
 public import CslibFrontier.Crypto.Protocols.UC.Constructions.CRSCommitment.Security
 public import CslibFrontier.Foundations.Quantum.StabilizerProjective3Design
 public import CslibFrontier.Computability.Circuit.Boolean.ConstDepth.Closure
@@ -14266,6 +14270,7 @@ public import CslibFrontier.Crypto.Computational.CorrelationRobust
 public import CslibFrontier.DataStructure.PriorityQueue.WordRAM.Basic
 public import CslibFrontier.Computability.WordRAM.Blocks
 public import CslibFrontier.Computability.Circuit.Arithmetic.NaturalProof
+public import CslibFrontier.Foundations.LinearAlgebra.HermiteNormalForm.PIDModules
 public import CslibFrontier.Logics.Propositional.PseudoBoolean.KnapsackPropagator
 public import CslibFrontier.Crypto.Protocols.UC.Functionality.ZeroKnowledge
 public import CslibFrontier.Logics.FirstOrder.Ordered.Successor
