@@ -13,6 +13,7 @@ public import CslibFrontier.Foundations.LinearAlgebra.Tensor.PartitionRank.Basic
 public import CslibFrontier.Computability.Complexity.Problems.Graph.PolygonalDrawing.Bouquet
 public import CslibFrontier.Computability.WordRAM.Realization.ArrayScan
 public import CslibFrontier.Crypto.Protocols.KEM.FujisakiOkamoto.Word
+public import CslibFrontier.Crypto.Protocols.PIR.Symmetric.Preprocessing.CoinOblivious
 public import CslibFrontier.Algorithms.WordRAM.Arborescence.Internal.Workspace
 public import CslibFrontier.Computability.Complexity.CookLevin.Quasilinear.PolyTime
 public import CslibFrontier.Computability.Complexity.Classes.ModP.GapP
