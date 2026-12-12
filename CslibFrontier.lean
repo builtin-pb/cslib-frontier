@@ -6378,6 +6378,7 @@ public import CslibFrontier.Computability.Circuit.Frontier.TensorNetwork.Recursi
 public import CslibFrontier.Computability.CostedIR.WordRAM.PersistentMap.Balance
 public import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.SupplierSector
 public import CslibFrontier.Foundations.GroupTheory.SylowWielandtGroupCohomologyAndSchreierExtensions
+public import CslibFrontier.DataStructure.WordRAM.Resizable.WordSizeRand
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.Partial
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.InSpace.WeightedIndex
 public import CslibFrontier.Crypto.Computational.RSATrapdoor
